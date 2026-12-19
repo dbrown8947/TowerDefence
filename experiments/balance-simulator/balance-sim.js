@@ -22,12 +22,14 @@
   const small = (spot) => ({ type: "small", spot });
   const strategies = [
     {
+      id: "small-ramp",
       name: "Small ramp",
       opening: [0, 1, 2].map(small),
       queue: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(small),
       description: "Spend most of the starting reserve on three Small towers, then add more in tile order.",
     },
     {
+      id: "fast-focus",
       name: "Fast focus",
       opening: [
         { type: "fast", spot: 0 },
@@ -39,6 +41,7 @@
       description: "Open with one Fast, then alternate Fast and Small purchases.",
     },
     {
+      id: "tall-core",
       name: "Tall core (70% proxy)",
       opening: [
         { type: "tall", spot: 0 },
@@ -47,6 +50,7 @@
       description: "Open with one Tall, then reinvest in Tall along the fixed tiles (16 total).",
     },
     {
+      id: "wide-focus",
       name: "Wide focus",
       opening: [
         small(0), small(1), small(2),
@@ -61,8 +65,10 @@
 
   const frame = document.querySelector("#game-frame");
   const capInput = document.querySelector("#wave-cap");
+  const strategySelect = document.querySelector("#strategy-select");
   const runButton = document.querySelector("#run-button");
   const status = document.querySelector("#run-status");
+  const wave35Bound = document.querySelector("#wave35-bound");
   const resultsBody = document.querySelector("#results-body");
   const liveStatsBody = document.querySelector("#live-stats-body");
   const liveRewardsBody = document.querySelector("#live-rewards-body");
@@ -149,6 +155,48 @@
     });
   }
 
+  function renderWave35Bound(doc) {
+    const rules = doc.defaultView?.TowerDefenceRules;
+    if (!rules) throw new Error("The embedded game did not expose its shared balance rules.");
+
+    const targetWave = 35;
+    const enemyCount = rules.enemyCountForWave(targetWave);
+    const enemies = Array.from({ length: enemyCount }, (_, index) =>
+      rules.enemyStatsForWave(targetWave, enemyCount - index));
+    const maxReward = Math.max(...Array.from({ length: targetWave }, (_, index) =>
+      rules.killRewardForLevel(index + 1)));
+    const totalEnemyCount = Array.from({ length: targetWave }, (_, index) =>
+      rules.enemyCountForWave(index + 1)).reduce((sum, count) => sum + count, 0);
+    const optimisticCoins = rules.startingCoins + totalEnemyCount * maxReward;
+
+    const bestTower = [...doc.querySelectorAll(".tower-card")].map((card) => {
+      const metrics = Object.fromEntries([...card.querySelectorAll(".tower-metrics > span")].map((metric) => [
+        metric.querySelector(".metric-label")?.textContent.trim(),
+        Number(metric.querySelector(".metric-value")?.textContent),
+      ]));
+      const price = readTowerPrice(doc, card.dataset.tower);
+      return {
+        name: card.querySelector(".tower-copy > strong")?.textContent.replace(/\s+/g, " ").trim(),
+        dpsPerCoin: (metrics.Damage * metrics.Targets * metrics.Speed / rules.attackInterval) / price,
+      };
+    }).sort((a, b) => b.dpsPerCoin - a.dpsPerCoin)[0];
+    if (!bestTower?.name || !Number.isFinite(bestTower.dpsPerCoin)) {
+      throw new Error("Could not calculate the strongest live tower efficiency.");
+    }
+
+    const requiredKills = Math.max(0, enemyCount - (rules.startingLives - 1));
+    const requiredHp = enemies.map((enemy) => enemy.hp).sort((a, b) => a - b)
+      .slice(0, requiredKills).reduce((sum, hp) => sum + hp, 0);
+    const slowestSpeed = Math.min(...enemies.map((enemy) => enemy.speed));
+    const longestWaveWindow = rules.firstSpawnDelay +
+      (enemyCount - 1) * rules.enemySpawnIntervalForWave(targetWave) +
+      rules.pathLength / slowestSpeed;
+    const maximumDamage = optimisticCoins * bestTower.dpsPerCoin * longestWaveWindow;
+    const provenImpossible = maximumDamage < requiredHp;
+    wave35Bound.dataset.result = provenImpossible ? "pass" : "unproven";
+    wave35Bound.textContent = `${provenImpossible ? "PASS" : "NOT PROVEN"}: even assuming every enemy through Wave ${targetWave} is killed and pays the highest live bounty, all coins are instantly spent on the most efficient tower (${bestTower.name}) with unlimited placement, all ${rules.startingLives} lives enter Wave ${targetWave}, and every tower fires continuously for the full ${longestWaveWindow.toFixed(1)}-second wave window, the maximum damage is ${Math.floor(maximumDamage).toLocaleString()} versus ${requiredHp.toLocaleString()} HP needed to kill ${requiredKills} of ${enemyCount} enemies and avoid exhausting those lives.`;
+  }
+
   function waitFor(predicate, message, timeoutMs = 120000) {
     return new Promise((resolve, reject) => {
       const started = Date.now();
@@ -214,7 +262,7 @@
     return doc.querySelector("#wave-button");
   }
 
-  async function runStrategy(strategy, waveCap, index) {
+  async function runStrategy(strategy, waveCap, index, strategyCount) {
     const doc = gameDocument();
     const livesAtStart = resetGame(doc);
     const counts = {};
@@ -227,7 +275,7 @@
     let outcome = "Wave cap reached";
 
     for (let wave = 1; wave <= waveCap; wave += 1) {
-      status.textContent = `${index + 1}/${strategies.length}: ${strategy.name}, wave ${wave}/${waveCap}…`;
+      status.textContent = `${index + 1}/${strategyCount}: ${strategy.name}, wave ${wave}/${waveCap}…`;
       const button = clearWaveButton(doc);
       if (button.disabled) throw new Error(`${strategy.name}: start-wave control was disabled before wave ${wave}.`);
       button.click();
@@ -314,6 +362,7 @@
   frame.addEventListener("load", () => {
     try {
       renderLiveStats(gameDocument());
+      renderWave35Bound(gameDocument());
     } catch (error) {
       status.textContent = `Could not read the embedded game: ${error.message}`;
     }
@@ -322,40 +371,53 @@
   async function runAll() {
     if (running) return;
     const waveCap = Number(capInput.value);
-    if (!Number.isInteger(waveCap) || waveCap < 1 || waveCap > 20) {
-      status.textContent = "Choose a whole-number wave cap from 1 to 20.";
+    if (!Number.isInteger(waveCap) || waveCap < 1 || waveCap > 35) {
+      status.textContent = "Choose a whole-number wave cap from 1 to 35.";
       capInput.focus();
+      return;
+    }
+    const selectedStrategies = strategySelect.value === "all"
+      ? strategies
+      : strategies.filter((strategy) => strategy.id === strategySelect.value);
+    if (selectedStrategies.length === 0) {
+      status.textContent = "Choose a listed strategy.";
+      strategySelect.focus();
       return;
     }
 
     running = true;
     runButton.disabled = true;
     capInput.disabled = true;
+    strategySelect.disabled = true;
     resultsBody.replaceChildren();
     try {
       await waitFor(() => frame.contentDocument?.readyState === "complete", "The embedded game did not finish loading.");
       renderLiveStats(gameDocument());
-      for (let index = 0; index < strategies.length; index += 1) {
+      renderWave35Bound(gameDocument());
+      for (let index = 0; index < selectedStrategies.length; index += 1) {
         try {
-          addResult(await runStrategy(strategies[index], waveCap, index));
+          addResult(await runStrategy(selectedStrategies[index], waveCap, index, selectedStrategies.length));
         } catch (error) {
           const row = document.createElement("tr");
           row.className = "outcome-error";
           const cell = document.createElement("td");
           cell.colSpan = 8;
-          cell.textContent = `${strategies[index].name} failed: ${error.message}`;
+          cell.textContent = `${selectedStrategies[index].name} failed: ${error.message}`;
           row.append(cell);
           resultsBody.append(row);
           throw error;
         }
       }
-      status.textContent = `Finished all ${strategies.length} strategies at a ${waveCap}-wave cap or earlier game over.`;
+      status.textContent = selectedStrategies.length === 1
+        ? `Finished ${selectedStrategies[0].name} at a ${waveCap}-wave cap or earlier game over.`
+        : `Finished all ${selectedStrategies.length} strategies at a ${waveCap}-wave cap or earlier game over.`;
     } catch (error) {
       status.textContent = `Simulation stopped: ${error.message}`;
     } finally {
       running = false;
       runButton.disabled = false;
       capInput.disabled = false;
+      strategySelect.disabled = false;
     }
   }
 

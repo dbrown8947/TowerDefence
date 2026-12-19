@@ -18,8 +18,13 @@
   const width = canvas.width;
   const height = canvas.height;
   const startingCoins = 100;
+  const startingLives = 20;
   const escalatingHpStartWave = 21;
-  const escalatingHpMultiplier = 1.2;
+  const escalatingHpMultiplier = 1.24;
+  const enemySpeedIncreasePerLateWave = 0.015;
+  const enemySpawnIntervalDecreasePerLateWave = 0.01;
+  const minimumEnemySpawnInterval = 0.32;
+  const initialEnemySpawnDelay = 0.1;
   const killRewardsByLevel = [4, 5, 6];
   const baseAttackInterval = 1.24;
   const simulationStep = 1 / 60;
@@ -48,7 +53,6 @@
   };
   const enemyColors = { 1: "#f2d879", 2: "#77b9f1", 3: "#f07d72" };
   const killRewardForLevel = (level) => killRewardsByLevel[Math.min(Math.max(Math.floor(level), 1), killRewardsByLevel.length) - 1];
-  window.TowerDefenceRules = Object.freeze({ killRewardForLevel });
   const pathLengths = [];
   let totalPathLength = 0;
   for (let i = 1; i < path.length; i += 1) {
@@ -57,15 +61,139 @@
     totalPathLength += length;
   }
 
+  function enemyCountForWave(wave) {
+    return 5 + wave * 2;
+  }
+
+  function enemyStatsForWave(wave, spawnRemaining) {
+    const level = 1 + Math.floor((wave - 1) / 2) + (wave >= 3 && spawnRemaining % 4 === 1 ? 1 : 0);
+    const lateWaveCount = Math.max(0, wave - 20);
+    return {
+      level,
+      hp: Math.ceil((level + 3) * Math.pow(escalatingHpMultiplier, Math.max(0, wave - escalatingHpStartWave + 1))),
+      speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * enemySpeedIncreasePerLateWave),
+    };
+  }
+
+  function enemySpawnIntervalForWave(wave) {
+    const existingInterval = Math.max(0.46, 0.92 - wave * 0.045);
+    const lateWaveCount = Math.max(0, wave - 20);
+    return Math.max(minimumEnemySpawnInterval, existingInterval - lateWaveCount * enemySpawnIntervalDecreasePerLateWave);
+  }
+
+  window.TowerDefenceRules = Object.freeze({
+    attackInterval: baseAttackInterval,
+    enemyCountForWave,
+    enemySpawnIntervalForWave,
+    enemyStatsForWave,
+    firstSpawnDelay: initialEnemySpawnDelay,
+    killRewardForLevel,
+    pathLength: totalPathLength,
+    startingCoins,
+    startingLives,
+  });
+
   let game;
   let lastFrame = 0;
   let simulationAccumulator = 0;
   let pointer = null;
   let selectedTower = "small";
+  let audioContext = null;
+  let audioUnavailable = false;
+  let lastTowerFireSoundAt = -Infinity;
+
+  const audioSequences = {
+    towerFire: [{ frequency: 760, offset: 0, duration: 0.035, volume: 0.008, type: "triangle" }],
+    waveStart: [
+      { frequency: 440, offset: 0, duration: 0.1, volume: 0.035, type: "sine" },
+      { frequency: 660, offset: 0.1, duration: 0.13, volume: 0.035, type: "sine" },
+    ],
+    waveEnd: [
+      { frequency: 587, offset: 0, duration: 0.12, volume: 0.035, type: "sine" },
+      { frequency: 440, offset: 0.11, duration: 0.16, volume: 0.035, type: "sine" },
+    ],
+    milestone: [
+      { frequency: 523, offset: 0, duration: 0.12, volume: 0.04, type: "triangle" },
+      { frequency: 659, offset: 0.1, duration: 0.12, volume: 0.04, type: "triangle" },
+      { frequency: 784, offset: 0.2, duration: 0.12, volume: 0.04, type: "triangle" },
+      { frequency: 1047, offset: 0.3, duration: 0.22, volume: 0.04, type: "triangle" },
+    ],
+  };
+
+  function getAudioContext() {
+    if (audioContext || audioUnavailable) return audioContext;
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioContextConstructor !== "function") {
+      audioUnavailable = true;
+      return null;
+    }
+    try {
+      audioContext = new AudioContextConstructor();
+    } catch {
+      audioUnavailable = true;
+    }
+    return audioContext;
+  }
+
+  function unlockAudio(event) {
+    if (!event.isTrusted) return;
+    const context = getAudioContext();
+    if (!context || context.state !== "suspended") return;
+    try {
+      context.resume()?.catch(() => {});
+    } catch {
+      audioUnavailable = true;
+    }
+  }
+
+  function playAudioCue(name, delay = 0) {
+    const sequence = audioSequences[name];
+    if (!sequence || audioUnavailable) return;
+    if (name === "towerFire") {
+      const now = performance.now();
+      if (now - lastTowerFireSoundAt < 110) return;
+      lastTowerFireSoundAt = now;
+    }
+    const context = audioContext;
+    if (!context) return;
+
+    const schedule = () => {
+      if (context.state !== "running") return;
+      try {
+        const baseTime = context.currentTime + delay;
+        sequence.forEach((note) => {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          const startTime = baseTime + note.offset;
+          oscillator.type = note.type;
+          oscillator.frequency.setValueAtTime(note.frequency, startTime);
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.exponentialRampToValueAtTime(note.volume, startTime + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.duration);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(startTime);
+          oscillator.stop(startTime + note.duration + 0.01);
+        });
+      } catch {
+        audioUnavailable = true;
+      }
+    };
+
+    if (context.state === "running") {
+      schedule();
+      return;
+    }
+    try {
+      context.resume()?.then(schedule, () => {});
+    } catch {
+      audioUnavailable = true;
+    }
+  }
 
   function resetGame() {
     game = {
-      lives: 20,
+      lives: startingLives,
       coins: startingCoins,
       wave: 0,
       simulationSpeed: 1,
@@ -111,10 +239,11 @@
   function startWave() {
     if (game.gameState !== "ready" && game.gameState !== "between") return;
     game.wave += 1;
-    game.spawnRemaining = 5 + game.wave * 2;
-    game.spawnTimer = 0.1;
+    game.spawnRemaining = enemyCountForWave(game.wave);
+    game.spawnTimer = initialEnemySpawnDelay;
     game.gameState = "playing";
     game.message = `Wave ${game.wave} incoming — keep the trail clear!`;
+    playAudioCue("waveStart");
     updateInterface();
   }
 
@@ -173,14 +302,13 @@
   }
 
   function spawnEnemy() {
-    const level = 1 + Math.floor((game.wave - 1) / 2) + (game.wave >= 3 && game.spawnRemaining % 4 === 1 ? 1 : 0);
-    const hp = Math.ceil((level + 3) * Math.pow(escalatingHpMultiplier, Math.max(0, game.wave - escalatingHpStartWave + 1)));
+    const { level, hp, speed } = enemyStatsForWave(game.wave, game.spawnRemaining);
     game.enemies.push({
       distance: 0,
       level,
       hp,
       maxHp: hp,
-      speed: (39 + game.wave * 4 + level * 2) * 1.15,
+      speed,
       radius: 11 + Math.min(level, 3),
       id: `${game.wave}-${game.spawnRemaining}-${Math.random()}`,
     });
@@ -223,6 +351,7 @@
         maxLife: 0.16,
       });
     });
+    playAudioCue("towerFire");
     return true;
   }
 
@@ -235,7 +364,7 @@
       game.spawnTimer -= delta;
       if (game.spawnTimer <= 0) {
         spawnEnemy();
-        game.spawnTimer = Math.max(0.46, 0.92 - game.wave * 0.045);
+        game.spawnTimer = enemySpawnIntervalForWave(game.wave);
       }
     }
 
@@ -267,9 +396,15 @@
       game.lives = 0;
       game.gameState = "over";
       game.message = "The gate has fallen. Reset to build a new defence.";
+      playAudioCue("waveEnd");
     } else if (game.spawnRemaining === 0 && game.enemies.length === 0) {
       game.gameState = "between";
-      game.message = `Wave ${game.wave} cleared! Take a breath, then start wave ${game.wave + 1}.`;
+      const milestone = game.wave % 5 === 0;
+      game.message = milestone
+        ? `Congratulations! Wave ${game.wave} cleared!`
+        : `Wave ${game.wave} cleared! Take a breath, then start wave ${game.wave + 1}.`;
+      playAudioCue("waveEnd");
+      if (milestone) playAudioCue("milestone", 0.24);
     }
   }
 
@@ -455,7 +590,9 @@
       waveButton.disabled = true;
     } else if (game.gameState === "between") {
       waveTitle.textContent = `Wave ${game.wave} clear`;
-      waveCopy.textContent = "Your defences held. Upgrade or add towers before the next wave.";
+      waveCopy.textContent = game.wave % 5 === 0
+        ? `Congratulations! You cleared wave ${game.wave}!`
+        : "Your defences held. Upgrade or add towers before the next wave.";
       waveButton.textContent = `Start wave ${game.wave + 1}`;
       waveButton.disabled = false;
     } else {
@@ -488,16 +625,29 @@
   }
 
   towerCards.forEach((card) => {
-    card.addEventListener("click", () => setSelectedTower(card.dataset.tower));
+    card.addEventListener("click", (event) => {
+      unlockAudio(event);
+      setSelectedTower(card.dataset.tower);
+    });
   });
   speedButtons.forEach((button) => {
-    button.addEventListener("click", () => setGameSpeed(Number(button.dataset.speed)));
+    button.addEventListener("click", (event) => {
+      unlockAudio(event);
+      setGameSpeed(Number(button.dataset.speed));
+    });
   });
-  waveButton.addEventListener("click", startWave);
-  resetButton.addEventListener("click", resetGame);
+  waveButton.addEventListener("click", (event) => {
+    unlockAudio(event);
+    startWave();
+  });
+  resetButton.addEventListener("click", (event) => {
+    unlockAudio(event);
+    resetGame();
+  });
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
   canvas.addEventListener("click", (event) => {
+    unlockAudio(event);
     const point = canvasPoint(event);
     addTower(point.x, point.y);
   });

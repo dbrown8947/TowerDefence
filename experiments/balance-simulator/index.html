@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101a22">
-    <title>Tower Defence Balance Simulator</title>
+    <title>Tower Defence AI Experiment — Balance Simulator</title>
     <link rel="stylesheet" href="balance-sim.css">
     <script src="balance-sim.js" defer></script>
   </head>
@@ -12,22 +12,31 @@
     <main class="sim-shell">
       <header class="sim-header">
         <div>
-          <p class="eyebrow">Tower Defence utility</p>
+          <p class="eyebrow">Tower Defence AI experiment · Proof of concept</p>
           <h1>Balance simulator</h1>
           <p class="intro">Runs repeatable build plans in the actual game, rather than a second copy of its combat rules.</p>
         </div>
-        <a href="index.html">Return to game</a>
+        <a href="../../index.html">Return to game</a>
       </header>
 
       <section class="panel controls" aria-labelledby="run-title">
         <div>
           <h2 id="run-title">Run comparison</h2>
-          <p>Every strategy runs at Fast (5×). It stops at the wave cap after a cleared wave, or earlier if the game ends.</p>
+          <p>Runs use Fast (5×). Choose one strategy for a long stress test, or compare all four at a lower cap.</p>
         </div>
-        <label for="wave-cap">Wave cap
-          <input id="wave-cap" type="number" min="1" max="20" value="5">
+        <label for="strategy-select">Strategy
+          <select id="strategy-select">
+            <option value="all">All strategies</option>
+            <option value="small-ramp">Small ramp</option>
+            <option value="fast-focus">Fast focus</option>
+            <option value="tall-core">Tall core (70% proxy)</option>
+            <option value="wide-focus">Wide focus</option>
+          </select>
         </label>
-        <button id="run-button" type="button">Run all strategies</button>
+        <label for="wave-cap">Wave cap
+          <input id="wave-cap" type="number" min="1" max="35" value="5">
+        </label>
+        <button id="run-button" type="button">Run selected strategy</button>
       </section>
 
       <section class="panel" aria-labelledby="live-stats-title">
@@ -56,6 +65,11 @@
             <tbody id="live-rewards-body"><tr><td colspan="2">Loading game values…</td></tr></tbody>
           </table>
         </div>
+      </section>
+
+      <section class="panel" aria-labelledby="wave35-title">
+        <h2 id="wave35-title">Wave 35 survival bound</h2>
+        <p id="wave35-bound" role="status" aria-live="polite">Calculating from the live game rules…</p>
       </section>
 
       <section class="panel" aria-labelledby="strategies-title">
@@ -96,7 +110,7 @@
       <section class="panel live-game-panel" aria-labelledby="live-game-title">
         <h2 id="live-game-title">Live game</h2>
         <p>The simulator controls this embedded copy of the game. It remains visible so you can follow each run.</p>
-        <iframe id="game-frame" src="index.html" title="Tower Defence game controlled by the balance simulator"></iframe>
+        <iframe id="game-frame" src="../../index.html" title="Tower Defence game controlled by the balance simulator"></iframe>
       </section>
     </main>
   </body>
