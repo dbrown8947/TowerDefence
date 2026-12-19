@@ -19,6 +19,9 @@
   const height = canvas.height;
   const startingCoins = 100;
   const startingLives = 20;
+  const midgameHpStartWave = 12;
+  const midgameHpEndWave = 20;
+  const midgameHpMultiplier = 1.05;
   const escalatingHpStartWave = 21;
   const escalatingHpMultiplier = 1.24;
   const enemySpeedIncreasePerLateWave = 0.015;
@@ -65,12 +68,21 @@
     return 5 + wave * 2;
   }
 
+  function enemyHpMultiplierForWave(wave) {
+    const midgameWaveCount = Math.max(0, Math.min(
+      wave - midgameHpStartWave + 1,
+      midgameHpEndWave - midgameHpStartWave + 1,
+    ));
+    const lateWaveCount = Math.max(0, wave - escalatingHpStartWave + 1);
+    return Math.pow(midgameHpMultiplier, midgameWaveCount) * Math.pow(escalatingHpMultiplier, lateWaveCount);
+  }
+
   function enemyStatsForWave(wave, spawnRemaining) {
     const level = 1 + Math.floor((wave - 1) / 2) + (wave >= 3 && spawnRemaining % 4 === 1 ? 1 : 0);
     const lateWaveCount = Math.max(0, wave - 20);
     return {
       level,
-      hp: Math.ceil((level + 3) * Math.pow(escalatingHpMultiplier, Math.max(0, wave - escalatingHpStartWave + 1))),
+      hp: Math.ceil((level + 3) * enemyHpMultiplierForWave(wave)),
       speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * enemySpeedIncreasePerLateWave),
     };
   }
@@ -84,6 +96,7 @@
   window.TowerDefenceRules = Object.freeze({
     attackInterval: baseAttackInterval,
     enemyCountForWave,
+    enemyHpMultiplierForWave,
     enemySpawnIntervalForWave,
     enemyStatsForWave,
     firstSpawnDelay: initialEnemySpawnDelay,
