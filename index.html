@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a22">
+    <title>Tower Defence</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">A tiny strategy game</p>
+          <h1>Tower Defence</h1>
+        </div>
+        <div class="status-strip" aria-label="Game status">
+          <div class="stat"><span class="stat-label">Lives</span><strong id="lives">20</strong></div>
+          <div class="stat"><span class="stat-label">Coins</span><strong id="coins">100</strong></div>
+          <div class="stat"><span class="stat-label">Wave</span><strong id="wave">0</strong></div>
+        </div>
+      </header>
+
+      <section class="game-layout" aria-label="Tower defence game">
+        <div class="board-wrap">
+          <canvas id="board" width="900" height="560" aria-label="Game board. Select a tower, then click an empty tile to place it.">
+            Your browser does not support canvas.
+          </canvas>
+          <div class="board-message" id="board-message" role="status" aria-live="polite">
+            Choose a tower, place your defences, then start the first wave.
+          </div>
+        </div>
+
+        <aside class="sidebar">
+          <section class="panel tower-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Build your line</p>
+                <h2>Defences</h2>
+              </div>
+              <span class="build-hint">Pick, then place</span>
+            </div>
+            <div class="tower-list" role="group" aria-label="Choose a tower">
+              <button class="tower-card selected" type="button" data-tower="small" aria-pressed="true">
+                <span class="tower-icon small-icon" aria-hidden="true">S</span>
+                <span class="tower-copy">
+                  <strong>Small <span class="tower-variant">(Slow)</span></strong>
+                  <span class="tower-metrics" aria-label="Damage 1, Targets 1, Speed 1, Range 129">
+                    <span><span class="metric-label">Damage</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Targets</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Speed</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Range</span><strong class="metric-value">129</strong></span>
+                  </span>
+                </span>
+                <span class="tower-price">30 <span>¢</span></span>
+              </button>
+              <button class="tower-card" type="button" data-tower="fast" aria-pressed="false">
+                <span class="tower-icon fast-icon" aria-hidden="true">F</span>
+                <span class="tower-copy">
+                  <strong>Fast</strong>
+                  <span class="tower-metrics" aria-label="Damage 1, Targets 1, Speed 3, Range 129">
+                    <span><span class="metric-label">Damage</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Targets</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Speed</span><strong class="metric-value">3</strong></span>
+                    <span><span class="metric-label">Range</span><strong class="metric-value">129</strong></span>
+                  </span>
+                </span>
+                <span class="tower-price">85 <span>¢</span></span>
+              </button>
+              <button class="tower-card" type="button" data-tower="tall" aria-pressed="false">
+                <span class="tower-icon tall-icon" aria-hidden="true">T</span>
+                <span class="tower-copy">
+                  <strong>Tall</strong>
+                  <span class="tower-metrics" aria-label="Damage 3, Targets 1, Speed 1.25, Range 159">
+                    <span><span class="metric-label">Damage</span><strong class="metric-value">3</strong></span>
+                    <span><span class="metric-label">Targets</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Speed</span><strong class="metric-value">1.25</strong></span>
+                    <span><span class="metric-label">Range</span><strong class="metric-value">159</strong></span>
+                  </span>
+                </span>
+                <span class="tower-price">100 <span>¢</span></span>
+              </button>
+              <button class="tower-card" type="button" data-tower="wide" aria-pressed="false">
+                <span class="tower-icon wide-icon" aria-hidden="true">W</span>
+                <span class="tower-copy">
+                  <strong>Wide</strong>
+                  <span class="tower-metrics" aria-label="Damage 1, Targets 2, Speed 1.5, Range 137">
+                    <span><span class="metric-label">Damage</span><strong class="metric-value">1</strong></span>
+                    <span><span class="metric-label">Targets</span><strong class="metric-value">2</strong></span>
+                    <span><span class="metric-label">Speed</span><strong class="metric-value">1.5</strong></span>
+                    <span><span class="metric-label">Range</span><strong class="metric-value">137</strong></span>
+                  </span>
+                </span>
+                <span class="tower-price">115 <span>¢</span></span>
+              </button>
+            </div>
+            <p class="selection-note" id="selection-note">Small (Slow) tower selected. Click the field to place it.</p>
+          </section>
+
+          <section class="panel wave-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Hold the road</p>
+                <h2 id="wave-title">Ready?</h2>
+              </div>
+              <span class="wave-mark" aria-hidden="true">✦</span>
+            </div>
+            <p class="wave-copy" id="wave-copy">Enemies follow the winding trail. Hold the gate as each wave grows tougher.</p>
+            <div class="speed-control">
+              <span class="speed-label" id="speed-label">Game speed</span>
+              <div class="speed-options" role="group" aria-labelledby="speed-label">
+                <button class="speed-button selected" type="button" data-speed="1" aria-pressed="true">Slow <span>1×</span></button>
+                <button class="speed-button" type="button" data-speed="2.5" aria-pressed="false">Medium <span>2.5×</span></button>
+                <button class="speed-button" type="button" data-speed="5" aria-pressed="false">Fast <span>5×</span></button>
+              </div>
+            </div>
+            <button class="primary-button" id="wave-button" type="button">Start first wave</button>
+            <button class="reset-button" id="reset-button" type="button">Reset game</button>
+          </section>
+
+          <section class="legend" aria-label="Enemy levels">
+            <span class="legend-title">Enemy levels</span>
+            <span><i class="enemy-dot level-one"></i> Level 1</span>
+            <span><i class="enemy-dot level-two"></i> Level 2</span>
+            <span><i class="enemy-dot level-three"></i> Level 3</span>
+          </section>
+          <p class="footer-note">Tip: towers can be placed anywhere off the path. <a href="balance-sim.html">Open balance simulator</a></p>
+        </aside>
+      </section>
+    </main>
+  </body>
+</html>
