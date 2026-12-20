@@ -647,7 +647,7 @@ class GameSmokeTest(unittest.TestCase):
                           const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
                           window.terrainGenerations = 0;
                           CanvasRenderingContext2D.prototype.createLinearGradient = function(...args) {
-                            if (!this.canvas.id) window.terrainGenerations++;
+                            if (!this.canvas.id && args[2] === 900 && args[3] === 560) window.terrainGenerations++;
                             return gradient.apply(this, args);
                           };
                           CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {

@@ -88,6 +88,22 @@ class GraphicsTest(unittest.TestCase):
         self.assertGreater(road[0], road[1])
         self.assertGreater(road[1], road[2])
 
+    def test_grassland_details_stay_in_place_after_resolution_changes(self):
+        unchanged = self.page.evaluate("""() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 900;
+          canvas.height = 560;
+          const map = createMapGraphics({ctx: canvas.getContext('2d'), ...TowerDefenceDefinitions.map});
+          map.setResolution(1);
+          map.drawBackground();
+          const original = canvas.toDataURL();
+          map.setResolution(2);
+          map.setResolution(1);
+          map.drawBackground();
+          return canvas.toDataURL() === original;
+        }""")
+        self.assertTrue(unchanged)
+
     def test_warden_variants_do_not_overlap_at_minimum_spacing(self):
         overlap = self.page.evaluate("""() => {
           const shapes = [];
@@ -206,6 +222,25 @@ class GraphicsTest(unittest.TestCase):
             self.assertGreater(red, green)
             self.assertGreater(green, blue)
             self.assertEqual(alpha, 255)
+
+    def test_gate_bastions_leave_room_for_enemies_on_all_maps(self):
+        roads = self.page.evaluate("""() => TowerDefenceDefinitions.maps.map(map => {
+          const canvas = document.createElement('canvas');
+          canvas.width = map.width;
+          canvas.height = map.height;
+          const ctx = canvas.getContext('2d');
+          const art = createMapGraphics({ctx, ...map});
+          art.setResolution(1);
+          art.drawBackground();
+          return [map.path[0].y, map.path[map.path.length - 1].y].flatMap((y, end) =>
+            [10, 35, 65, 100, 125].flatMap(distance => [-15, 0, 15].map(offset =>
+              Array.from(ctx.getImageData(end ? map.width - distance : distance, y + offset, 1, 1).data))));
+        })""")
+        for road in roads:
+            for red, green, blue, alpha in road:
+                self.assertGreater(red, green)
+                self.assertGreater(green, blue)
+                self.assertEqual(alpha, 255)
 
     def test_ember_upgrades_burn_cue_and_damage_tick(self):
         result = self.page.evaluate("""() => {

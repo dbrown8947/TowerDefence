@@ -15,6 +15,22 @@
       });
     }
 
+    function traceGroundPatch(x, y, rx, ry, random) {
+      const edges = [];
+      for (let i = 0; i < 12; i += 1) {
+        const angle = i * Math.PI / 6;
+        const edge = 0.65 + random() * 0.5;
+        edges.push([x + Math.cos(angle) * rx * edge, y + Math.sin(angle) * ry * edge]);
+      }
+      mapCtx.beginPath();
+      mapCtx.moveTo((edges[11][0] + edges[0][0]) / 2, (edges[11][1] + edges[0][1]) / 2);
+      edges.forEach(([px, py], i) => {
+        const next = edges[(i + 1) % edges.length];
+        mapCtx.quadraticCurveTo(px, py, (px + next[0]) / 2, (py + next[1]) / 2);
+      });
+      mapCtx.closePath();
+    }
+
     function drawStoneGround(random) {
       const stone = mapCtx.createLinearGradient(0, 0, width, height);
       stone.addColorStop(0, "#666c69");
@@ -233,41 +249,147 @@
       mapCtx.lineTo(0, height);
       mapCtx.fill();
 
-      for (let i = 0; i < 1050; i += 1) {
+      const groundTones = [
+        "rgba(140, 157, 90, .14)",
+        "rgba(45, 80, 53, .11)",
+        "rgba(134, 126, 78, .12)",
+        "rgba(112, 145, 78, .14)",
+      ];
+      for (let i = 0; i < 48; i += 1) {
         const x = random() * width;
         const y = random() * height;
-        const size = 1.5 + random() * 2;
-        mapCtx.strokeStyle = i % 4 === 0 ? "rgba(177, 190, 129, .42)" : "rgba(48, 79, 56, .38)";
+        const rx = 24 + random() * 50;
+        const ry = 13 + random() * 23;
+        traceGroundPatch(x, y, rx, ry, random);
+        mapCtx.fillStyle = groundTones[i % groundTones.length];
+        mapCtx.fill();
+      }
+
+      const patches = [];
+      for (let i = 0; i < 95; i += 1) {
+        const x = random() * width;
+        const y = random() * height;
+        const rx = 10 + random() * 32;
+        const ry = 5 + random() * 13;
+        const bare = i % 7 === 0;
+        patches.push({ x, y, rx, ry });
+        mapCtx.fillStyle = bare ? "rgba(143, 112, 78, .3)"
+          : i % 3 === 0 ? "rgba(138, 157, 94, .13)" : "rgba(41, 79, 51, .12)";
+        traceGroundPatch(x, y, rx, ry, random);
+        mapCtx.fill();
+        if (bare) {
+          mapCtx.fillStyle = "rgba(191, 170, 127, .5)";
+          for (let j = 0; j < 6; j += 1) {
+            mapCtx.fillRect(x + (random() - 0.5) * rx, y + (random() - 0.5) * ry, 1.5, 1);
+          }
+        }
+      }
+
+      for (let i = 0; i < 650; i += 1) {
+        const x = random() * width;
+        const y = random() * height;
+        const size = 1.5 + random() * 2.5;
+        mapCtx.strokeStyle = i % 3 ? "rgba(43, 76, 49, .32)" : "rgba(176, 183, 125, .38)";
         mapCtx.lineWidth = 0.8;
         mapCtx.beginPath();
         mapCtx.moveTo(x, y);
-        mapCtx.lineTo(x - size * 0.5, y - size);
+        mapCtx.lineTo(x - size * 0.4, y - size);
         mapCtx.moveTo(x, y);
-        mapCtx.lineTo(x + size * 0.65, y - size * 1.25);
+        mapCtx.lineTo(x + size * 0.65, y - size * 0.7);
         mapCtx.stroke();
       }
 
-      for (let i = 0; i < 105; i += 1) {
-        const x = random() * width;
-        const y = random() * height;
-        const size = 4 + random() * 3;
-        mapCtx.lineCap = "round";
+      mapCtx.lineCap = "round";
+      for (let i = 0; i < patches.length; i += 1) {
+        const { x: centerX, y: centerY, rx, ry } = patches[i];
+        const count = 4 + Math.floor(random() * 10);
+        for (let j = 0; j < count; j += 1) {
+          const angle = random() * Math.PI * 2;
+          const radius = Math.sqrt(random());
+          const x = centerX + Math.cos(angle) * radius * rx;
+          const y = centerY + Math.sin(angle) * radius * ry;
+          const size = 2.5 + random() * (j % 6 === 0 ? 6 : 3.5);
+          const lean = (random() - 0.5) * size * 0.8;
+          mapCtx.strokeStyle = j % 4 === 0 ? "rgba(175, 184, 120, .65)" : "rgba(42, 75, 48, .6)";
+          mapCtx.lineWidth = size > 6 ? 1.3 : 0.9;
+          mapCtx.beginPath();
+          mapCtx.moveTo(x, y);
+          mapCtx.lineTo(x - size * 0.45 + lean, y - size * 0.7);
+          mapCtx.moveTo(x, y);
+          mapCtx.lineTo(x + lean, y - size);
+          mapCtx.moveTo(x, y);
+          mapCtx.lineTo(x + size * 0.55 + lean, y - size * 0.6);
+          mapCtx.stroke();
+        }
+        if (i % 3 === 0) {
+          const x = centerX + (random() - 0.5) * rx;
+          const y = centerY + (random() - 0.5) * ry;
+          const height = 7 + random() * 5;
+          mapCtx.strokeStyle = "rgba(65, 87, 48, .8)";
+          mapCtx.lineWidth = 1;
+          mapCtx.beginPath();
+          mapCtx.moveTo(x, y);
+          mapCtx.quadraticCurveTo(x + 1, y - height * 0.5, x - 1, y - height);
+          mapCtx.moveTo(x, y - height * 0.4);
+          mapCtx.lineTo(x - 4, y - height * 0.65);
+          mapCtx.moveTo(x, y - height * 0.55);
+          mapCtx.lineTo(x + 4, y - height * 0.8);
+          mapCtx.stroke();
+          mapCtx.fillStyle = "rgba(176, 159, 102, .8)";
+          mapCtx.fillRect(x - 2, y - height - 2, 2, 3);
+        }
+        if (i % 8 === 0) {
+          const x = centerX + (random() - 0.5) * rx;
+          const y = centerY + (random() - 0.5) * ry;
+          mapCtx.fillStyle = "rgba(47, 81, 51, .72)";
+          mapCtx.beginPath();
+          mapCtx.ellipse(x, y, 7 + random() * 4, 3, 0, 0, Math.PI * 2);
+          mapCtx.fill();
+          mapCtx.strokeStyle = "rgba(156, 169, 105, .6)";
+          mapCtx.lineWidth = 0.8;
+          mapCtx.beginPath();
+          mapCtx.moveTo(x - 5, y);
+          mapCtx.quadraticCurveTo(x - 2, y - 4, x + 1, y - 1);
+          mapCtx.moveTo(x + 1, y + 1);
+          mapCtx.quadraticCurveTo(x + 3, y - 3, x + 6, y - 1);
+          mapCtx.stroke();
+        }
+      }
+
+      for (const [x, y, scale] of [[125, 410, 0.7], [600, 275, 1], [840, 330, 0.7]]) {
+        mapCtx.save();
+        mapCtx.translate(x, y);
+        mapCtx.scale(scale, scale);
+        mapCtx.beginPath();
+        mapCtx.ellipse(1, 6, 24, 7, 0, 0, Math.PI * 2);
+        mapCtx.fillStyle = "rgba(36, 54, 39, .45)";
+        mapCtx.fill();
+        mapCtx.beginPath();
+        mapCtx.moveTo(-22, 1);
+        mapCtx.lineTo(-18, -7);
+        mapCtx.lineTo(-9, -11);
+        mapCtx.lineTo(9, -11);
+        mapCtx.lineTo(18, -7);
+        mapCtx.lineTo(23, 0);
+        mapCtx.lineTo(19, 7);
+        mapCtx.lineTo(4, 9);
+        mapCtx.lineTo(-17, 7);
+        mapCtx.closePath();
+        mapCtx.fillStyle = "#79816c";
+        mapCtx.fill();
+        mapCtx.strokeStyle = "#495949";
         mapCtx.lineWidth = 1.5;
-        mapCtx.strokeStyle = "#304f38";
-        mapCtx.beginPath();
-        mapCtx.moveTo(x, y);
-        mapCtx.lineTo(x - size * 0.65, y - size * 0.8);
-        mapCtx.moveTo(x, y);
-        mapCtx.lineTo(x - size * 0.1, y - size * 1.4);
-        mapCtx.moveTo(x, y);
-        mapCtx.lineTo(x + size * 0.8, y - size);
         mapCtx.stroke();
-        mapCtx.strokeStyle = "rgba(179, 189, 128, .7)";
-        mapCtx.lineWidth = 0.7;
+        mapCtx.strokeStyle = "#b9bca1";
+        mapCtx.lineWidth = 0.8;
         mapCtx.beginPath();
-        mapCtx.moveTo(x + 0.5, y - 1);
-        mapCtx.lineTo(x + size * 0.35, y - size * 0.8);
+        mapCtx.moveTo(-16, -3);
+        mapCtx.lineTo(-8, -5);
+        mapCtx.lineTo(-3, -3);
+        mapCtx.moveTo(7, -5);
+        mapCtx.lineTo(16, -3);
         mapCtx.stroke();
+        mapCtx.restore();
       }
 
       for (let i = 0; i < 35; i += 1) {
@@ -408,6 +530,13 @@
 
       mapCtx.lineCap = "round";
       mapCtx.lineJoin = "round";
+      let grassRoad;
+      if (!terrain) {
+        grassRoad = mapCtx.createLinearGradient(0, 0, 0, height);
+        grassRoad.addColorStop(0, "#b39a76");
+        grassRoad.addColorStop(0.55, "#a68761");
+        grassRoad.addColorStop(1, "#8d704f");
+      }
       traceMapPath(mapCtx);
       mapCtx.strokeStyle = terrain ? "rgba(43, 34, 25, .62)" : "rgba(48, 79, 56, .65)";
       mapCtx.lineWidth = roadWidth + 8;
@@ -417,17 +546,75 @@
       mapCtx.lineWidth = roadWidth + 2;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : terrain === "stone" ? "#62594b" : "#8d704f";
+      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : terrain === "stone" ? "#62594b" : grassRoad;
       mapCtx.lineWidth = roadWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : terrain === "stone" ? "#827461" : "#a68761";
+      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : terrain === "stone" ? "#827461" : grassRoad;
       mapCtx.lineWidth = roadInnerWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : terrain === "stone" ? "#92836c" : "#b39a76";
+      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : terrain === "stone" ? "#92836c" : grassRoad;
       mapCtx.lineWidth = roadInnerWidth - 10;
       mapCtx.stroke();
+
+      if (!terrain) {
+        for (let i = 1; i < path.length; i += 1) {
+          const start = path[i - 1];
+          const end = path[i];
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          const length = Math.hypot(dx, dy);
+          mapCtx.save();
+          mapCtx.translate(start.x, start.y);
+          mapCtx.rotate(Math.atan2(dy, dx));
+          mapCtx.beginPath();
+          mapCtx.rect(0, -roadWidth / 2 + 2, length, roadWidth - 4);
+          mapCtx.clip();
+          for (let j = 0; j < Math.max(1, Math.floor(length / 75)); j += 1) {
+            const x = 30 + random() * Math.max(0, length - 60);
+            const y = (random() - 0.5) * 26;
+            const muddy = random() < 0.7;
+            traceGroundPatch(x, y, 10 + random() * 14, 4 + random() * 6, random);
+            mapCtx.fillStyle = muddy ? "rgba(101, 72, 48, .22)" : "rgba(221, 193, 148, .2)";
+            mapCtx.fill();
+            if (muddy) {
+              traceGroundPatch(x + (random() - 0.5) * 12, y + (random() - 0.5) * 5,
+                5 + random() * 10, 2 + random() * 4, random);
+              mapCtx.fillStyle = "rgba(73, 57, 42, .12)";
+              mapCtx.fill();
+            }
+          }
+          mapCtx.restore();
+        }
+        const normals = path.slice(1).map((point, i) => {
+          const dx = point.x - path[i].x;
+          const dy = point.y - path[i].y;
+          const length = Math.hypot(dx, dy);
+          return { x: -dy / length, y: dx / length };
+        });
+        mapCtx.strokeStyle = "rgba(91, 67, 45, .16)";
+        mapCtx.lineWidth = 1.3;
+        mapCtx.lineCap = "round";
+        mapCtx.lineJoin = "round";
+        mapCtx.setLineDash([56, 12, 23, 17, 75, 10, 42, 15]);
+        for (const side of [-1, 1]) {
+          const offset = side * 11;
+          mapCtx.lineDashOffset = random() * 70;
+          mapCtx.beginPath();
+          mapCtx.moveTo(path[0].x + normals[0].x * offset, path[0].y + normals[0].y * offset);
+          for (let i = 1; i < path.length - 1; i += 1) {
+            mapCtx.lineTo(path[i].x + (normals[i - 1].x + normals[i].x) * offset,
+              path[i].y + (normals[i - 1].y + normals[i].y) * offset);
+          }
+          const last = path[path.length - 1];
+          const normal = normals[normals.length - 1];
+          mapCtx.lineTo(last.x + normal.x * offset, last.y + normal.y * offset);
+          mapCtx.stroke();
+        }
+        mapCtx.setLineDash([]);
+        mapCtx.lineDashOffset = 0;
+      }
 
       const dirtTones = terrain === "lava"
         ? ["#b2a497", "#6e625d", "#554c49", "#938478"]
@@ -443,7 +630,7 @@
         const length = Math.hypot(dx, dy);
         const normalX = -dy / length;
         const normalY = dx / length;
-        for (let distance = 8; distance < length - 4; distance += 13) {
+        for (let distance = 8; distance < length - 4; distance += terrain ? 13 : 7) {
           const along = distance + (random() - 0.5) * 7;
           const across = (random() - 0.5) * roadInnerWidth * 0.72;
           const x = start.x + dx * along / length + normalX * across;
@@ -482,18 +669,42 @@
         }
         if (!terrain) {
           mapCtx.globalAlpha = 1;
-          mapCtx.lineWidth = 1;
-          mapCtx.strokeStyle = "rgba(105, 80, 57, .22)";
           for (const side of [-1, 1]) {
-            for (let distance = 18; distance < length - 18; distance += 42) {
-              const endDistance = Math.min(distance + 27, length - 10);
-              const offset = side * 11;
+            for (let distance = 12 + random() * 20; distance < length - 12; distance += 20 + random() * 35) {
+              const across = side * (roadWidth / 2 + random() * 3);
+              const x = start.x + dx * distance / length + normalX * across;
+              const y = start.y + dy * distance / length + normalY * across;
+              const size = 2 + random() * 3;
+              mapCtx.strokeStyle = random() < 0.3 ? "rgba(151, 164, 105, .7)" : "rgba(52, 83, 49, .75)";
+              mapCtx.lineWidth = 1;
+              mapCtx.beginPath();
+              mapCtx.moveTo(x, y);
+              mapCtx.lineTo(x - size * 0.6, y - size);
+              mapCtx.moveTo(x, y);
+              mapCtx.lineTo(x + size * 0.5, y - size * 1.2);
+              mapCtx.moveTo(x, y);
+              mapCtx.lineTo(x + size, y - size * 0.5);
+              mapCtx.stroke();
+            }
+          }
+          for (const side of [-1, 1]) {
+            let distance = 12 + random() * 10;
+            while (distance < length - 12) {
+              const endDistance = Math.min(distance + 20 + random() * 65, length - 10);
+              const offset = side * (9 + random() * 4);
+              const middle = (distance + endDistance) / 2;
+              const bend = offset + (random() - 0.5) * 5;
+              mapCtx.strokeStyle = "rgba(91, 67, 45, .3)";
+              mapCtx.lineWidth = 1.8;
               mapCtx.beginPath();
               mapCtx.moveTo(start.x + dx * distance / length + normalX * offset,
                 start.y + dy * distance / length + normalY * offset);
-              mapCtx.lineTo(start.x + dx * endDistance / length + normalX * offset,
+              mapCtx.quadraticCurveTo(start.x + dx * middle / length + normalX * bend,
+                start.y + dy * middle / length + normalY * bend,
+                start.x + dx * endDistance / length + normalX * offset,
                 start.y + dy * endDistance / length + normalY * offset);
               mapCtx.stroke();
+              distance = endDistance + 4 + random() * 13;
             }
           }
         }
@@ -508,89 +719,166 @@
     }
 
     function drawGate(x, y, facing, label) {
+      const palette = terrain === "lava"
+        ? { stone: "#4b3b38", light: "#826a5c", dark: "#282529", metal: "#70574a",
+            trim: "#b47b43", shine: "#f0ac62", banner: "#8d3326", glow: "#f57a35" }
+        : terrain === "stone"
+        ? { stone: "#59615d", light: "#92988a", dark: "#293230", metal: "#73817b",
+            trim: "#a88958", shine: "#ddc394", banner: "#614b43", glow: "#c5b27c" }
+        : { stone: "#525a50", light: "#8c9380", dark: "#29322b", metal: "#727e70",
+            trim: "#aa814d", shine: "#e0b96e", banner: "#843f31", glow: "#d7ae6a" };
+
+      function plate(points, fill, stroke = palette.dark, lineWidth = 1.5) {
+        mapCtx.beginPath();
+        points.forEach(([px, py], index) => {
+          if (index === 0) mapCtx.moveTo(px, py);
+          else mapCtx.lineTo(px, py);
+        });
+        mapCtx.closePath();
+        mapCtx.fillStyle = fill;
+        mapCtx.fill();
+        mapCtx.strokeStyle = stroke;
+        mapCtx.lineWidth = lineWidth;
+        mapCtx.stroke();
+      }
+
       mapCtx.save();
       mapCtx.translate(x, y);
       mapCtx.scale(facing, 1);
       for (const side of [-1, 1]) {
         mapCtx.save();
         mapCtx.scale(1, side);
+        plate([[0, 34], [71, 34], [89, 39], [96, 48], [92, 59], [0, 59]],
+          "rgba(25, 30, 25, .48)", "rgba(25, 30, 25, .48)");
+        plate([[0, 33], [67, 33], [78, 36], [88, 42], [86, 54], [72, 58], [0, 58]],
+          palette.dark, palette.dark, 2);
+        plate([[0, 35], [66, 35], [76, 38], [84, 43], [82, 50], [70, 54], [0, 54]],
+          palette.stone);
+        plate([[0, 35], [65, 35], [75, 38], [80, 41], [0, 41]], palette.light);
+        plate([[0, 52], [68, 52], [81, 49], [82, 53], [70, 57], [0, 57]],
+          palette.dark);
+
+        mapCtx.strokeStyle = palette.dark;
+        mapCtx.lineWidth = 1;
         mapCtx.beginPath();
-        mapCtx.moveTo(0, 31);
-        mapCtx.lineTo(58, 31);
-        mapCtx.lineTo(58, 39);
-        mapCtx.lineTo(50, 39);
-        mapCtx.lineTo(50, 46);
-        mapCtx.lineTo(35, 46);
-        mapCtx.lineTo(35, 51);
-        mapCtx.lineTo(0, 51);
-        mapCtx.closePath();
-        mapCtx.fillStyle = terrain === "lava" ? "#393032" : "#42443b";
-        mapCtx.fill();
-        mapCtx.strokeStyle = "#282c29";
-        mapCtx.lineWidth = 2;
-        mapCtx.stroke();
-        mapCtx.fillStyle = terrain === "lava" ? "#806a5f" : "#77796a";
-        mapCtx.fillRect(2, 34, 52, 4);
-        mapCtx.fillStyle = terrain === "lava" ? "#5f4c47" : "#636659";
-        mapCtx.fillRect(2, 40, 31, 8);
-        mapCtx.fillRect(35, 40, 13, 4);
-        mapCtx.fillStyle = "#4c5148";
-        mapCtx.fillRect(13, 40, 2, 8);
-        mapCtx.fillRect(27, 40, 2, 8);
-        mapCtx.fillStyle = "#8c8a71";
-        mapCtx.fillRect(4, 35, 9, 1);
-        mapCtx.fillRect(18, 35, 10, 1);
-        mapCtx.fillRect(33, 35, 9, 1);
-        mapCtx.fillStyle = "#ae9161";
-        mapCtx.fillRect(2, 38, 45, 1);
-        mapCtx.fillStyle = "#3b4039";
-        mapCtx.fillRect(3, 46, 8, 1);
-        mapCtx.fillRect(17, 46, 8, 1);
-        mapCtx.fillRect(31, 46, 6, 1);
-        for (const ornament of [7, 21, 39]) {
-          mapCtx.fillStyle = "#b9975d";
-          mapCtx.fillRect(ornament, 33, 2, 2);
-          mapCtx.fillStyle = "#e0bd79";
-          mapCtx.fillRect(ornament, 33, 1, 1);
+        for (const seam of [13, 29, 46, 63]) {
+          mapCtx.moveTo(seam, 41);
+          mapCtx.lineTo(seam, 52);
         }
-        mapCtx.fillStyle = "#9a7646";
-        mapCtx.fillRect(49, 32, 4, 7);
-        mapCtx.fillStyle = "#e0bd79";
-        mapCtx.fillRect(50, 34, 2, 2);
+        mapCtx.moveTo(0, 47);
+        mapCtx.lineTo(80, 47);
+        mapCtx.stroke();
+        mapCtx.strokeStyle = palette.light;
+        mapCtx.globalAlpha = 0.55;
+        mapCtx.beginPath();
+        for (const seam of [2, 18, 35, 52, 68]) {
+          mapCtx.moveTo(seam, 43);
+          mapCtx.lineTo(seam + 8, 43);
+        }
+        mapCtx.stroke();
+        mapCtx.globalAlpha = 1;
+
+        for (const pillar of [34, 76]) {
+          plate([[pillar - 5, 33], [pillar + 4, 33], [pillar + 7, 37],
+            [pillar + 7, 54], [pillar + 3, 57], [pillar - 5, 57]], palette.dark);
+          plate([[pillar - 3, 35], [pillar + 3, 35], [pillar + 5, 38],
+            [pillar + 5, 51], [pillar + 2, 54], [pillar - 3, 54]], palette.metal);
+          mapCtx.fillStyle = palette.trim;
+          mapCtx.fillRect(pillar - 4, 38, 10, 2);
+          mapCtx.fillRect(pillar - 4, 50, 10, 2);
+          mapCtx.fillStyle = palette.shine;
+          mapCtx.fillRect(pillar - 2, 39, 2, 1);
+          mapCtx.fillRect(pillar + 2, 51, 2, 1);
+        }
+
+        plate([[47, 42], [50, 38], [59, 38], [63, 42], [63, 49], [59, 53],
+          [50, 53], [47, 49]], palette.dark, palette.trim, 1.5);
+        plate([[50, 43], [53, 40], [57, 40], [60, 43], [60, 48], [57, 51],
+          [53, 51], [50, 48]], palette.metal, palette.dark, 1);
+        plate([[55, 41], [59, 45.5], [55, 50], [51, 45.5]], palette.trim, palette.dark, 0.8);
+        plate([[55, 43], [57, 45.5], [55, 48], [53, 45.5]], palette.shine, palette.trim, 0.5);
+        for (const rivet of [4, 21, 43, 68, 86]) {
+          mapCtx.fillStyle = palette.dark;
+          mapCtx.fillRect(rivet - 0.5, 36, 3, 3);
+          mapCtx.fillStyle = palette.shine;
+          mapCtx.fillRect(rivet, 36.5, 1.5, 1.5);
+        }
+        mapCtx.strokeStyle = "rgba(35, 38, 31, .6)";
+        mapCtx.lineWidth = 0.8;
+        mapCtx.beginPath();
+        mapCtx.moveTo(5, 50); mapCtx.lineTo(11, 50); mapCtx.lineTo(13, 48);
+        mapCtx.moveTo(39, 44); mapCtx.lineTo(42, 44); mapCtx.lineTo(43, 46);
+        mapCtx.moveTo(66, 49); mapCtx.lineTo(71, 49);
+        mapCtx.stroke();
         if (terrain === "lava") {
-          mapCtx.fillStyle = "#e45b2a";
-          mapCtx.fillRect(20, 42, 3, 3);
-          mapCtx.fillRect(36, 41, 3, 3);
-          mapCtx.fillStyle = "#ffb14f";
-          mapCtx.fillRect(21, 43, 1, 1);
-          mapCtx.fillRect(37, 42, 1, 1);
+          mapCtx.fillStyle = palette.glow;
+          mapCtx.fillRect(15, 49, 7, 1);
+          mapCtx.fillRect(67, 44, 5, 1);
+        }
+        if (side === -1) {
+          plate([[6, 38], [8, 36], [30, 36], [32, 38], [32, 49],
+            [30, 51], [8, 51], [6, 49]], palette.dark, palette.trim, 1.2);
+          mapCtx.fillStyle = palette.light;
+          mapCtx.fillRect(9, 38, 20, 1);
+        }
+        const available = side === 1 ? height - y - 2 : y - 2;
+        mapCtx.save();
+        mapCtx.translate(0, 34);
+        mapCtx.scale(1, Math.max(0.1, Math.min(1, (available - 34) / 47)));
+        mapCtx.translate(0, -34);
+        const outer = 81;
+        const middle = (35 + outer - 3) / 2;
+        plate([[75, 35], [105, 35], [119, 41], [126, 48], [126, outer - 8],
+          [115, outer], [84, outer], [75, outer - 7]], "rgba(25, 30, 25, .48)",
+        "rgba(25, 30, 25, .48)", 1);
+        plate([[73, 34], [101, 34], [114, 40], [120, 47], [120, outer - 10],
+          [110, outer - 3], [82, outer - 3], [73, outer - 10]], palette.dark, palette.dark, 2);
+        plate([[77, 36], [99, 36], [110, 42], [115, 48], [115, outer - 12],
+          [107, outer - 7], [84, outer - 7], [77, outer - 12]], palette.stone);
+        plate([[77, 36], [99, 36], [110, 42], [115, 48], [109, 47],
+          [98, 41], [78, 41]], palette.light, palette.dark, 1);
+        plate([[77, outer - 15], [84, outer - 11], [107, outer - 11],
+          [115, outer - 15], [115, outer - 11], [108, outer - 6], [83, outer - 6],
+          [77, outer - 11]], palette.dark);
+        mapCtx.strokeStyle = palette.trim;
+        mapCtx.lineWidth = 2;
+        mapCtx.beginPath();
+        mapCtx.moveTo(80, 42); mapCtx.lineTo(98, 42); mapCtx.lineTo(109, 48);
+        mapCtx.moveTo(80, outer - 13); mapCtx.lineTo(106, outer - 13);
+        mapCtx.stroke();
+        plate([[87, middle - 7], [91, middle - 10], [102, middle - 10],
+          [108, middle - 5], [108, middle + 5], [102, middle + 9],
+          [91, middle + 9], [87, middle + 5]], palette.dark, palette.trim, 1.5);
+        plate([[97, middle - 7], [104, middle], [97, middle + 7], [90, middle]],
+          palette.metal, palette.dark, 1);
+        plate([[97, middle - 4], [101, middle], [97, middle + 4], [93, middle]],
+          palette.glow, palette.trim, 0.8);
+        mapCtx.strokeStyle = "rgba(31, 35, 29, .6)";
+        mapCtx.lineWidth = 0.9;
+        mapCtx.beginPath();
+        mapCtx.moveTo(80, middle - 2); mapCtx.lineTo(84, middle - 2);
+        mapCtx.lineTo(85, middle + 1);
+        mapCtx.moveTo(109, middle + 2); mapCtx.lineTo(113, middle + 2);
+        mapCtx.stroke();
+        mapCtx.fillStyle = palette.shine;
+        for (const [rivetX, rivetY] of [[80, 39], [99, 39], [80, outer - 10], [108, outer - 10]]) {
+          mapCtx.fillRect(rivetX, rivetY, 1.5, 1.5);
         }
         mapCtx.restore();
+        mapCtx.restore();
       }
-      mapCtx.fillStyle = "#54564c";
-      mapCtx.fillRect(2, -30, 3, 60);
-      mapCtx.fillStyle = "#927a56";
-      for (let offset = -24; offset <= 24; offset += 12) {
-        mapCtx.fillRect(3, offset, 1, 3);
-      }
-      mapCtx.fillStyle = "#493c2d";
-      mapCtx.fillRect(37, -63, 2, 15);
-      mapCtx.beginPath();
-      mapCtx.moveTo(39, -62);
-      mapCtx.lineTo(52, -62);
-      mapCtx.lineTo(52, -53);
-      mapCtx.lineTo(46, -50);
-      mapCtx.lineTo(39, -53);
-      mapCtx.closePath();
-      mapCtx.fillStyle = terrain === "lava" ? "#9a3423" : "#8b5140";
-      mapCtx.fill();
-      mapCtx.strokeStyle = "#3e342b";
-      mapCtx.lineWidth = 1;
-      mapCtx.stroke();
-      mapCtx.fillStyle = "#d5b879";
-      mapCtx.fillRect(42, -60, 8, 2);
-      mapCtx.fillRect(45, -59, 2, 6);
-      mapCtx.fillRect(44, -54, 4, 1);
+      const bannerTop = -Math.min(95, y - 3);
+      mapCtx.fillStyle = palette.dark;
+      mapCtx.fillRect(107, bannerTop, 3, -bannerTop - 48);
+      mapCtx.fillStyle = palette.trim;
+      mapCtx.fillRect(107, bannerTop + 1, 1, -bannerTop - 54);
+      plate([[110, bannerTop + 2], [128, bannerTop + 2], [128, bannerTop + 16],
+        [119, bannerTop + 21], [110, bannerTop + 16]],
+        palette.banner, palette.dark, 1.2);
+      mapCtx.fillStyle = palette.shine;
+      mapCtx.fillRect(115, bannerTop + 5, 8, 2);
+      mapCtx.fillRect(118, bannerTop + 7, 2, 7);
+      mapCtx.fillRect(116, bannerTop + 12, 6, 2);
       mapCtx.restore();
 
       mapCtx.fillStyle = "#e6d3a5";
