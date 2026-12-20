@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#101a22">
     <title>Tower Defence</title>
     <link rel="stylesheet" href="style.css">
+    <script src="graphics.js" defer></script>
     <script src="game.js" defer></script>
   </head>
   <body>
@@ -43,9 +44,9 @@
             </div>
             <div class="tower-list" role="group" aria-label="Choose a tower">
               <button class="tower-card selected" type="button" data-tower="small" aria-pressed="true">
-                <span class="tower-icon small-icon" aria-hidden="true">S</span>
+                <canvas class="tower-icon" data-tower-icon="small" width="40" height="40" aria-hidden="true"></canvas>
                 <span class="tower-copy">
-                  <strong>Small <span class="tower-variant">(Slow)</span></strong>
+                  <strong>Trail Warden</strong>
                   <span class="tower-metrics" aria-label="Damage 1, Targets 1, Speed 1, Range 129">
                     <span><span class="metric-label">Damage</span><strong class="metric-value">1</strong></span>
                     <span><span class="metric-label">Targets</span><strong class="metric-value">1</strong></span>
@@ -56,9 +57,9 @@
                 <span class="tower-price">30 <span>¢</span></span>
               </button>
               <button class="tower-card" type="button" data-tower="fast" aria-pressed="false">
-                <span class="tower-icon fast-icon" aria-hidden="true">F</span>
+                <canvas class="tower-icon" data-tower-icon="fast" width="40" height="40" aria-hidden="true"></canvas>
                 <span class="tower-copy">
-                  <strong>Fast</strong>
+                  <strong>Gearshot</strong>
                   <span class="tower-metrics" aria-label="Damage 1, Targets 1, Speed 3, Range 129">
                     <span><span class="metric-label">Damage</span><strong class="metric-value">1</strong></span>
                     <span><span class="metric-label">Targets</span><strong class="metric-value">1</strong></span>
@@ -69,9 +70,9 @@
                 <span class="tower-price">85 <span>¢</span></span>
               </button>
               <button class="tower-card" type="button" data-tower="tall" aria-pressed="false">
-                <span class="tower-icon tall-icon" aria-hidden="true">T</span>
+                <canvas class="tower-icon" data-tower-icon="tall" width="40" height="40" aria-hidden="true"></canvas>
                 <span class="tower-copy">
-                  <strong>Tall</strong>
+                  <strong>Anvil Spire</strong>
                   <span class="tower-metrics" aria-label="Damage 3, Targets 1, Speed 1.25, Range 159">
                     <span><span class="metric-label">Damage</span><strong class="metric-value">3</strong></span>
                     <span><span class="metric-label">Targets</span><strong class="metric-value">1</strong></span>
@@ -82,9 +83,9 @@
                 <span class="tower-price">100 <span>¢</span></span>
               </button>
               <button class="tower-card" type="button" data-tower="wide" aria-pressed="false">
-                <span class="tower-icon wide-icon" aria-hidden="true">W</span>
+                <canvas class="tower-icon" data-tower-icon="wide" width="40" height="40" aria-hidden="true"></canvas>
                 <span class="tower-copy">
-                  <strong>Wide</strong>
+                  <strong>Twin-Furnace</strong>
                   <span class="tower-metrics" aria-label="Damage 1, Targets 2, Speed 1.5, Range 137">
                     <span><span class="metric-label">Damage</span><strong class="metric-value">1</strong></span>
                     <span><span class="metric-label">Targets</span><strong class="metric-value">2</strong></span>
@@ -95,7 +96,7 @@
                 <span class="tower-price">115 <span>¢</span></span>
               </button>
             </div>
-            <p class="selection-note" id="selection-note">Small (Slow) tower selected. Click the field to place it.</p>
+            <p class="selection-note" id="selection-note">Trail Warden tower selected. Click the field to place it.</p>
           </section>
 
           <section class="panel wave-panel">
@@ -119,13 +120,7 @@
             <button class="reset-button" id="reset-button" type="button">Reset game</button>
           </section>
 
-          <section class="legend" aria-label="Enemy levels">
-            <span class="legend-title">Enemy levels</span>
-            <span><i class="enemy-dot level-one"></i> Level 1</span>
-            <span><i class="enemy-dot level-two"></i> Level 2</span>
-            <span><i class="enemy-dot level-three"></i> Level 3</span>
-          </section>
-          <p class="footer-note">Tip: towers can be placed anywhere off the path. <a href="experiments/balance-simulator/">Balance simulator AI experiment (proof of concept)</a></p>
+          <p class="footer-note"><a href="experiments/balance-simulator/">Balance simulator AI experiment (proof of concept)</a></p>
         </aside>
       </section>
     </main>

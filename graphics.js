@@ -1,0 +1,629 @@
+"use strict";
+
+(() => {
+  class TowerDefenceGraphics {
+    constructor({ canvas, path, grid, roadWidth, roadInnerWidth, attackInterval, towers, towerCards }) {
+      let ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not create the game canvas context.");
+
+      const width = canvas.width;
+      const height = canvas.height;
+      const goblinPalette = [
+        { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
+        { body: "#77b9f1", armor: "#496b84", helmet: "#547991" },
+        { body: "#f07d72", armor: "#853f37", helmet: "#743a34" },
+        { body: "#bd94da", armor: "#705187", helmet: "#614373" },
+        { body: "#66c1ab", armor: "#376b61", helmet: "#2d594f" },
+        { body: "#e1a15d", armor: "#83582f", helmet: "#704725" },
+        { body: "#d17fae", armor: "#794861", helmet: "#63384f" },
+        { body: "#b4c86f", armor: "#63723b", helmet: "#505e30" },
+        { body: "#70a9ca", armor: "#416b81", helmet: "#35566a" },
+        { body: "#c97a62", armor: "#7a493d", helmet: "#653b32" },
+        { body: "#87c8bb", armor: "#4c776e", helmet: "#3d625a" },
+      ];
+      const mapArtwork = document.createElement("canvas");
+      mapArtwork.width = width;
+      mapArtwork.height = height;
+      const mapCtx = mapArtwork.getContext("2d");
+      if (!mapCtx) throw new Error("Could not create the map artwork context.");
+
+      function traceMapPath(target) {
+        target.beginPath();
+        path.forEach((point, index) => {
+          if (index === 0) target.moveTo(point.x, point.y);
+          else target.lineTo(point.x, point.y);
+        });
+      }
+
+      function goblinAppearanceForLevel(level) {
+        const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
+        return goblinPalette[(safeLevel - 1) % goblinPalette.length];
+      }
+
+      function createMapArtwork() {
+        let seed = 2005;
+        const random = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const grass = mapCtx.createLinearGradient(0, 0, width, height);
+        grass.addColorStop(0, "#70694a");
+        grass.addColorStop(0.52, "#625c42");
+        grass.addColorStop(1, "#514b38");
+        mapCtx.fillStyle = grass;
+        mapCtx.fillRect(0, 0, width, height);
+
+        const grassTones = ["#817958", "#6e6749", "#514c3b", "#8b805e"];
+        for (let i = 0; i < 760; i += 1) {
+          const x = Math.floor(random() * width / 4) * 4;
+          const y = Math.floor(random() * height / 4) * 4;
+          const size = 3 + Math.floor(random() * 5);
+          mapCtx.globalAlpha = 0.08 + random() * 0.13;
+          mapCtx.fillStyle = grassTones[Math.floor(random() * grassTones.length)];
+          mapCtx.fillRect(x, y, size, size);
+        }
+
+        for (let i = 0; i < 90; i += 1) {
+          const x = Math.floor(random() * width / 4) * 4;
+          const y = Math.floor(random() * height / 4) * 4;
+          mapCtx.globalAlpha = 0.2;
+          mapCtx.fillStyle = random() > 0.5 ? "#484432" : "#8a8058";
+          mapCtx.fillRect(x, y, 4, 3);
+          mapCtx.fillRect(x + 4, y - 3, 4, 3);
+          mapCtx.fillRect(x + 8, y, 4, 3);
+        }
+        mapCtx.globalAlpha = 1;
+
+        const shade = mapCtx.createRadialGradient(width * 0.42, height * 0.34, 20, width * 0.48, height * 0.5, width * 0.8);
+        shade.addColorStop(0, "rgba(116, 104, 78, .04)");
+        shade.addColorStop(0.62, "rgba(44, 40, 31, .12)");
+        shade.addColorStop(1, "rgba(24, 24, 21, .3)");
+        mapCtx.fillStyle = shade;
+        mapCtx.fillRect(0, 0, width, height);
+
+        mapCtx.strokeStyle = "rgba(39, 35, 27, .12)";
+        mapCtx.lineWidth = 1;
+        for (let x = 0; x <= width; x += grid) {
+          mapCtx.beginPath();
+          mapCtx.moveTo(x, 0);
+          mapCtx.lineTo(x, height);
+          mapCtx.stroke();
+        }
+        for (let y = 0; y <= height; y += grid) {
+          mapCtx.beginPath();
+          mapCtx.moveTo(0, y);
+          mapCtx.lineTo(width, y);
+          mapCtx.stroke();
+        }
+
+        mapCtx.lineCap = "round";
+        mapCtx.lineJoin = "round";
+        traceMapPath(mapCtx);
+        mapCtx.strokeStyle = "rgba(43, 34, 25, .62)";
+        mapCtx.lineWidth = roadWidth + 8;
+        mapCtx.stroke();
+        traceMapPath(mapCtx);
+        mapCtx.strokeStyle = "#55412e";
+        mapCtx.lineWidth = roadWidth + 2;
+        mapCtx.stroke();
+        traceMapPath(mapCtx);
+        mapCtx.strokeStyle = "#705337";
+        mapCtx.lineWidth = roadWidth;
+        mapCtx.stroke();
+        traceMapPath(mapCtx);
+        mapCtx.strokeStyle = "#896744";
+        mapCtx.lineWidth = roadInnerWidth;
+        mapCtx.stroke();
+        traceMapPath(mapCtx);
+        mapCtx.strokeStyle = "#96724b";
+        mapCtx.lineWidth = roadInnerWidth - 10;
+        mapCtx.stroke();
+
+        const dirtTones = ["#a17a50", "#71553a", "#5d4935", "#8b6947"];
+        mapCtx.lineCap = "butt";
+        for (let i = 1; i < path.length; i += 1) {
+          const start = path[i - 1];
+          const end = path[i];
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          const length = Math.hypot(dx, dy);
+          const normalX = -dy / length;
+          const normalY = dx / length;
+          for (let distance = 8; distance < length - 4; distance += 13) {
+            const along = distance + (random() - 0.5) * 7;
+            const across = (random() - 0.5) * roadInnerWidth * 0.72;
+            const x = start.x + dx * along / length + normalX * across;
+            const y = start.y + dy * along / length + normalY * across;
+            const size = 2 + Math.floor(random() * 3);
+            mapCtx.globalAlpha = 0.22 + random() * 0.24;
+            mapCtx.fillStyle = dirtTones[Math.floor(random() * dirtTones.length)];
+            mapCtx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, size, size);
+          }
+        }
+        mapCtx.globalAlpha = 1;
+        mapCtx.lineCap = "butt";
+        mapCtx.lineJoin = "miter";
+      }
+
+      function drawBackground() {
+        ctx.drawImage(mapArtwork, 0, 0);
+        drawGate(path[0].x + 29, path[0].y, "IN");
+        drawGate(path[path.length - 1].x - 30, path[path.length - 1].y, "OUT");
+      }
+
+      function drawGate(x, y, label) {
+        ctx.fillStyle = "#513a27";
+        ctx.fillRect(x - 15, y - 25, 30, 50);
+        ctx.fillStyle = "#a66b3e";
+        ctx.fillRect(x - 12, y - 22, 24, 44);
+        ctx.fillStyle = "#c48a51";
+        ctx.fillRect(x - 10, y - 19, 20, 10);
+        ctx.fillRect(x - 10, y - 5, 20, 10);
+        ctx.fillRect(x - 10, y + 9, 20, 10);
+        ctx.strokeStyle = "#533923";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 15, y - 25, 30, 50);
+        ctx.fillStyle = "#fff0c9";
+        ctx.font = "700 9px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, x, y);
+      }
+
+      function drawTowerPolygon(points, fillStyle, strokeStyle = "#302a23", lineWidth = 1.5) {
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+
+      function drawSpring(x, y, length) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let i = 1; i <= 5; i += 1) {
+          ctx.lineTo(x + i * length / 5, y + (i % 2 === 0 ? -2 : 2));
+        }
+        ctx.strokeStyle = "#d8b15d";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      function drawTowerShadow(x, y, shadowWidth = 13) {
+        ctx.beginPath();
+        ctx.ellipse(x, y + 9, shadowWidth, 4, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(31, 42, 27, .42)";
+        ctx.fill();
+      }
+
+      function drawTrailWarden(tower) {
+        const { x, y } = tower;
+        drawTowerShadow(x, y, 12);
+        drawTowerPolygon([
+          [x - 10, y + 7], [x - 8, y - 2], [x - 6, y - 8], [x, y - 12],
+          [x + 7, y - 8], [x + 9, y - 1], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
+        ], "#50683d");
+        ctx.fillStyle = "#3e5633";
+        ctx.fillRect(x - 7, y - 8, 14, 3);
+        ctx.fillStyle = "#d5ad79";
+        ctx.fillRect(x - 3, y - 7, 7, 6);
+        drawTowerPolygon([
+          [x - 4, y - 2], [x + 4, y - 2], [x + 5, y + 3], [x + 2, y + 6], [x - 3, y + 5],
+        ], "#c5a36d", "#513c2c", 1);
+        ctx.fillStyle = "#342c24";
+        ctx.fillRect(x - 1, y - 5, 2, 2);
+        ctx.fillRect(x + 3, y - 5, 2, 2);
+        ctx.fillStyle = "#75502f";
+        ctx.fillRect(x - 9, y + 5, 7, 4);
+        ctx.fillRect(x + 2, y + 5, 7, 4);
+        ctx.fillStyle = "#b58b51";
+        ctx.fillRect(x - 10, y, 20, 3);
+        ctx.beginPath();
+        ctx.moveTo(x - 8, y - 2);
+        ctx.quadraticCurveTo(x - 12, y + 1, x - 8, y + 5);
+        ctx.moveTo(x + 8, y - 2);
+        ctx.quadraticCurveTo(x + 12, y + 1, x + 8, y + 5);
+        ctx.strokeStyle = "#3b3329";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.strokeStyle = "#ddc98e";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, y + 1);
+        ctx.lineTo(x + 8, y + 1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x - 8, y + 2, 2, 0, Math.PI * 2);
+        ctx.strokeStyle = "#d9c894";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      function drawGearshot(tower) {
+        const { x, y } = tower;
+        drawTowerShadow(x, y, 12);
+        drawTowerPolygon([
+          [x - 10, y + 7], [x - 8, y - 3], [x - 5, y - 7], [x + 6, y - 7],
+          [x + 10, y - 1], [x + 9, y + 8], [x + 4, y + 9], [x - 6, y + 9],
+        ], "#526777");
+        ctx.fillStyle = "#8c6742";
+        ctx.fillRect(x - 7, y + 4, 14, 3);
+        ctx.fillStyle = "#d9b07c";
+        ctx.fillRect(x - 3, y - 10, 7, 7);
+        drawTowerPolygon([
+          [x - 6, y - 9], [x - 4, y - 13], [x + 4, y - 13], [x + 7, y - 9],
+          [x + 6, y - 7], [x - 5, y - 7],
+        ], "#496b84");
+        ctx.fillStyle = "#26333b";
+        ctx.fillRect(x - 5, y - 9, 11, 3);
+        ctx.fillStyle = "#bdeaff";
+        ctx.fillRect(x - 4, y - 9, 3, 2);
+        ctx.fillRect(x + 1, y - 9, 3, 2);
+        ctx.fillStyle = "#3c3028";
+        ctx.fillRect(x + 1, y - 5, 2, 2);
+
+        ctx.fillStyle = "#403b33";
+        ctx.fillRect(x - 1, y - 1, 13, 4);
+        drawSpring(x + 1, y - 3, 7);
+        ctx.fillStyle = "#91cdef";
+        ctx.fillRect(x + 7, y - 2, 7, 2);
+        ctx.fillStyle = "#dff7ff";
+        ctx.fillRect(x + 12, y - 2, 3, 2);
+        ctx.strokeStyle = "#d0a956";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x - 8, y + 3, 4, 0, Math.PI * 2);
+        ctx.stroke();
+        const crankAngle = performance.now() / 90;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, y + 3);
+        ctx.lineTo(x - 8 + Math.cos(crankAngle) * 4, y + 3 + Math.sin(crankAngle) * 4);
+        ctx.strokeStyle = "#f0d47a";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      function drawAnvilSpire(tower) {
+        const { x, y } = tower;
+        drawTowerShadow(x, y, 11);
+        drawTowerPolygon([
+          [x - 10, y + 9], [x - 8, y + 3], [x - 6, y - 4], [x + 5, y - 4],
+          [x + 8, y + 3], [x + 10, y + 9],
+        ], "#777268");
+        ctx.fillStyle = "#4d473e";
+        ctx.fillRect(x - 8, y + 4, 16, 5);
+        ctx.fillStyle = "#8a6140";
+        ctx.fillRect(x - 3, y - 10, 6, 15);
+        ctx.fillStyle = "#c09258";
+        ctx.fillRect(x - 5, y - 1, 10, 3);
+
+        ctx.fillStyle = "#d5ad79";
+        ctx.fillRect(x - 7, y - 7, 6, 5);
+        ctx.fillStyle = "#4a5e3b";
+        ctx.fillRect(x - 8, y - 9, 8, 3);
+        ctx.fillStyle = "#413329";
+        ctx.fillRect(x - 6, y - 6, 1.5, 1.5);
+        drawTowerPolygon([
+          [x - 8, y - 2], [x - 2, y - 2], [x - 1, y + 4], [x - 8, y + 3],
+        ], "#627847");
+
+        const interval = attackInterval / towers.tall.speed;
+        const phase = 1 - Math.max(0, Math.min(1, tower.cooldown / interval));
+        ctx.save();
+        ctx.translate(x + 1, y - 5);
+        ctx.rotate(-0.65 + phase * 1.1);
+        ctx.fillStyle = "#684a32";
+        ctx.fillRect(-2, -1, 17, 3);
+        ctx.fillStyle = "#41464a";
+        ctx.fillRect(11, -5, 8, 11);
+        ctx.fillStyle = "#94999a";
+        ctx.fillRect(12, -4, 2, 8);
+        ctx.fillStyle = "#c59b5b";
+        ctx.fillRect(-7, -4, 6, 8);
+        ctx.restore();
+      }
+
+      function drawTwinFurnace(tower) {
+        const { x, y } = tower;
+        drawTowerShadow(x, y, 14);
+        drawTowerPolygon([
+          [x - 13, y + 8], [x - 11, y - 1], [x - 7, y - 5], [x + 8, y - 5],
+          [x + 12, y - 1], [x + 13, y + 8],
+        ], "#536058");
+        ctx.fillStyle = "#a36a3c";
+        ctx.fillRect(x - 9, y + 1, 18, 5);
+        ctx.fillStyle = "#4a4134";
+        ctx.fillRect(x - 7, y + 4, 14, 4);
+
+        [-7, 6].forEach((offset, index) => {
+          ctx.fillStyle = "#956432";
+          ctx.fillRect(x + offset, y - 14, 6, 12);
+          ctx.fillStyle = "#d7ad62";
+          ctx.fillRect(x + offset - 1, y - 15, 8, 3);
+          ctx.fillStyle = "#594333";
+          ctx.fillRect(x + offset + 1, y - 12, 3, 2);
+          const flicker = Math.sin(performance.now() / 130 + index * 1.7);
+          ctx.fillStyle = flicker > 0 ? "#ffd56d" : "#f2a34e";
+          ctx.fillRect(x + offset + 2, y - 10 + (flicker > 0 ? 0 : 1), 2, 3);
+        });
+
+        ctx.fillStyle = "#d3aa76";
+        ctx.fillRect(x - 2, y - 5, 6, 5);
+        ctx.fillStyle = "#607645";
+        ctx.fillRect(x - 3, y - 7, 8, 3);
+        ctx.fillStyle = "#292a25";
+        ctx.fillRect(x - 1, y - 3, 1.5, 1.5);
+        ctx.fillRect(x + 3, y - 3, 1.5, 1.5);
+        ctx.fillStyle = "#c99b59";
+        ctx.fillRect(x - 6, y + 1, 12, 3);
+        ctx.fillStyle = "#e3c36f";
+        ctx.fillRect(x - 1, y + 1, 3, 3);
+      }
+
+      function drawTowerArt(type, tower) {
+        if (type === "small") drawTrailWarden(tower);
+        else if (type === "fast") drawGearshot(tower);
+        else if (type === "tall") drawAnvilSpire(tower);
+        else drawTwinFurnace(tower);
+      }
+
+      function drawTower(tower) {
+        const definition = towers[tower.type];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(tower.x, tower.y, definition.range, 0, Math.PI * 2);
+        ctx.fillStyle = `${definition.color}0c`;
+        ctx.fill();
+        ctx.strokeStyle = `${definition.color}30`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        drawTowerArt(tower.type, tower);
+        ctx.restore();
+      }
+
+      function drawTowerIcons() {
+        const gameContext = ctx;
+        try {
+          towerCards.forEach((card) => {
+            const icon = card.querySelector("[data-tower-icon]");
+            if (!icon) throw new Error(`Missing tower portrait for ${card.dataset.tower}.`);
+            const iconContext = icon.getContext("2d");
+            if (!iconContext) throw new Error(`Could not create tower portrait for ${card.dataset.tower}.`);
+            ctx = iconContext;
+            ctx.clearRect(0, 0, icon.width, icon.height);
+            ctx.imageSmoothingEnabled = false;
+            drawTowerArt(card.dataset.tower, { x: 20, y: 20, cooldown: 0 });
+          });
+        } finally {
+          ctx = gameContext;
+        }
+      }
+
+      function drawGoblinPolygon(points, fillStyle) {
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+        ctx.strokeStyle = "#302a23";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      function drawGoblin(enemy, x, y, appearance) {
+        const { body: color, armor, helmet } = appearance;
+        const r = enemy.radius;
+        const tier = Math.min(enemy.level, 3);
+
+        ctx.beginPath();
+        ctx.ellipse(x, y + r * 0.6, r * 0.76, r * 0.23, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(31, 42, 27, .38)";
+        ctx.fill();
+
+        ctx.fillStyle = "#59402d";
+        ctx.fillRect(x - r * 0.53, y + r * 0.4, r * 0.44, r * 0.32);
+        ctx.fillRect(x + r * 0.09, y + r * 0.4, r * 0.44, r * 0.32);
+        drawGoblinPolygon([
+          [x - r * 0.58, y - r * 0.16], [x + r * 0.58, y - r * 0.16],
+          [x + r * 0.72, y + r * 0.08], [x + r * 0.55, y + r * 0.52],
+          [x + r * 0.3, y + r * 0.68], [x - r * 0.3, y + r * 0.68],
+          [x - r * 0.55, y + r * 0.52], [x - r * 0.72, y + r * 0.08],
+        ], "#67482f");
+        ctx.fillStyle = color;
+        ctx.fillRect(x - r * 0.55, y + r * 0.02, r * 1.1, r * 0.24);
+        if (tier >= 2) {
+          ctx.fillStyle = armor;
+          ctx.fillRect(x - r * 0.68, y + r * 0.02, r * 0.21, r * 0.27);
+          ctx.fillRect(x + r * 0.47, y + r * 0.02, r * 0.21, r * 0.27);
+        }
+
+        drawGoblinPolygon([
+          [x - r * 0.5, y - r * 0.55], [x - r * 1.08, y - r * 0.86],
+          [x - r * 0.86, y - r * 0.18], [x - r * 0.5, y - r * 0.22],
+        ], color);
+        drawGoblinPolygon([
+          [x + r * 0.5, y - r * 0.55], [x + r * 1.08, y - r * 0.86],
+          [x + r * 0.86, y - r * 0.18], [x + r * 0.5, y - r * 0.22],
+        ], color);
+        drawGoblinPolygon([
+          [x - r * 0.58, y - r * 0.78], [x - r * 0.4, y - r * 0.9],
+          [x + r * 0.4, y - r * 0.9], [x + r * 0.58, y - r * 0.78],
+          [x + r * 0.55, y - r * 0.34], [x + r * 0.31, y - r * 0.12],
+          [x - r * 0.31, y - r * 0.12], [x - r * 0.55, y - r * 0.34],
+        ], color);
+
+        ctx.fillStyle = "#f4e3bf";
+        ctx.fillRect(x - r * 0.32, y - r * 0.58, r * 0.2, r * 0.17);
+        ctx.fillRect(x + r * 0.12, y - r * 0.58, r * 0.2, r * 0.17);
+        ctx.fillStyle = "#302a23";
+        ctx.fillRect(x - r * 0.24, y - r * 0.56, r * 0.09, r * 0.16);
+        ctx.fillRect(x + r * 0.2, y - r * 0.56, r * 0.09, r * 0.16);
+        ctx.fillRect(x - r * 0.17, y - r * 0.3, r * 0.34, r * 0.09);
+        drawGoblinPolygon([
+          [x - r * 0.3, y - r * 0.27], [x - r * 0.15, y - r * 0.27],
+          [x - r * 0.22, y - r * 0.08],
+        ], "#f5e9c8");
+        drawGoblinPolygon([
+          [x + r * 0.3, y - r * 0.27], [x + r * 0.15, y - r * 0.27],
+          [x + r * 0.22, y - r * 0.08],
+        ], "#f5e9c8");
+
+        if (tier === 1) {
+          ctx.fillStyle = "#513a2b";
+          ctx.fillRect(x - r * 0.34, y - r * 0.91, r * 0.68, r * 0.12);
+          ctx.fillRect(x - r * 0.16, y - r * 1.01, r * 0.2, r * 0.1);
+        } else if (tier === 2) {
+          drawGoblinPolygon([
+            [x - r * 0.5, y - r * 0.7], [x - r * 0.42, y - r * 0.99],
+            [x, y - r * 1.08], [x + r * 0.42, y - r * 0.99],
+            [x + r * 0.5, y - r * 0.7],
+          ], "#547991");
+          ctx.fillStyle = "#c9b36b";
+          ctx.fillRect(x - r * 0.5, y - r * 0.71, r, r * 0.1);
+        } else {
+          drawGoblinPolygon([
+            [x - r * 0.47, y - r * 0.68], [x - r * 0.42, y - r * 0.99],
+            [x, y - r * 1.07], [x + r * 0.42, y - r * 0.99],
+            [x + r * 0.47, y - r * 0.68],
+          ], helmet);
+          drawGoblinPolygon([
+            [x - r * 0.38, y - r * 0.88], [x - r * 0.7, y - r * 1.13],
+            [x - r * 0.64, y - r * 0.72],
+          ], "#d99751");
+          drawGoblinPolygon([
+            [x + r * 0.38, y - r * 0.88], [x + r * 0.7, y - r * 1.13],
+            [x + r * 0.64, y - r * 0.72],
+          ], "#d99751");
+          ctx.fillStyle = "#e4bd70";
+          ctx.fillRect(x - r * 0.47, y - r * 0.7, r * 0.94, r * 0.1);
+        }
+
+        ctx.fillStyle = armor;
+        ctx.fillRect(x - r * 0.4, y + r * 0.08, r * 0.8, r * 0.18);
+        ctx.fillStyle = "#d4b366";
+        ctx.fillRect(x - r * 0.06, y + r * 0.1, r * 0.12, r * 0.14);
+      }
+
+      function drawEnemy(enemy, enemyPosition) {
+        const { x, y } = enemyPosition(enemy);
+        ctx.save();
+        drawGoblin(enemy, x, y, goblinAppearanceForLevel(enemy.level));
+
+        const barWidth = 26;
+        const barY = y - enemy.radius - 9;
+        ctx.fillStyle = "rgba(18, 27, 26, .8)";
+        ctx.fillRect(x - barWidth / 2, barY, barWidth, 4);
+        ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
+        ctx.fillRect(x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp) / enemy.maxHp, 4);
+
+        const levelWidth = Math.max(11, String(enemy.level).length * 5 + 2);
+        ctx.fillStyle = "#352c24";
+        ctx.fillRect(x - levelWidth / 2, y + enemy.radius * 0.08, levelWidth, 9);
+        ctx.fillStyle = "#fff2d6";
+        ctx.font = "700 7px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(enemy.level), x, y + enemy.radius * 0.08 + 4.5);
+        ctx.restore();
+      }
+
+      function drawPlacementPreview(preview) {
+        const definition = towers[preview.towerType];
+        ctx.beginPath();
+        ctx.arc(preview.x, preview.y, definition.range, 0, Math.PI * 2);
+        ctx.fillStyle = preview.valid ? "rgba(184, 237, 189, .08)" : "rgba(240, 125, 114, .08)";
+        ctx.fill();
+        ctx.strokeStyle = preview.valid ? "rgba(184, 237, 189, .4)" : "rgba(240, 125, 114, .42)";
+        ctx.setLineDash([5, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(preview.x, preview.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = preview.valid ? `${definition.color}b0` : "rgba(240, 125, 114, .65)";
+        ctx.fill();
+      }
+
+      function drawProjectiles(projectiles) {
+        projectiles.forEach((projectile) => {
+          const progress = 1 - projectile.life / projectile.maxLife;
+          const x = projectile.x + (projectile.targetX - projectile.x) * progress;
+          const y = projectile.y + (projectile.targetY - projectile.y) * progress;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.atan2(projectile.targetY - projectile.y, projectile.targetX - projectile.x));
+          if (projectile.type === "small") {
+            ctx.strokeStyle = "#573e2b";
+            ctx.lineWidth = 2;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(-5, 0);
+            ctx.lineTo(4, 0);
+            ctx.stroke();
+            ctx.fillStyle = "#d9c894";
+            ctx.beginPath();
+            ctx.moveTo(5, 0);
+            ctx.lineTo(1, -2);
+            ctx.lineTo(1, 2);
+            ctx.closePath();
+            ctx.fill();
+          } else if (projectile.type === "fast") {
+            ctx.shadowColor = "#91cdef";
+            ctx.shadowBlur = 7;
+            ctx.fillStyle = "#dff7ff";
+            ctx.fillRect(-4, -1.5, 8, 3);
+            ctx.fillStyle = "#78c8f4";
+            ctx.fillRect(-6, -1, 2, 2);
+          } else if (projectile.type === "tall") {
+            ctx.beginPath();
+            ctx.arc(0, 0, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "#3e4549";
+            ctx.fill();
+            ctx.strokeStyle = "#c4c6bf";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = "#f0c16d";
+            ctx.fillRect(-1, -1, 2, 2);
+          } else {
+            ctx.shadowColor = "#ffd56d";
+            ctx.shadowBlur = 7;
+            ctx.fillStyle = "#ffe08a";
+            ctx.beginPath();
+            ctx.moveTo(0, -4);
+            ctx.lineTo(1.5, -1.5);
+            ctx.lineTo(4, 0);
+            ctx.lineTo(1.5, 1.5);
+            ctx.lineTo(0, 4);
+            ctx.lineTo(-1.5, 1.5);
+            ctx.lineTo(-4, 0);
+            ctx.lineTo(-1.5, -1.5);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+
+      function initializeArtwork() {
+        createMapArtwork();
+        drawTowerIcons();
+      }
+
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, enemyPosition }) => {
+        drawBackground();
+        placedTowers.forEach(drawTower);
+        enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
+        drawProjectiles(projectiles);
+        if (placementPreview) drawPlacementPreview(placementPreview);
+      };
+
+      initializeArtwork();
+    }
+  }
+
+  window.TowerDefenceGraphics = TowerDefenceGraphics;
+})();

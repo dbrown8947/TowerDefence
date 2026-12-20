@@ -2,7 +2,6 @@
 
 (() => {
   const canvas = document.querySelector("#board");
-  const ctx = canvas.getContext("2d");
   const livesDisplay = document.querySelector("#lives");
   const coinsDisplay = document.querySelector("#coins");
   const waveDisplay = document.querySelector("#wave");
@@ -49,12 +48,11 @@
     { x: 920, y: 500 },
   ];
   const towers = {
-    small: { name: "Small", displayName: "Small (Slow)", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
-    fast: { name: "Fast", displayName: "Fast", price: 85, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
-    tall: { name: "Tall", displayName: "Tall", price: 100, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
-    wide: { name: "Wide", displayName: "Wide", price: 115, damage: 1, targets: 2, speed: 1.5, range: 137, color: "#84d9d2" },
+    small: { name: "Trail Warden", displayName: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
+    fast: { name: "Gearshot", displayName: "Gearshot", price: 85, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
+    tall: { name: "Anvil Spire", displayName: "Anvil Spire", price: 100, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
+    wide: { name: "Twin-Furnace", displayName: "Twin-Furnace", price: 115, damage: 1, targets: 2, speed: 1.5, range: 137, color: "#84d9d2" },
   };
-  const enemyColors = { 1: "#f2d879", 2: "#77b9f1", 3: "#f07d72" };
   const killRewardForLevel = (level) => killRewardsByLevel[Math.min(Math.max(Math.floor(level), 1), killRewardsByLevel.length) - 1];
   const pathLengths = [];
   let totalPathLength = 0;
@@ -109,6 +107,17 @@
     pathLength: totalPathLength,
     startingCoins,
     startingLives,
+  });
+
+  const graphics = new window.TowerDefenceGraphics({
+    canvas,
+    path,
+    grid,
+    roadWidth,
+    roadInnerWidth,
+    attackInterval: baseAttackInterval,
+    towers,
+    towerCards,
   });
 
   let game;
@@ -265,28 +274,30 @@
     updateInterface();
   }
 
-  function addTower(x, y) {
-    const definition = towers[selectedTower];
-    if (game.gameState === "over") return;
+  function placementError(x, y, type) {
+    const definition = towers[type];
     if (game.coins < definition.price) {
-      game.message = `You need ${definition.price} coins for a ${definition.name} tower.`;
-      updateInterface();
-      return;
+      return `You need ${definition.price} coins for a ${definition.name} tower.`;
     }
+    if (x < 28 || x > width - 28 || y < 28 || y > height - 28) {
+      return "Place towers inside the field.";
+    }
+    if (isOnRoad(x, y)) {
+      return "Keep the tower center off the road.";
+    }
+    if (game.towers.some((tower) => Math.hypot(tower.x - x, tower.y - y) < minimumTowerSpacing)) {
+      return "Those towers would overlap. Choose another tile.";
+    }
+    return null;
+  }
 
+  function addTower(x, y) {
+    if (game.gameState === "over") return;
+    const definition = towers[selectedTower];
     const snapped = { x: Math.round(x / grid) * grid, y: Math.round(y / grid) * grid };
-    if (snapped.x < 28 || snapped.x > width - 28 || snapped.y < 28 || snapped.y > height - 28) {
-      game.message = "Place towers inside the field.";
-      updateInterface();
-      return;
-    }
-    if (isOnRoad(snapped.x, snapped.y)) {
-      game.message = "Keep the tower center off the road.";
-      updateInterface();
-      return;
-    }
-    if (game.towers.some((tower) => Math.hypot(tower.x - snapped.x, tower.y - snapped.y) < minimumTowerSpacing)) {
-      game.message = "Those towers would overlap. Choose another tile.";
+    const error = placementError(snapped.x, snapped.y, selectedTower);
+    if (error) {
+      game.message = error;
       updateInterface();
       return;
     }
@@ -365,6 +376,7 @@
         targetX: position.x,
         targetY: position.y,
         color: definition.color,
+        type: tower.type,
         life: 0.16,
         maxLife: 0.16,
       });
@@ -426,165 +438,26 @@
     }
   }
 
-  function drawBackground() {
-    ctx.fillStyle = "#294138";
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = "rgba(197, 220, 172, .075)";
-    for (let y = 16; y < height; y += 32) {
-      for (let x = (Math.floor(y / 32) % 2) * 16; x < width; x += 32) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.strokeStyle = "rgba(202, 221, 193, .075)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= width; x += grid) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-    }
-    for (let y = 0; y <= height; y += grid) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-    }
-
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    path.forEach((point, index) => {
-      if (index === 0) ctx.moveTo(point.x, point.y);
-      else ctx.lineTo(point.x, point.y);
-    });
-    ctx.strokeStyle = "#b29e70";
-    ctx.lineWidth = roadWidth;
-    ctx.stroke();
-    ctx.strokeStyle = "#d5c293";
-    ctx.lineWidth = roadInnerWidth;
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(102, 79, 50, .22)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([9, 12]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    drawGate(path[0].x + 29, path[0].y, "IN");
-    drawGate(path[path.length - 1].x - 30, path[path.length - 1].y, "OUT");
-    ctx.lineCap = "butt";
-    ctx.lineJoin = "miter";
-  }
-
-  function drawGate(x, y, label) {
-    ctx.fillStyle = "#263b35";
-    ctx.fillRect(x - 15, y - 25, 30, 50);
-    ctx.strokeStyle = "#e5d7a8";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x - 15, y - 25, 30, 50);
-    ctx.fillStyle = "#f4ead0";
-    ctx.font = "700 9px ui-monospace, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, x, y);
-  }
-
-  function drawTower(tower) {
-    const definition = towers[tower.type];
-    ctx.beginPath();
-    ctx.arc(tower.x, tower.y, definition.range, 0, Math.PI * 2);
-    ctx.fillStyle = `${definition.color}0c`;
-    ctx.fill();
-    ctx.strokeStyle = `${definition.color}30`;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(tower.x, tower.y + 3, tower.type === "tall" ? 16 : 14, 0, Math.PI * 2);
-    ctx.fillStyle = "#15231f";
-    ctx.fill();
-    ctx.strokeStyle = definition.color;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(tower.x, tower.y, tower.type === "tall" ? 12 : 10, 0, Math.PI * 2);
-    ctx.fillStyle = definition.color;
-    ctx.fill();
-    ctx.fillStyle = "#15231f";
-    ctx.font = "700 10px ui-monospace, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(tower.type[0].toUpperCase(), tower.x, tower.y + 0.5);
-  }
-
-  function drawEnemy(enemy) {
-    const { x, y } = enemyPosition(enemy);
-    const color = enemyColors[Math.min(enemy.level, 3)];
-    ctx.beginPath();
-    ctx.arc(x, y, enemy.radius + 3, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(24, 31, 28, .34)";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, enemy.radius, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#28312b";
-    ctx.stroke();
-
-    const barWidth = 26;
-    const barY = y - enemy.radius - 9;
-    ctx.fillStyle = "rgba(18, 27, 26, .8)";
-    ctx.fillRect(x - barWidth / 2, barY, barWidth, 4);
-    ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
-    ctx.fillRect(x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp) / enemy.maxHp, 4);
-    ctx.fillStyle = "#19251f";
-    ctx.font = "700 9px ui-monospace, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(enemy.level), x, y + 0.5);
-  }
-
-  function drawPlacementPreview() {
-    if (!pointer || !selectedTower || game.gameState === "over") return;
+  function getPlacementPreview() {
+    if (!pointer || !selectedTower || game.gameState === "over") return null;
     const x = Math.round(pointer.x / grid) * grid;
     const y = Math.round(pointer.y / grid) * grid;
-    const definition = towers[selectedTower];
-    const valid = x >= 28 && x <= width - 28 && y >= 28 && y <= height - 28 &&
-      !isOnRoad(x, y) &&
-      !game.towers.some((tower) => Math.hypot(tower.x - x, tower.y - y) < minimumTowerSpacing) &&
-      game.coins >= definition.price;
-    ctx.beginPath();
-    ctx.arc(x, y, definition.range, 0, Math.PI * 2);
-    ctx.fillStyle = valid ? "rgba(184, 237, 189, .08)" : "rgba(240, 125, 114, .08)";
-    ctx.fill();
-    ctx.strokeStyle = valid ? "rgba(184, 237, 189, .4)" : "rgba(240, 125, 114, .42)";
-    ctx.setLineDash([5, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(x, y, 11, 0, Math.PI * 2);
-    ctx.fillStyle = valid ? `${definition.color}b0` : "rgba(240, 125, 114, .65)";
-    ctx.fill();
-  }
-
-  function drawProjectiles() {
-    game.projectiles.forEach((projectile) => {
-      const progress = 1 - projectile.life / projectile.maxLife;
-      const x = projectile.x + (projectile.targetX - projectile.x) * progress;
-      const y = projectile.y + (projectile.targetY - projectile.y) * progress;
-      ctx.beginPath();
-      ctx.arc(x, y, 3, 0, Math.PI * 2);
-      ctx.fillStyle = projectile.color;
-      ctx.shadowColor = projectile.color;
-      ctx.shadowBlur = 9;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    });
+    return {
+      x,
+      y,
+      towerType: selectedTower,
+      valid: placementError(x, y, selectedTower) === null,
+    };
   }
 
   function render() {
-    drawBackground();
-    game.towers.forEach(drawTower);
-    game.enemies.forEach(drawEnemy);
-    drawProjectiles();
-    drawPlacementPreview();
+    graphics.render({
+      towers: game.towers,
+      enemies: game.enemies,
+      projectiles: game.projectiles,
+      placementPreview: getPlacementPreview(),
+      enemyPosition,
+    });
   }
 
   function updateInterface() {
