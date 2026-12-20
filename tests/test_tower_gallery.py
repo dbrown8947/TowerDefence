@@ -149,7 +149,7 @@ class TowerGalleryTest(unittest.TestCase):
                 const draw = graphics.drawTowerArt;
                 graphics.drawTowerArt = (type, tower, pose) => {
                   if (!pose.layer) window.galleryDraws.push({type, upgrade: tower.upgrade,
-                    facing: pose.facing, angles: pose.angles, grassland: options.grassland});
+                    facing: pose.facing, angles: pose.angles});
                   draw(type, tower, pose);
                 };
                 return graphics;
@@ -176,16 +176,15 @@ class TowerGalleryTest(unittest.TestCase):
               canvas.width = actual.width;
               canvas.height = actual.height;
               const ctx = canvas.getContext('2d');
-              ctx.setTransform(canvas.width / 240 * 4, 0, 0,
-                canvas.height / 240 * 4, canvas.width / 2, canvas.height / 2);
-              const graphics = createTowerGraphics(ctx, {grassland: true});
+              ctx.setTransform(canvas.width / 320 * 4, 0, 0,
+                canvas.height / 320 * 4, canvas.width / 2, canvas.height / 2);
+              const graphics = createTowerGraphics(ctx);
               graphics.drawTowerShadow(0, 0, 12);
               graphics.drawTowerArt('small', {type: 'small', x: 0, y: 0, upgrade: null},
                 {angles: [-Math.PI / 2, -Math.PI / 2], facing: -Math.PI / 2, recoil: 0, idle: 0});
               return canvas.toDataURL() === actual.toDataURL();
             }"""))
             self.assertEqual(len(draws), page.locator("#tower-gallery canvas").count())
-            self.assertEqual({draw["grassland"] for draw in draws}, {True})
             self.assertTrue(all(draw["angles"] == [draw["facing"], draw["facing"]]
                                 for draw in draws))
         finally:
@@ -206,8 +205,8 @@ class TowerGalleryTest(unittest.TestCase):
                   canvas.width = actual.width;
                   canvas.height = actual.height;
                   const ctx = canvas.getContext('2d');
-                  ctx.setTransform(canvas.width / 240 * 4, 0, 0,
-                    canvas.height / 240 * 4, canvas.width / 2, canvas.height / 2);
+                  ctx.setTransform(canvas.width / 320 * 4, 0, 0,
+                    canvas.height / 320 * 4, canvas.width / 2, canvas.height / 2);
                   const path = [{x: 0, y: 0},
                     {x: Math.cos(angle) * 100, y: Math.sin(angle) * 100}];
                   const goblinPalette = TowerDefenceDefinitions.goblinPalette;

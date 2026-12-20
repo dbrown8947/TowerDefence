@@ -31,18 +31,14 @@ the head or weapon with direction.
 
 For future artwork work, use this page to compare all facings and upgrades:
 it reads `definitions.js` and calls `createTowerGraphics` from
-`graphics-towers.js`, including `graphics-anvil-art.js`, rather than maintaining
-copies of the artwork or tower list. New definitions and renderer changes are
-reflected on reload. In checkouts that still have a map-specific Warden switch,
-the gallery selects the updated model (`grassland: true`); a unified renderer
-can ignore that option without changing the gallery. Clean maps use
+`graphics-towers.js`, using the Anvil and Ember vector assets rather than
+maintaining copies of the artwork or tower list.
+New definitions and renderer changes are reflected on reload. Clean maps use
 `createMapGraphics` from `graphics-map.js`
 and the same map definitions. Goblins use `createGoblinGraphics` from
 `graphics-goblins.js`; its optional `showHealthBars: false` hides gallery bars
 while the game's default remains unchanged.
-It displays only the code in the checkout being served;
-uncommitted changes in another worktree (including an ongoing Ember Brewer
-rework) appear only after integration.
+It displays only the code in the checkout being served.
 
 ## Voice clips
 

@@ -13,7 +13,7 @@
     { name: "Left", angle: Math.PI },
     { name: "Right", angle: 0 },
   ];
-  const size = 240;
+  const size = 320;
   const scale = 4;
 
   maps.forEach((map, index) => {
@@ -83,8 +83,7 @@
         for (const { name: facingName, angle } of facings) {
           const label = `${variantDefinition.name} - ${facingName}`;
           views.append(artFigure(label, facingName, ctx => {
-            // Select the updated Warden until the game's renderer unifies all maps.
-            const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx, { grassland: true });
+            const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
             const tower = { type, x: 0, y: 0, upgrade };
             drawTowerShadow(0, 0, type === "wide" ? 14 : type === "tall" ? 11 : 12);
             drawTowerArt(type, tower, { angles: [angle, angle], facing: angle, recoil: 0, idle: 0 });
