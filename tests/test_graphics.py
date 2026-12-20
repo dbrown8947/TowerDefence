@@ -193,6 +193,155 @@ class GraphicsTest(unittest.TestCase):
         })""")
         self.assertEqual(changes, [[True, True]] * 3)
 
+    def test_gearshot_facings_variants_aim_and_animate(self):
+        results = self.page.evaluate("""() => [null, 'overclock', 'ricochet'].map(upgrade => {
+          function frame(facing, idle, recoil, isolateBody = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 80;
+            const ctx = canvas.getContext('2d');
+            if (isolateBody) ctx.rotate = () => {};
+            createTowerGraphics(ctx).drawTowerArt('fast', {x: 40, y: 40, upgrade},
+              {angles: [facing], facing, idle, recoil});
+            return canvas.toDataURL();
+          }
+          const facings = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
+          const images = facings.map(facing => frame(facing, 0, 0, true));
+          const motions = facings.map(facing => [
+            frame(facing, -0.6, 0) !== frame(facing, 0.6, 0),
+            frame(facing, 0, 0) !== frame(facing, 0, 1),
+          ]);
+          const layers = facings.map(facing => {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d'), events = [], aim = [];
+            const fill = ctx.fill.bind(ctx), rotate = ctx.rotate.bind(ctx), translate = ctx.translate.bind(ctx);
+            let last;
+            ctx.fill = (...args) => {
+              if (ctx.fillStyle === '#303a38') events.push('weapon');
+              if (ctx.fillStyle === '#3d5961') events.push('body');
+              fill(...args);
+            };
+            ctx.translate = (x, y) => { last = [x, y]; translate(x, y); };
+            ctx.rotate = angle => {
+              if (last[0] === 160 && last[1] === 170) aim.push(angle);
+              rotate(angle);
+            };
+            createTowerGraphics(ctx).drawTowerArt('fast', {x: 40, y: 40, upgrade},
+              {angles: [facing, 0.7], facing, idle: 0, recoil: 0});
+            return {rearFirst: events.indexOf('weapon') < events.indexOf('body'), events, aim};
+          });
+          return {distinct: new Set(images).size, motions, layers};
+        })""")
+        for upgrade, result in zip((None, "overclock", "ricochet"), results):
+            with self.subTest(upgrade=upgrade):
+                self.assertEqual(result["distinct"], 4)
+                self.assertEqual(result["motions"], [[True, True]] * 4)
+                for facing, layer in zip((0, 3.141592653589793, 3.141592653589793 / 2,
+                                          -3.141592653589793 / 2), result["layers"]):
+                    self.assertIn("weapon", layer["events"])
+                    self.assertIn("body", layer["events"])
+                    self.assertEqual(layer["rearFirst"], facing < 0)
+                    self.assertEqual(len(layer["aim"]), 2 if upgrade == "ricochet" else 1)
+                    self.assertAlmostEqual(layer["aim"][-1], facing)
+                    if upgrade == "ricochet":
+                        self.assertAlmostEqual(layer["aim"][0], 0.7)
+
+    def test_gearshot_size_is_comparable_to_warden_in_all_facings(self):
+        sizes = self.page.evaluate("""() => {
+          function area(type, upgrade, angle) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+            createTowerGraphics(ctx, {grassland: true}).drawTowerArt(type, {x: 48, y: 48, upgrade},
+              {angles: [angle], facing: angle, recoil: 0, idle: 0});
+            const pixels = ctx.getImageData(0, 0, 96, 96).data;
+            let count = 0;
+            for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 16) count++;
+            return count;
+          }
+          return [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => ({
+            warden: area('small', null, angle),
+            gearshots: [null, 'overclock', 'ricochet'].map(upgrade => area('fast', upgrade, angle)),
+          }));
+        }""")
+        for result in sizes:
+            for gearshot in result["gearshots"]:
+                self.assertGreaterEqual(gearshot / result["warden"], 0.73)
+
+    def test_gearshot_overlap_at_minimum_spacing_matches_warden(self):
+        overlap = self.page.evaluate("""() => {
+          const shapes = {small: [], fast: []};
+          for (const [type, upgrades] of [['small', [null, 'captain', 'trapper']],
+                                           ['fast', [null, 'overclock', 'ricochet']]]) {
+            for (const upgrade of upgrades) for (let direction = 0; direction < 8; direction++) {
+              const angle = direction * Math.PI / 4;
+              for (const recoil of [0, 1]) for (const idle of [-0.6, 0.6]) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 96;
+                const ctx = canvas.getContext('2d');
+                ctx.translate(0, type === 'fast' ? idle * 0.25 + recoil * 0.15 : idle + recoil * 0.8);
+                createTowerGraphics(ctx, {grassland: true}).drawTowerArt(type, {x: 48, y: 48, upgrade},
+                  {angles: upgrade === 'ricochet' ? [angle, angle + Math.PI / 2] : [angle],
+                    facing: angle, recoil, idle});
+                const pixels = ctx.getImageData(0, 0, 96, 96).data, points = [];
+                for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+                  if (pixels[(y * 96 + x) * 4 + 3] > 16) points.push([x - 48, y - 48]);
+                }
+                shapes[type].push({points, upgrade, direction, recoil, idle});
+              }
+            }
+          }
+          function worstOverlap(firstShapes, secondShapes) {
+            let worst = 0;
+            for (const first of firstShapes) {
+              const occupied = new Set(first.points.map(([x, y]) => `${x},${y}`));
+              for (const second of secondShapes) {
+                for (const [dx, dy] of [[32, 0], [0, 32], [-32, 0], [0, -32]]) {
+                  worst = Math.max(worst, second.points.filter(
+                    ([x, y]) => occupied.has(`${x + dx},${y + dy}`)).length);
+                }
+              }
+            }
+            return worst;
+          }
+          return {
+            gearshot: worstOverlap(shapes.fast, [...shapes.small, ...shapes.fast]),
+            warden: worstOverlap(shapes.small, shapes.small),
+          };
+        }""")
+        self.assertLessEqual(overlap["gearshot"], overlap["warden"], overlap)
+
+    def test_gearshot_variants_fit_minimum_tower_spacing(self):
+        overlap = self.page.evaluate("""() => {
+          const shapes = [];
+          for (const upgrade of [null, 'overclock', 'ricochet']) {
+            for (let direction = 0; direction < 8; direction++) {
+              const angle = direction * Math.PI / 4;
+              for (const recoil of [0, 1]) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 96;
+                const ctx = canvas.getContext('2d');
+                createTowerGraphics(ctx).drawTowerArt('fast', {x: 48, y: 48, upgrade},
+                  {angles: upgrade === 'ricochet' ? [angle, angle + Math.PI / 2] : [angle],
+                    facing: angle, recoil, idle: 0});
+                const pixels = ctx.getImageData(0, 0, 96, 96).data, points = [];
+                for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+                  if (pixels[(y * 96 + x) * 4 + 3] > 16) points.push([x - 48, y - 48]);
+                }
+                shapes.push(points);
+              }
+            }
+          }
+          let worst = 0;
+          for (const first of shapes) {
+            const occupied = new Set(first.map(([x, y]) => `${x},${y}`));
+            for (const second of shapes) for (const [dx, dy] of [[32, 0], [0, 32]]) {
+              worst = Math.max(worst, second.filter(([x, y]) => occupied.has(`${x + dx},${y + dy}`)).length);
+            }
+          }
+          return worst;
+        }""")
+        self.assertEqual(overlap, 0)
+
     def test_map_gates_mark_route_edges_and_leave_road_open(self):
         result = self.page.evaluate("""() => {
           const canvas = document.createElement("canvas");
@@ -539,11 +688,20 @@ class GraphicsTest(unittest.TestCase):
         results = self.page.evaluate("""() => {
           const context = graphicsContext;
           const originalRotate = context.rotate.bind(context);
+          const originalTranslate = context.translate.bind(context);
           const rotations = [];
-          context.rotate = angle => { rotations.push(angle); originalRotate(angle); };
+          let lastTranslation = [], currentType;
+          context.translate = (x, y) => { lastTranslation = [x, y]; originalTranslate(x, y); };
+          context.rotate = angle => {
+            if (currentType !== "fast" || (lastTranslation[0] === 160 && lastTranslation[1] === 170)) {
+              rotations.push(angle);
+            }
+            originalRotate(angle);
+          };
           const portraitBefore = portraits.map(canvas => canvas.toDataURL());
           const results = [];
           for (const type of ["small", "fast", "tall", "wide", "ember"]) {
+            currentType = type;
             testGraphics.clearAnimations();
             const tower = {x: 400, y: 200, type, cooldown: 0};
             const projectiles = [{x: 400, y: 200, type, damage: 1, targetX: 400, targetY: 100}];

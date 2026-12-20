@@ -15,3 +15,11 @@ been measured.
 The standalone animation study is a separate prototype with its own renderer.
 The gameplay renderer duplicates its artwork and animation, so future changes
 could cause the two to drift.
+
+## Detailed Gearshot rendering
+
+One headless Chromium draw-only measurement of 60 Gearshots took about 4.5 ms
+per frame, compared with 0.7 ms for the previous renderer; for 30, it took
+about 2.6 ms versus 0.5 ms. Full-game and real-device performance, including
+mobile, remain unmeasured. The approved standalone concept is also separate
+from the gameplay renderer, so the two could drift as they change.

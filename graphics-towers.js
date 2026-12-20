@@ -25,17 +25,6 @@
       ctx.stroke();
     }
 
-    function drawSpring(x, y, length) {
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let i = 1; i <= 5; i += 1) {
-        ctx.lineTo(x + i * length / 5, y + (i % 2 === 0 ? -2 : 2));
-      }
-      ctx.strokeStyle = "#d8b15d";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-
     function drawTowerShadow(x, y, shadowWidth = 13) {
       ctx.beginPath();
       ctx.ellipse(x, y + 9, shadowWidth, 4, 0, 0, Math.PI * 2);
@@ -289,71 +278,257 @@
       ctx.restore();
     }
 
-    function drawGearshot(tower, pose) {
-      const { x, y } = tower;
-      const overclock = tower.upgrade === "overclock";
-      const ricochet = tower.upgrade === "ricochet";
-      drawTowerPolygon([
-        [x - 10, y + 7], [x - 8, y - 3], [x - 5, y - 7], [x + 6, y - 7],
-        [x + 10, y - 1], [x + 9, y + 8], [x + 4, y + 9], [x - 6, y + 9],
-      ], ricochet ? "#605b7c" : "#526777");
-      ctx.fillStyle = "#8c6742";
-      ctx.fillRect(x - 7, y + 4, 14, 3);
-      if (overclock || ricochet) {
-        ctx.fillStyle = overclock ? "#f0ac62" : "#bca4eb";
-        ctx.fillRect(x - 7, y + 4, 14, 2);
-        ctx.fillRect(x + 7, y - 5, 3, 5);
+    const gearshotPaths = new Map();
+    let gearshotTeeth;
+    function gearshotShape(path, fill, stroke = "#262a2b", width = 3) {
+      if (!gearshotPaths.has(path)) gearshotPaths.set(path, new Path2D(path));
+      const shape = gearshotPaths.get(path);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill(shape);
       }
-      withTowerHead(pose, (side, rear) => {
-        ctx.fillStyle = rear ? "#604a35" : "#d9b07c";
-        ctx.fillRect(x - 3, y - 10, 7, 7);
-        if (side) ctx.fillRect(x + (side > 0 ? 4 : -5), y - 6, 2, 2);
-        drawTowerPolygon([
-          [x - 6, y - 9], [x - 4, y - 13], [x + 4, y - 13], [x + 7, y - 9],
-          [x + 6, y - 7], [x - 5, y - 7],
-        ], ricochet ? "#665a88" : "#496b84");
-        if (overclock || ricochet) {
-          ctx.fillStyle = overclock ? "#f0ac62" : "#bca4eb";
-          ctx.fillRect(x - 3, y - 13, 7, 2);
-        }
-        ctx.fillStyle = "#26333b";
-        ctx.fillRect(x - 5, y - 9, 11, 3);
-        if (!rear) {
-          ctx.fillStyle = "#bdeaff";
-          if (side) ctx.fillRect(x + (side > 0 ? 1 : -4), y - 9, 3, 2);
-          else {
-            ctx.fillRect(x - 4, y - 9, 3, 2);
-            ctx.fillRect(x + 1, y - 9, 3, 2);
-          }
-          ctx.fillStyle = "#3c3028";
-          ctx.fillRect(x + (side < 0 ? -2 : 1), y - 5, 2, 2);
-        }
-      });
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.stroke(shape);
+      }
+    }
 
+    function gearshotGear(x, y, size, angle, accent) {
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(pose.angles[0]);
-      ctx.translate(-x - pose.recoil * 2.5, -y);
-      ctx.fillStyle = "#403b33";
-      ctx.fillRect(x - 1, y - 1, 13, 4);
-      drawSpring(x + 1, y - 3, 7);
-      ctx.fillStyle = "#91cdef";
-      ctx.fillRect(x + 7, y - 2, 7, 2);
-      ctx.fillStyle = "#dff7ff";
-      ctx.fillRect(x + 12, y - 2, 3, 2);
-      ctx.restore();
-      ctx.strokeStyle = overclock ? "#f0ac62" : ricochet ? "#bca4eb" : "#d0a956";
+      ctx.rotate(angle);
+      ctx.scale(size, size);
+      if (!gearshotTeeth) {
+        gearshotTeeth = new Path2D();
+        const tooth = new Path2D("M-5-27V-36L-2-39H3L5-36V-27Z");
+        for (let index = 0; index < 12; index += 1) {
+          gearshotTeeth.addPath(tooth, new DOMMatrix().rotate(index * 30));
+        }
+      }
+      ctx.fillStyle = "#b68a50";
+      ctx.fill(gearshotTeeth);
+      ctx.strokeStyle = "#262a2b";
+      ctx.lineWidth = 2.4;
+      ctx.stroke(gearshotTeeth);
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.fillStyle = "#c69b5c";
+      ctx.fill();
+      ctx.strokeStyle = "#262a2b";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fillStyle = "#303c38";
+      ctx.fill();
+      ctx.strokeStyle = "#e1bb79";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      gearshotShape("M0-19V19M-19 0H19M-13-13 13 13M13-13-13 13", null, "#b48b55", 4);
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.strokeStyle = "#262a2b";
       ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x - 8, y + 3, 4, 0, Math.PI * 2);
       ctx.stroke();
-      const crankAngle = pose.idle + pose.recoil * Math.PI * 2;
       ctx.beginPath();
-      ctx.moveTo(x - 8, y + 3);
-      ctx.lineTo(x - 8 + Math.cos(crankAngle) * 4, y + 3 + Math.sin(crankAngle) * 4);
-      ctx.strokeStyle = "#f0d47a";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#ead3a0";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGearshot(tower, pose) {
+      const overclock = tower.upgrade === "overclock";
+      const ricochet = tower.upgrade === "ricochet";
+      const accent = overclock ? "#f0ac62" : ricochet ? "#bca4eb" : "#d5aa65";
+      const facing = pose.facing;
+      const dx = facing == null ? 0 : Math.cos(facing);
+      const dy = facing == null ? 1 : Math.sin(facing);
+      const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+      const rear = !side && dy < 0;
+      const recoil = pose.recoil ?? 0;
+      const idle = pose.idle ?? 0;
+      const wheel = idle * 0.25 + recoil * 0.8;
+
+      ctx.save();
+      ctx.translate(tower.x, tower.y);
+      ctx.scale(0.135, 0.135);
+      ctx.translate(-160, -170);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      function weapon(angle, secondary = false) {
+        ctx.save();
+        ctx.translate(160, 170);
+        ctx.rotate(angle);
+        ctx.translate(-recoil * 15, rear ? 35 : 0);
+        ctx.scale(rear ? 0.72 : !side && facing != null ? 0.60 : 0.70, 1);
+        ctx.translate(-160, -170);
+        if (secondary) {
+          gearshotShape("M175 143 226 141 236 146 261 146 267 150 264 157 237 157 227 160 175 159Z", "#49435b", "#262a2b", 4);
+          gearshotShape("M217 146 258 148", null, "#d5c2f0", 3);
+          gearshotShape("M252 144 260 143 265 148 262 155 254 156Z", "#bca4eb", "#262a2b", 2);
+          ctx.restore();
+          return;
+        }
+        gearshotShape("M127 169 146 151 181 147 239 149 250 155 277 154 284 159 302 160 305 167 302 182 285 183 278 190 245 189 233 194 175 193 154 200 133 189Z", "#303a38", "#262a2b", 5);
+        gearshotShape("M140 165 157 154 188 152 190 186 159 193 140 184Z", "#896345");
+        gearshotShape("M153 157 180 155M151 165 175 162M153 173 171 170", null, "#c59a62", 1.8);
+        gearshotShape("M184 151 236 153 245 158 244 184 234 190 183 188Z", "#526e79", "#262a2b", 3.5);
+        gearshotShape("M191 155 230 156 237 159 235 163 190 162Z", "#9eb5aa", null);
+        gearshotShape("M239 157 274 156 280 161V179L273 184 239 183Z", "#52625c");
+        gearshotShape("M245 160 271 159V165L245 166ZM244 173 272 172V177L244 178Z", "#91a39a", "#333a34", 1.5);
+        gearshotShape("M274 157 282 158 283 183 275 184Z", accent, "#262a2b", 2);
+        gearshotShape("M283 160 300 161 302 166 300 179 283 181Z", "#333d3a", "#262a2b", 2.5);
+        gearshotShape("M286 164 299 164.5M286 173 299 172.5", null, "#b2beb0", 1.5);
+        gearshotShape("M190 148H232L239 154 235 159H191L186 154Z", "#443a2d", "#262a2b", 2.5);
+        gearshotShape("M192 153 230 154", null, accent, 2);
+        gearshotGear(211, 170, 0.58, -wheel + 0.14, accent);
+        gearshotGear(184, 181, 0.32, wheel + 0.25, accent);
+        gearshotShape("M246 148 248 140 255 136 260 139 262 148M189 190 193 201 202 204 210 193", null, "#262a2b", 4);
+        gearshotShape("M249 147 251 141 256 139M192 192 196 200 202 201", null, accent, 1.7);
+        if (overclock) {
+          gearshotShape("M228 143 233 132 241 129 246 135 242 147Z", "#985b3e", "#262a2b", 2.5);
+          gearshotShape("M233 139 240 134", null, "#ffcc7e", 3);
+        } else if (ricochet) {
+          gearshotShape("M263 155 271 145 280 149 284 158 276 163Z", "#796696", "#262a2b", 2.5);
+          gearshotShape("M271 148 278 152 275 158 269 155Z", "#d9c9f3", "#5a4a73", 1.5);
+        }
+        gearshotShape("M148 181 155 175 163 176 167 183 165 193 158 197 148 193 145 187Z", "#a37b58", "#262a2b", 2.5);
+        gearshotShape("M226 181 236 176 245 179 248 187 242 195 231 196 224 190Z", "#a37b58", "#262a2b", 2.5);
+        gearshotShape("M150 184 158 181M151 188 159 186M230 184 238 181M231 189 239 187", null, "#e0bb8b", 1.3);
+        ctx.restore();
+      }
+
+      // The second ricochet shot has its own aiming barrel; both sit behind a rear-facing dwarf.
+      if (ricochet && pose.angles.length > 1) weapon(pose.angles[1], true);
+      if (rear) weapon(pose.angles[0]);
+
+      ctx.save();
+      if (side < 0) {
+        ctx.translate(320, 0);
+        ctx.scale(-1, 1);
+      }
+      const packX = rear ? 160 : 97;
+      gearshotShape(rear
+        ? "M116 126 124 105 145 99 180 99 199 108 208 132 204 195 188 211 130 211 113 195Z"
+        : "M65 131 75 105 109 98 133 111 142 175 122 210 78 203 59 177Z",
+      "#394b48", "#262a2b", 5);
+      gearshotShape(rear
+        ? "M124 129 133 111 153 105 181 108 195 121 198 180 187 198 134 198 121 183Z"
+        : "M71 130 82 108 108 103 126 113 131 129 121 144 79 146Z",
+      "#526e79");
+      gearshotGear(packX, rear ? 154 : 148, rear ? 1.05 : 1, wheel - 0.23, accent);
+      gearshotGear(rear ? 126 : 68, rear ? 121 : 120, 0.43, -wheel + 0.16, accent);
+      if (overclock) {
+        gearshotShape(rear ? "M181 115 189 99 198 98 205 105 200 126Z" : "M104 108 111 94 120 93 126 100 121 119Z",
+          "#9b5b39", "#262a2b", 3);
+        gearshotShape(rear ? "M189 110 196 103" : "M112 105 119 98", null, "#ffcc7e", 3);
+      } else if (ricochet) {
+        gearshotShape(rear ? "M179 109 188 101 199 105 202 117 192 124 181 120Z" : "M102 107 111 99 122 103 125 115 115 122 104 118Z",
+          "#796696", "#262a2b", 3);
+        gearshotShape(rear ? "M188 106 196 110 191 117 184 113Z" : "M111 104 119 108 114 115 107 111Z",
+          "#d9c9f3", "#564966", 1.5);
+      }
+      ctx.save();
+      ctx.translate(160, 170);
+      ctx.scale(1.4, 1);
+      ctx.translate(-160, -170);
+      ctx.save();
+      ctx.translate(0, 218);
+      ctx.scale(1, 0.9);
+      ctx.translate(0, -218);
+      gearshotShape("M119 215 155 219 153 256 141 267 111 263 107 251ZM165 217 199 213 212 248 206 261 175 267 165 258Z", "#3c423b", "#262a2b", 5);
+      gearshotShape("M108 247 145 250 150 262 140 270 104 266 100 258ZM171 251 205 243 215 254 209 264 174 271 168 264Z", "#684633", "#262a2b", 4);
+      gearshotShape("M106 257 137 261M174 260 206 254", null, "#c49b67", 2);
+      gearshotShape("M121 224 148 227 147 244 119 242ZM170 226 193 221 199 240 172 244Z", "#788985", "#262a2b", 2.5);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(160, 190);
+      ctx.scale(1 + idle * 0.018, 1 - idle * 0.01 - recoil * 0.015);
+      ctx.translate(-160, -190);
+      gearshotShape("M120 133 138 120 184 117 208 130 221 161 217 216 201 236 164 244 122 235 106 216 108 160Z",
+        "#3d5961", "#262a2b", 5);
+      gearshotShape("M121 150 140 133 182 132 207 149 211 201 197 218 164 224 131 216 118 199Z",
+        rear ? "#3d5051" : "#647f83");
+      if (rear) {
+        gearshotShape("M131 135 146 129 193 170 187 180Z", "#a77c4a", "#262a2b", 2);
+        gearshotGear(164, 164, 0.64, wheel, accent);
+      } else {
+        gearshotShape("M124 140 137 130 187 198 178 207Z", "#a77c4a", "#262a2b", 2);
+        gearshotShape("M131 142 136 139M141 156 145 153M151 170 155 167M162 184 166 181", null, "#e5c282", 1.4);
+      }
+      gearshotShape("M110 133 122 122 142 125 150 137 145 157 128 165 110 157 103 144ZM186 130 201 122 220 127 230 140 225 157 207 164 192 155Z",
+        "#85938e", "#262a2b", 4);
+      gearshotShape("M112 138 122 128 137 130M114 143 133 137M199 130 214 131 222 141M201 138 218 142", null, "#d4d7c5", 2);
+      gearshotShape("M126 201 163 207 203 200 208 231 191 243 163 247 134 239 121 227Z", "#594334");
+      gearshotShape("M131 207 162 212 197 206 200 228 187 236 163 239 139 233 128 225Z", "#886145", "#a57c50", 1.8);
+      gearshotShape("M147 216 152 229M161 215 162 234M174 214 172 231M184 211 182 224", null, "#be9160", 1.5);
+      gearshotShape("M121 192 203 189 206 200 122 205Z", "#45352a");
+      if (!rear) gearshotShape("M156 190 173 189 174 204 157 205Z", accent, "#3b3429", 2);
+
+      ctx.save();
+      ctx.translate(162, 61);
+      ctx.scale(1.14, 1.1);
+      ctx.translate(-162, -61);
+      if (rear) {
+        gearshotShape("M141 91 146 75 161 69 179 72 190 86 189 119 179 129 146 129 137 113Z", "#4b5e5e", "#262a2b", 4);
+        gearshotShape("M145 108 181 106 182 120 173 126 151 126 143 119Z", "#5a4233");
+        gearshotShape("M150 114 177 113", null, "#ae8755", 3);
+      } else if (side) {
+        gearshotShape("M142 91 146 75 161 69 179 72 189 86 190 100 199 104 191 111 188 124 179 136 162 141 146 132 137 113Z",
+          "#c99b79", "#262a2b", 4);
+        gearshotShape("M140 110 150 113 158 110 168 114 180 111 191 108 189 124 179 138 163 146 147 137 138 123Z",
+          "#694735");
+        gearshotShape("M148 114 159 116 168 113 181 116 190 111M151 125 155 134M164 125 164 139M174 125 170 136",
+          null, "#b88964", 1.8);
+        gearshotShape("M176 96 186 95M179 100 185 100", null, "#3a2d27", 2.8);
+      } else {
+        gearshotShape("M141 91 146 75 161 69 179 72 190 86 189 113 180 132 162 140 144 131 135 111Z",
+          "#c99b79", "#262a2b", 4);
+        gearshotShape("M140 110 149 113 156 110 163 114 171 110 180 113 189 108 188 124 179 138 163 146 147 137 138 123Z",
+          "#694735");
+        gearshotShape("M145 113 155 115 162 113 170 115 181 112 179 118 169 121 162 118 155 121 146 119Z",
+          "#8d6043", "#3e3029", 1.4);
+        gearshotShape("M150 125 153 133 158 137M163 125V139M171 125 169 134 165 138", null, "#c59468", 1.8);
+        gearshotShape("M143 96 153 94M172 94 182 95", null, "#3a2d27", 3.2);
+        gearshotShape("M146 100 152 101M173 101 179 100", null, "#e9ddbd", 2.2);
+        gearshotShape("M162 99 160 107 165 109", null, "#80523e", 1.7);
+      }
+      gearshotShape("M138 90 140 73 150 63 173 61 188 71 192 89 186 94 142 95Z",
+        ricochet ? "#665e7e" : "#526e79", "#262a2b", 4);
+      gearshotShape("M142 88 189 86 190 93 142 95Z", "#4c382a", "#262a2b", 2);
+      if (rear) {
+        gearshotShape("M145 76 185 74 188 84 143 86Z", "#394a4c", "#262a2b", 2);
+        gearshotShape("M158 75 169 75 169 85 158 85Z", accent, "#262a2b", 2);
+      } else {
+        gearshotShape("M142 76Q140 68 147 66H158L163 70 167 66H178Q185 68 184 76L180 83H168L163 78 158 83H146Z",
+          "#7e5d38", "#262a2b", 3);
+        for (const lens of side ? [176] : [151, 176]) {
+          ctx.beginPath();
+          ctx.arc(lens, 75, 7, 0, Math.PI * 2);
+          ctx.fillStyle = "#91bfc1";
+          ctx.fill();
+          ctx.strokeStyle = "#dfbd80";
+          ctx.lineWidth = 2.3;
+          ctx.stroke();
+          gearshotShape(`M${lens - 4} 73l4-3`, null, "#e8f4dc", 1.5);
+        }
+      }
+      if (tower.upgrade) gearshotShape("M145 86 185 84", null, accent, 3);
+      ctx.restore();
+      gearshotShape("M112 157 127 152 139 158 144 177 136 189 119 188 110 175Z", "#465954", "#262a2b", 4);
+      gearshotShape("M119 164 133 160 140 169 138 182 126 186 117 179Z", "#85938e", "#262a2b", 2.5);
+      gearshotShape("M120 168 132 165M121 173 135 170", null, "#c8cbbb", 1.5);
+      ctx.restore();
+      ctx.restore();
+      ctx.restore();
+      if (!rear) weapon(pose.angles[0]);
+      ctx.restore();
     }
 
     function drawAnvilSpire(tower, pose) {

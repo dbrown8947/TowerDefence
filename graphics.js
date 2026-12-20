@@ -115,7 +115,9 @@
         ctx.lineWidth = 1;
         ctx.stroke();
         drawTowerShadow(tower.x, tower.y, tower.type === "wide" ? 14 : tower.type === "tall" ? 11 : 12);
-        ctx.translate(0, pose.idle + pose.recoil * 0.8);
+        const bodyBob = tower.type === "fast" ? pose.idle * 0.25 + pose.recoil * 0.15
+          : pose.idle + pose.recoil * 0.8;
+        ctx.translate(0, bodyBob);
         drawTowerArt(tower.type, tower, pose);
         ctx.restore();
       }

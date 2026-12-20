@@ -330,6 +330,47 @@ class GameSmokeTest(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_upgraded_gearshot_fires_on_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, branch in ((1440, "overclock"), (390, "ricochet")):
+                    with self.subTest(width=width, branch=branch):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, 'TowerDefenceSimulation', {
+                            configurable: true,
+                            set(Base) { Simulation = class extends Base {
+                              constructor(...args) { super(...args); window.testSimulation = this; }
+                            }; },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#cutscene-skip").click()
+                        page.locator('[data-tower="fast"]').click()
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900,
+                                              "y": box["height"] * 200 / 560})
+                        page.evaluate("window.testSimulation.state.coins = 113")
+                        page.wait_for_function(
+                            "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
+                            arg=branch)
+                        page.locator(f'[data-upgrade="{branch}"]').click()
+                        page.locator('[data-speed="5"]').click()
+                        page.locator("#wave-button").click()
+                        page.wait_for_function("""window.testSimulation.state.enemies.some(
+                          enemy => enemy.hp < enemy.maxHp)""", timeout=15000)
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers[0].upgrade"), branch)
+                        self.assertEqual(errors, [])
+                        page.close()
+            finally:
+                browser.close()
+
     def test_tower_specific_upgrade_definitions_drive_controls(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
