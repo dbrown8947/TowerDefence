@@ -199,9 +199,6 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .reset-button:hover { border-color: #a47a48; background: linear-gradient(180deg, #4a3626, #302319); }
 .reset-button:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%); }
 
-.footer-note { margin: -4px 2px 0; color: #aa967a; font-size: 9px; }
-.footer-note a { color: #e4b565; }
-.footer-note a:hover { color: #ffd58a; }
 
 @media (max-width: 900px) {
   .game-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }

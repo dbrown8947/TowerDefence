@@ -2,25 +2,12 @@
 
 (() => {
   class TowerDefenceGraphics {
-    constructor({ canvas, path, grid, roadWidth, roadInnerWidth, attackInterval, towers, towerCards }) {
+    constructor({ canvas, path, grid, roadWidth, roadInnerWidth, attackInterval, towers, towerCards, goblinPalette }) {
       let ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Could not create the game canvas context.");
 
       const width = canvas.width;
       const height = canvas.height;
-      const goblinPalette = [
-        { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
-        { body: "#77b9f1", armor: "#496b84", helmet: "#547991" },
-        { body: "#f07d72", armor: "#853f37", helmet: "#743a34" },
-        { body: "#bd94da", armor: "#705187", helmet: "#614373" },
-        { body: "#66c1ab", armor: "#376b61", helmet: "#2d594f" },
-        { body: "#e1a15d", armor: "#83582f", helmet: "#704725" },
-        { body: "#d17fae", armor: "#794861", helmet: "#63384f" },
-        { body: "#b4c86f", armor: "#63723b", helmet: "#505e30" },
-        { body: "#70a9ca", armor: "#416b81", helmet: "#35566a" },
-        { body: "#c97a62", armor: "#7a493d", helmet: "#653b32" },
-        { body: "#87c8bb", armor: "#4c776e", helmet: "#3d625a" },
-      ];
       const mapArtwork = document.createElement("canvas");
       mapArtwork.width = width;
       mapArtwork.height = height;
@@ -368,7 +355,8 @@
         if (type === "small") drawTrailWarden(tower);
         else if (type === "fast") drawGearshot(tower);
         else if (type === "tall") drawAnvilSpire(tower);
-        else drawTwinFurnace(tower);
+        else if (type === "wide") drawTwinFurnace(tower);
+        else throw new Error(`Missing artwork for tower type: ${type}`);
       }
 
       function drawTower(tower) {

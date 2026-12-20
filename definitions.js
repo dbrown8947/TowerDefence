@@ -1,0 +1,90 @@
+"use strict";
+
+(() => {
+  const balance = {
+    startingCoins: 100,
+    startingLives: 20,
+    midgameHpStartWave: 12,
+    midgameHpEndWave: 20,
+    midgameHpMultiplier: 1.05,
+    escalatingHpStartWave: 21,
+    escalatingHpMultiplier: 1.24,
+    enemySpeedIncreasePerLateWave: 0.015,
+    enemySpawnIntervalDecreasePerLateWave: 0.01,
+    minimumEnemySpawnInterval: 0.32,
+    initialEnemySpawnDelay: 0.1,
+    killRewardsByLevel: [4, 5, 6],
+    baseAttackInterval: 1.24,
+    simulationStep: 1 / 60,
+    minimumTowerSpacing: 32,
+  };
+  const towers = {
+    small: { name: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
+    fast: { name: "Gearshot", price: 85, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
+    tall: { name: "Anvil Spire", price: 100, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
+    wide: { name: "Twin-Furnace", price: 115, damage: 1, targets: 2, speed: 1.5, range: 137, color: "#84d9d2" },
+  };
+  const map = {
+    width: 900,
+    height: 560,
+    grid: 40,
+    roadWidth: 63,
+    roadInnerWidth: 53,
+    path: [
+      { x: -18, y: 92 },
+      { x: 218, y: 92 },
+      { x: 218, y: 236 },
+      { x: 454, y: 236 },
+      { x: 454, y: 112 },
+      { x: 704, y: 112 },
+      { x: 704, y: 408 },
+      { x: 520, y: 408 },
+      { x: 520, y: 500 },
+      { x: 920, y: 500 },
+    ],
+  };
+  const goblinPalette = [
+    { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
+    { body: "#77b9f1", armor: "#496b84", helmet: "#547991" },
+    { body: "#f07d72", armor: "#853f37", helmet: "#743a34" },
+    { body: "#bd94da", armor: "#705187", helmet: "#614373" },
+    { body: "#66c1ab", armor: "#376b61", helmet: "#2d594f" },
+    { body: "#e1a15d", armor: "#83582f", helmet: "#704725" },
+    { body: "#d17fae", armor: "#794861", helmet: "#63384f" },
+    { body: "#b4c86f", armor: "#63723b", helmet: "#505e30" },
+    { body: "#70a9ca", armor: "#416b81", helmet: "#35566a" },
+    { body: "#c97a62", armor: "#7a493d", helmet: "#653b32" },
+    { body: "#87c8bb", armor: "#4c776e", helmet: "#3d625a" },
+  ];
+  const killRewardForLevel = (level) => balance.killRewardsByLevel[Math.min(Math.max(Math.floor(level), 1), balance.killRewardsByLevel.length) - 1];
+  const enemyCountForWave = (wave) => 5 + wave * 2;
+  function enemyHpMultiplierForWave(wave) {
+    const midgameWaveCount = Math.max(0, Math.min(
+      wave - balance.midgameHpStartWave + 1,
+      balance.midgameHpEndWave - balance.midgameHpStartWave + 1,
+    ));
+    const lateWaveCount = Math.max(0, wave - balance.escalatingHpStartWave + 1);
+    return Math.pow(balance.midgameHpMultiplier, midgameWaveCount) * Math.pow(balance.escalatingHpMultiplier, lateWaveCount);
+  }
+  const enemyWaveMilestoneMultiplier = (wave) => 1 + 0.1 * Math.floor(wave / 5);
+  function enemyStatsForWave(wave, spawnRemaining) {
+    const level = 1 + Math.floor((wave - 1) / 2) + (wave >= 3 && spawnRemaining % 4 === 1 ? 1 : 0);
+    const lateWaveCount = Math.max(0, wave - 20);
+    return {
+      level,
+      hp: Math.ceil((level + 3) * enemyHpMultiplierForWave(wave) * enemyWaveMilestoneMultiplier(wave)),
+      speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * balance.enemySpeedIncreasePerLateWave),
+    };
+  }
+  function enemySpawnIntervalForWave(wave) {
+    const existingInterval = Math.max(0.46, 0.92 - wave * 0.045);
+    const lateWaveCount = Math.max(0, wave - 20);
+    return Math.max(balance.minimumEnemySpawnInterval, existingInterval - lateWaveCount * balance.enemySpawnIntervalDecreasePerLateWave);
+  }
+
+  globalThis.TowerDefenceDefinitions = {
+    balance, towers, map, goblinPalette,
+    enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
+    enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
+  };
+})();

@@ -1,11 +1,28 @@
 # Tower Defence
 
-This repository is an AI experiment: a small browser-based tower-defence game and an evolving proof of concept for balancing and interaction design. Open `index.html` in a modern browser, or serve the repository with a static file server.
+This repository is an AI experiment: a small browser-based tower-defence game. Open `index.html` in a modern browser, or serve the repository with a static file server.
 
 Choose a defence, place it off the road, and start each wave. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
 
 Goblin colors change for each level through level 11, the highest level reached by Wave 20; levels beyond that cycle the palette.
 
-Canvas rendering and synthesized audio cues are separated into `graphics.js` and `audio.js`.
+Game definitions live in `definitions.js`; `simulation.js` runs the deterministic gameplay independently of the interface. `game.js` connects the simulation to the controls, `graphics.js` renders the board, and `audio.js` supplies synthesized cues. The game itself requires no build step or dependencies.
 
-The [balance simulator proof of concept](experiments/balance-simulator/) is an AI experiment for comparing repeatable build strategies and checking late-wave difficulty.
+## Tests
+
+With Python installed, set up the browser-test dependencies once:
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-test.txt
+python -m playwright install --only-shell chromium
+```
+
+On Linux, Playwright may also require system libraries; `python -m playwright install-deps chromium` installs them on supported distributions. Run all checks with:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The same command runs in the GitHub Actions test workflow.
