@@ -382,6 +382,119 @@ class GraphicsTest(unittest.TestCase):
         for value in result.values():
             self.assertGreater(value, 500)
 
+    def test_gearshot_upgrades_have_distinct_colors_and_stable_portrait(self):
+        result = self.page.evaluate("""() => {
+          const tower = {x: 400, y: 200, type: "fast"};
+          const portrait = portraits[1].toDataURL();
+          const samples = [null, "overclock", "ricochet"].map(upgrade => {
+            tower.upgrade = upgrade;
+            drawScene([tower], [], 1000);
+            return pixels(380, 180, 40, 35);
+          });
+          return {
+            overclock: difference(samples[0], samples[1]),
+            ricochet: difference(samples[0], samples[2]),
+            branches: difference(samples[1], samples[2]),
+            portraitStable: portraits[1].toDataURL() === portrait,
+          };
+        }""")
+        self.assertTrue(result["portraitStable"])
+        self.assertGreater(result["overclock"], 500)
+        self.assertGreater(result["ricochet"], 500)
+        self.assertGreater(result["branches"], 500)
+
+    def test_anvil_upgrades_have_distinct_colors_and_stable_portrait(self):
+        result = self.page.evaluate("""() => {
+          const tower = {x: 400, y: 200, type: "tall"};
+          const portrait = portraits[2].toDataURL();
+          const samples = [null, "crusher", "shockwave"].map(upgrade => {
+            tower.upgrade = upgrade;
+            drawScene([tower], [], 1000);
+            return pixels(380, 180, 40, 35);
+          });
+          return {
+            crusher: difference(samples[0], samples[1]),
+            shockwave: difference(samples[0], samples[2]),
+            branches: difference(samples[1], samples[2]),
+            portraitStable: portraits[2].toDataURL() === portrait,
+          };
+        }""")
+        self.assertTrue(result["portraitStable"])
+        self.assertGreater(result["crusher"], 500)
+        self.assertGreater(result["shockwave"], 500)
+        self.assertGreater(result["branches"], 500)
+
+    def test_twin_furnace_upgrades_have_distinct_colors_and_stable_portrait(self):
+        result = self.page.evaluate("""() => {
+          const tower = {x: 400, y: 200, type: "wide"};
+          const portrait = portraits[3].toDataURL();
+          const samples = [null, "fourfold", "explosive"].map(upgrade => {
+            tower.upgrade = upgrade;
+            drawScene([tower], [], 1000);
+            return pixels(380, 180, 40, 35);
+          });
+          return {
+            fourfold: difference(samples[0], samples[1]),
+            explosive: difference(samples[0], samples[2]),
+            branches: difference(samples[1], samples[2]),
+            portraitStable: portraits[3].toDataURL() === portrait,
+          };
+        }""")
+        self.assertTrue(result["portraitStable"])
+        self.assertGreater(result["fourfold"], 500)
+        self.assertGreater(result["explosive"], 500)
+        self.assertGreater(result["branches"], 500)
+
+    def test_explosive_blasts_preserve_primary_aim_and_show_each_hit(self):
+        result = self.page.evaluate("""() => {
+          const ctx = graphicsContext;
+          const oldRotate = ctx.rotate.bind(ctx), oldFillText = ctx.fillText.bind(ctx), oldArc = ctx.arc.bind(ctx);
+          const rotations = [], texts = [], circles = [];
+          ctx.rotate = angle => { rotations.push(angle); oldRotate(angle); };
+          ctx.fillText = (text, x, y) => { texts.push(text); oldFillText(text, x, y); };
+          ctx.arc = (x, y, radius, ...rest) => { circles.push({x, y, radius}); oldArc(x, y, radius, ...rest); };
+          const tower = {x: 400, y: 200, type: "wide", upgrade: "explosive"};
+          const shots = [
+            {...tower, targetX: 450, targetY: 200, damage: 1, blastRadius: 40, life: 0.08, maxLife: 0.16},
+            {...tower, targetX: 400, targetY: 100, damage: 1, blastRadius: 40, life: 0.08, maxLife: 0.16},
+            {...tower, targetX: 360, targetY: 100, damage: 1, splash: true, life: 0.08, maxLife: 0.16},
+          ];
+          testGraphics.observeProjectiles(shots, 1000);
+          testGraphics.render({towers: [tower], enemies: [], projectiles: shots, placementPreview: null,
+            enemyPosition: () => ({x: 0, y: 0}), time: 1130});
+          return {rotations: rotations.slice(0, 2), texts: texts.filter(text => text.startsWith("-")),
+            blasts: circles.filter(circle => Math.abs(circle.radius - 28) < 1e-8).map(circle => [circle.x, circle.y]),
+            splash: circles.some(circle => circle.x === 360 && circle.y === 100 && circle.radius === 7.5)};
+        }""")
+        self.assertAlmostEqual(result["rotations"][0], 0)
+        self.assertAlmostEqual(result["rotations"][1], -1.57079632679, places=5)
+        self.assertEqual(result["texts"], ["-1", "-1", "-1"])
+        self.assertEqual(result["blasts"], [[450, 200], [400, 100]])
+        self.assertTrue(result["splash"])
+
+    def test_shockwave_splash_keeps_primary_aim_and_displays_each_hit(self):
+        result = self.page.evaluate("""() => {
+          const ctx = graphicsContext;
+          const oldRotate = ctx.rotate.bind(ctx), oldFillText = ctx.fillText.bind(ctx), oldArc = ctx.arc.bind(ctx);
+          const rotations = [], texts = [], circles = [];
+          ctx.rotate = angle => { rotations.push(angle); oldRotate(angle); };
+          ctx.fillText = (text, x, y) => { texts.push(text); oldFillText(text, x, y); };
+          ctx.arc = (x, y, radius, ...rest) => { circles.push({x, y, radius}); oldArc(x, y, radius, ...rest); };
+          const tower = {x: 400, y: 200, type: "tall", upgrade: "shockwave"};
+          const shots = [
+            {...tower, targetX: 400, targetY: 100, damage: 3, life: 0.08, maxLife: 0.16},
+            {...tower, targetX: 360, targetY: 100, damage: 1, splash: true, life: 0.08, maxLife: 0.16},
+          ];
+          testGraphics.observeProjectiles(shots, 1000);
+          testGraphics.render({towers: [tower], enemies: [], projectiles: shots, placementPreview: null,
+            enemyPosition: () => ({x: 0, y: 0}), time: 1130});
+          return {rotation: rotations[0], texts: texts.filter(text => text.startsWith("-")),
+            splash: circles.some(circle => circle.x === 360 && circle.y === 100 && circle.radius === 7.5)};
+        }""")
+        self.assertAlmostEqual(result["rotation"], -1.57079632679 + 0.45, places=5)
+        self.assertEqual(result["texts"], ["-3", "-1"])
+        self.assertTrue(result["splash"])
+
     def test_sold_tower_does_not_leave_its_aim_on_a_replacement(self):
         result = self.page.evaluate("""() => {
           const tower = {x: 400, y: 200, type: "small"};

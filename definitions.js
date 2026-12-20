@@ -27,17 +27,46 @@
   const towerUpgrades = {
     small: {
       captain: {
-        name: "Trail Captain", price: 45, speedBonus: 0.2, color: "#e5bd63",
+        name: "Trail Captain", price: Math.ceil(towers.small.price * 1.5), speedBonus: 0.2, color: "#e5bd63",
         description: "Other towers in range gain 20% attack speed. Captains stack additively.",
       },
       trapper: {
-        name: "Trail Trapper", price: 45, slow: 0.5, duration: 3, color: "#8ed9c1",
+        name: "Trail Trapper", price: Math.ceil(towers.small.price * 1.5), slow: 0.5, duration: 3, color: "#8ed9c1",
         description: "Hits slow goblins by 50% for 3 game seconds, refreshing on each hit.",
       },
     },
-    fast: {},
-    tall: {},
-    wide: {},
+    fast: {
+      overclock: {
+        name: "Gearshot Overclock", price: Math.ceil(towers.fast.price * 1.5), speedBonus: 0.5, color: "#f0ac62",
+        description: "Fires 50% faster. Speed bonuses stack additively.",
+      },
+      ricochet: {
+        name: "Gearshot Ricochet", price: Math.ceil(towers.fast.price * 1.5), targets: 2, color: "#bca4eb",
+        description: "Each shot hits up to 2 goblins in range for 1 damage each.",
+      },
+    },
+    tall: {
+      crusher: {
+        name: "Anvil Crusher", price: Math.ceil(towers.tall.price * 1.5), damage: 6, color: "#e5aa66",
+        description: "Deals 6 damage to one goblin per strike.",
+      },
+      shockwave: {
+        name: "Anvil Shockwave", price: Math.ceil(towers.tall.price * 1.5),
+        splashDamage: 1, splashRadius: 40, color: "#83c6e5",
+        description: "Deals 3 damage to the target and 1 to other goblins within 40 board units.",
+      },
+    },
+    wide: {
+      fourfold: {
+        name: "Fourfold Forge", price: Math.ceil(towers.wide.price * 1.5), targets: 4, color: "#81d8cb",
+        description: "Hits up to 4 goblins in range for 1 damage each per volley.",
+      },
+      explosive: {
+        name: "Explosive Furnace", price: Math.ceil(towers.wide.price * 1.5),
+        splashRadius: 40, color: "#f08c62",
+        description: "Fires at up to 2 goblins; each blast deals 1 damage within 40 board units. Each goblin is hit once per volley.",
+      },
+    },
   };
   const map = {
     width: 900,

@@ -4,7 +4,13 @@ This repository is an AI experiment: a small browser-based tower-defence game. O
 
 Choose a defence, place it off the road, and start each wave. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
 
-Newly placed towers are automatically selected; click an existing tower to inspect it, see its range, or sell it for 75% of the coins spent on it, rounded down. Click empty ground to continue building the selected defence. Only Trail Wardens can currently be upgraded: choose either the 45-coin **Trail Captain**, which grants other towers in range 20% attack speed per Captain (additive), or the 45-coin **Trail Trapper**, whose hits slow goblins by 50% for three game seconds and refresh that slow. The strongest active slow applies; weaker effects can resume when it expires.
+Newly placed towers are automatically selected; click an existing tower to inspect it, see its range, or sell it for 75% of the coins spent on it, rounded down. Click empty ground to continue building the selected defence. Trail Wardens can become the 45-coin **Trail Captain**, which grants other towers in range 20% attack speed per Captain, or the 45-coin **Trail Trapper**, whose hits slow goblins by 50% for three game seconds and refresh that slow. The strongest active slow applies; weaker effects can resume when it expires.
+
+Gearshots can become the 128-coin **Gearshot Overclock**, which fires 50% faster, or the 128-coin **Gearshot Ricochet**, which hits up to two goblins in range for one damage each. Speed bonuses stack additively. Each tower can choose only one upgrade; upgrade prices round up.
+
+Anvil Spires can become the 150-coin **Anvil Crusher**, dealing 6 damage to one target, or the 150-coin **Anvil Shockwave**, dealing 3 to its target and 1 to each other goblin within 40 board units of that target, even beyond tower range.
+
+Twin-Furnaces can become the 173-coin **Fourfold Forge**, hitting up to four goblins for 1 damage each, or the 173-coin **Explosive Furnace**, hitting up to two targets and goblins within 40 board units of either target for 1 damage each. A goblin is hit at most once per explosive volley, even where blasts overlap.
 
 Each tower can target **First** (furthest along the path, the default) or **Last** (least far along) among goblins in its range. Multi-target towers use the same ordering for all their shots.
 

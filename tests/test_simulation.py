@@ -201,7 +201,7 @@ class SimulationTest(unittest.TestCase):
         self.assertFalse(result["rejected"])
         self.assertFalse(result["detached"])
 
-    def test_only_placed_trail_wardens_can_upgrade(self):
+    def test_unavailable_and_unplaced_upgrades_are_rejected(self):
         result = self.page.evaluate("""() => {
             const sim = makeSimulation();
             sim.state.coins = 1000;
@@ -263,6 +263,318 @@ class SimulationTest(unittest.TestCase):
         for actual, expected in zip(result["cooldowns"], [8.8, 8.8, 8.6, 9]):
             self.assertAlmostEqual(actual, expected)
         self.assertAlmostEqual(result["afterRemoval"], 1.2)
+
+    def test_gearshot_upgrade_price_exclusivity_and_refund(self):
+        results = self.page.evaluate("""() => ["overclock", "ricochet"].map(branch => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(160, 200, "fast");
+          sim.state.coins = 127;
+          const poor = sim.upgradeTower(tower, branch);
+          const message = sim.state.message;
+          sim.state.coins = 128;
+          const bought = sim.upgradeTower(tower, branch);
+          const duplicate = sim.upgradeTower(tower, branch === "overclock" ? "ricochet" : "overclock");
+          const spent = tower.spent;
+          sim.sellTower(tower);
+          return {branch, poor, message, bought, duplicate, spent, refund: sim.state.coins};
+        })""")
+        for result in results:
+            with self.subTest(branch=result["branch"]):
+                self.assertFalse(result["poor"])
+                self.assertIn("128 coins", result["message"])
+                self.assertTrue(result["bought"])
+                self.assertFalse(result["duplicate"])
+                self.assertEqual((result["spent"], result["refund"]), (213, 159))
+
+    def test_overclock_and_captain_speed_bonuses_add(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const fast = {type: "fast", x: 80, y: 160, upgrade: "overclock", cooldown: 0};
+          const captain = {type: "small", x: 120, y: 160, upgrade: "captain", cooldown: 100};
+          const enemy = {distance: 80, hp: 100, maxHp: 100, level: 1, speed: 0};
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+            towers: [fast, captain], enemies: [enemy]});
+          const multiplier = sim.attackSpeedMultiplier(fast);
+          sim.update(0.01);
+          const firstCooldown = fast.cooldown;
+          sim.update(0.1);
+          const nextCooldown = fast.cooldown;
+          sim.state.towers.pop();
+          return {multiplier, firstCooldown, nextCooldown, afterRemoval: sim.attackSpeedMultiplier(fast)};
+        }""")
+        self.assertAlmostEqual(result["multiplier"], 1.7)
+        self.assertAlmostEqual(result["firstCooldown"], 1.24 / 3)
+        self.assertAlmostEqual(result["nextCooldown"], 1.24 / 3 - 0.17)
+        self.assertAlmostEqual(result["afterRemoval"], 1.5)
+
+    def test_ricochet_hits_up_to_two_ordered_living_targets_in_range(self):
+        results = self.page.evaluate("""() => ["first", "last"].map(priority => {
+          const sim = makeSimulation();
+          const tower = {type: "fast", x: 80, y: 160, upgrade: "ricochet", targetPriority: priority};
+          const enemies = [
+            {id: "tie-a", distance: 20, hp: 4},
+            {id: "tie-b", distance: 20, hp: 4},
+            {id: "middle", distance: 80, hp: 4},
+            {id: "first", distance: 150, hp: 4},
+            {id: "dead", distance: 160, hp: 0},
+            {id: "out", distance: 199, hp: 4},
+          ];
+          sim.state.enemies = enemies;
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.fast);
+          const hp = enemies.map(enemy => enemy.hp);
+          const shots = sim.state.projectiles.map(shot => ({x: shot.targetX, damage: shot.damage}));
+          const events = sim.drainEvents();
+          sim.state.enemies = [enemies[2]];
+          sim.state.projectiles = [];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.fast);
+          return {priority, hp, shots, events, single: sim.state.projectiles.length};
+        })""")
+        for result in results:
+            with self.subTest(priority=result["priority"]):
+                if result["priority"] == "first":
+                    self.assertEqual(result["hp"], [4, 4, 3, 3, 0, 4])
+                    self.assertEqual(result["shots"], [{"x": 150, "damage": 1}, {"x": 80, "damage": 1}])
+                else:
+                    self.assertEqual(result["hp"], [3, 3, 4, 4, 0, 4])
+                    self.assertEqual(result["shots"], [{"x": 20, "damage": 1}, {"x": 20, "damage": 1}])
+                self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "fast"}])
+                self.assertEqual(result["single"], 1)
+
+    def test_anvil_upgrades_cost_and_refund(self):
+        results = self.page.evaluate("""() => ["crusher", "shockwave"].map(branch => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(160, 200, "tall");
+          sim.state.coins = 149;
+          const poor = sim.upgradeTower(tower, branch);
+          const message = sim.state.message;
+          sim.state.coins = 150;
+          const bought = sim.upgradeTower(tower, branch);
+          const other = sim.upgradeTower(tower, branch === "crusher" ? "shockwave" : "crusher");
+          const spent = tower.spent;
+          sim.sellTower(tower);
+          return {branch, poor, message, bought, other, spent, refund: sim.state.coins};
+        })""")
+        for result in results:
+            with self.subTest(branch=result["branch"]):
+                self.assertFalse(result["poor"])
+                self.assertIn("150 coins", result["message"])
+                self.assertTrue(result["bought"])
+                self.assertFalse(result["other"])
+                self.assertEqual((result["spent"], result["refund"]), (250, 187))
+
+    def test_crusher_deals_six_to_only_the_selected_target(self):
+        results = self.page.evaluate("""() => ["first", "last"].map(priority => {
+          const sim = makeSimulation();
+          const tower = {type: "tall", x: 80, y: 160, upgrade: "crusher", targetPriority: priority};
+          sim.state.enemies = [{distance: 40, hp: 10}, {distance: 140, hp: 10}];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          return {priority, hp: sim.state.enemies.map(enemy => enemy.hp),
+            shots: sim.state.projectiles.map(shot => shot.damage)};
+        })""")
+        self.assertEqual(results[0]["hp"], [10, 4])
+        self.assertEqual(results[1]["hp"], [4, 10])
+        self.assertTrue(all(result["shots"] == [6] for result in results))
+
+    def test_upgraded_anvils_receive_captain_speed_bonus(self):
+        results = self.page.evaluate("""() => ["crusher", "shockwave"].map(branch => {
+          const sim = makeSimulation();
+          const anvil = {type: "tall", x: 80, y: 160, upgrade: branch, cooldown: 0};
+          const captain = {type: "small", x: 120, y: 160, upgrade: "captain", cooldown: 100};
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+            towers: [anvil, captain], enemies: [{distance: 80, hp: 100, level: 1, speed: 0}]});
+          sim.update(0.01);
+          sim.update(0.1);
+          return {branch, multiplier: sim.attackSpeedMultiplier(anvil), cooldown: anvil.cooldown};
+        })""")
+        for result in results:
+            with self.subTest(branch=result["branch"]):
+                self.assertAlmostEqual(result["multiplier"], 1.2)
+                self.assertAlmostEqual(result["cooldown"], 1.24 / 1.25 - 0.12)
+
+    def test_twin_furnace_upgrade_cost_exclusivity_and_refund(self):
+        results = self.page.evaluate("""() => ["fourfold", "explosive"].map(branch => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(160, 200, "wide");
+          sim.state.coins = 172;
+          const poor = sim.upgradeTower(tower, branch);
+          const message = sim.state.message;
+          sim.state.coins = 173;
+          const bought = sim.upgradeTower(tower, branch);
+          const other = sim.upgradeTower(tower, branch === "fourfold" ? "explosive" : "fourfold");
+          const spent = tower.spent;
+          sim.sellTower(tower);
+          return {branch, poor, message, bought, other, spent, refund: sim.state.coins};
+        })""")
+        for result in results:
+            with self.subTest(branch=result["branch"]):
+                self.assertFalse(result["poor"])
+                self.assertIn("173 coins", result["message"])
+                self.assertTrue(result["bought"])
+                self.assertFalse(result["other"])
+                self.assertEqual((result["spent"], result["refund"]), (288, 216))
+
+    def test_fourfold_targets_four_living_in_range_in_priority_order(self):
+        results = self.page.evaluate("""() => ["first", "last"].map(priority => {
+          const sim = new TowerDefenceSimulation({
+            width: 500, height: 300, grid: 40, roadWidth: 63,
+            path: [{x: 0, y: 80}, {x: 400, y: 80}],
+          });
+          const tower = {type: "wide", x: 80, y: 160, upgrade: "fourfold", targetPriority: priority};
+          sim.state.enemies = [10, 40, 70, 100, 130, 160, 220].map(distance => ({distance, hp: 5}));
+          sim.state.enemies.push({distance: 175, hp: 0});
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
+          return {priority, shots: sim.state.projectiles.map(shot => ({x: shot.targetX, damage: shot.damage})),
+            hp: sim.state.enemies.map(enemy => enemy.hp), events: sim.drainEvents()};
+        })""")
+        self.assertEqual(results[0]["shots"], [{"x": x, "damage": 1} for x in (160, 130, 100, 70)])
+        self.assertEqual(results[1]["shots"], [{"x": x, "damage": 1} for x in (10, 40, 70, 100)])
+        for result in results:
+            self.assertEqual(result["hp"][-2:], [5, 0])
+            self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "wide"}])
+
+    def test_fourfold_fires_once_for_single_target_and_not_without_targets(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const tower = {type: "wide", x: 80, y: 160, upgrade: "fourfold"};
+          const enemy = {distance: 80, hp: 1};
+          sim.state.enemies = [enemy];
+          const fired = sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
+          const shots = sim.state.projectiles.length;
+          sim.state.projectiles = [];
+          const none = sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
+          return {fired, shots, hp: enemy.hp, none, after: sim.state.projectiles.length};
+        }""")
+        self.assertEqual(result, {"fired": True, "shots": 1, "hp": 0, "none": False, "after": 0})
+
+    def test_explosive_volley_hits_each_goblin_once_with_overlapping_blasts(self):
+        results = self.page.evaluate("""() => ["first", "last"].map(priority => {
+          const sim = new TowerDefenceSimulation({
+            width: 500, height: 300, grid: 40, roadWidth: 63,
+            path: [{x: 0, y: 80}, {x: 400, y: 80}],
+          });
+          const tower = {type: "wide", x: 80, y: 160, upgrade: "explosive", targetPriority: priority};
+          sim.state.enemies = [
+            {id: "low", distance: 140, hp: 5},
+            {id: "middle", distance: 160, hp: 5},
+            {id: "high", distance: 180, hp: 5},
+            {id: "outside-range", distance: 210, hp: 5},
+            {id: "boundary", distance: 220, hp: 5},
+            {id: "beyond", distance: 220.001, hp: 5},
+            {id: "dead", distance: 190, hp: 0},
+          ];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
+          return {priority, hp: sim.state.enemies.map(enemy => enemy.hp),
+            shots: sim.state.projectiles.map(shot => ({x: Number(shot.targetX.toFixed(6)), damage: shot.damage,
+              splash: !!shot.splash, blast: shot.blastRadius ?? 0})), events: sim.drainEvents()};
+        })""")
+        self.assertEqual(results[0]["hp"], [4, 4, 4, 4, 4, 5, 0])
+        self.assertEqual(results[0]["shots"], [
+            {"x": 180, "damage": 1, "splash": False, "blast": 40},
+            {"x": 160, "damage": 1, "splash": False, "blast": 40},
+            {"x": 140, "damage": 1, "splash": True, "blast": 0},
+            {"x": 210, "damage": 1, "splash": True, "blast": 0},
+            {"x": 220, "damage": 1, "splash": True, "blast": 0},
+        ])
+        self.assertEqual(results[1]["hp"], [4, 4, 4, 5, 5, 5, 0])
+        self.assertEqual(results[1]["shots"], [
+            {"x": 140, "damage": 1, "splash": False, "blast": 40},
+            {"x": 160, "damage": 1, "splash": False, "blast": 40},
+            {"x": 180, "damage": 1, "splash": True, "blast": 0},
+        ])
+        for result in results:
+            self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "wide"}])
+
+    def test_explosive_single_and_no_primary_targets(self):
+        result = self.page.evaluate("""() => {
+          const sim = new TowerDefenceSimulation({
+            width: 500, height: 300, grid: 40, roadWidth: 63,
+            path: [{x: 0, y: 80}, {x: 400, y: 80}],
+          });
+          const tower = {type: "wide", x: 80, y: 160, upgrade: "explosive"};
+          sim.state.enemies = [{distance: 180, hp: 5}, {distance: 210, hp: 5}];
+          const fired = sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
+          const first = sim.state.projectiles.map(shot => ({x: shot.targetX, splash: !!shot.splash}));
+          sim.state.enemies = [sim.state.enemies[1]];
+          sim.state.projectiles = [];
+          const none = sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
+          return {fired, first, none, hp: sim.state.enemies[0].hp, shots: sim.state.projectiles.length};
+        }""")
+        self.assertEqual(result, {"fired": True, "first": [{"x": 180, "splash": False},
+                                                            {"x": 210, "splash": True}],
+                                  "none": False, "hp": 4, "shots": 0})
+
+    def test_upgraded_furnaces_receive_captain_speed_bonus(self):
+        results = self.page.evaluate("""() => ["fourfold", "explosive"].map(branch => {
+          const sim = makeSimulation();
+          const furnace = {type: "wide", x: 80, y: 160, upgrade: branch, cooldown: 0};
+          const captain = {type: "small", x: 120, y: 160, upgrade: "captain", cooldown: 100};
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+            towers: [furnace, captain], enemies: [{distance: 80, hp: 100, level: 1, speed: 0}]});
+          sim.update(0.01);
+          sim.update(0.1);
+          return {branch, multiplier: sim.attackSpeedMultiplier(furnace), cooldown: furnace.cooldown};
+        })""")
+        for result in results:
+            with self.subTest(branch=result["branch"]):
+                self.assertAlmostEqual(result["multiplier"], 1.2)
+                self.assertAlmostEqual(result["cooldown"], 1.24 / 1.5 - 0.12)
+
+    def test_shockwave_splash_boundary_and_primary_target_modes(self):
+        results = self.page.evaluate("""() => ["first", "last"].map(priority => {
+          const sim = new TowerDefenceSimulation({
+            width: 500, height: 300, grid: 40, roadWidth: 63,
+            path: [{x: 0, y: 80}, {x: 400, y: 80}],
+          });
+          const tower = {type: "tall", x: 80, y: 160, upgrade: "shockwave", targetPriority: priority};
+          const enemies = [
+            {id: "low", distance: 170, hp: 10},
+            {id: "high", distance: 210, hp: 3},
+            {id: "outside-range", distance: 240, hp: 10},
+            {id: "boundary", distance: 250, hp: 10},
+            {id: "beyond", distance: 250.001, hp: 10},
+            {id: "dead", distance: 230, hp: 0},
+          ];
+          sim.state.enemies = enemies;
+          const fired = sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          return {priority, fired, hp: enemies.map(enemy => enemy.hp),
+            shots: sim.state.projectiles.map(shot => ({x: shot.targetX, damage: shot.damage, splash: !!shot.splash})),
+            events: sim.drainEvents()};
+        })""")
+        self.assertEqual(results[0]["hp"], [9, 0, 9, 9, 10, 0])
+        self.assertEqual(results[0]["shots"], [
+            {"x": 210, "damage": 3, "splash": False},
+            {"x": 170, "damage": 1, "splash": True},
+            {"x": 240, "damage": 1, "splash": True},
+            {"x": 250, "damage": 1, "splash": True},
+        ])
+        self.assertEqual(results[1]["hp"], [7, 2, 10, 10, 10, 0])
+        self.assertEqual(results[1]["shots"], [
+            {"x": 170, "damage": 3, "splash": False},
+            {"x": 210, "damage": 1, "splash": True},
+        ])
+        for result in results:
+            self.assertTrue(result["fired"])
+            self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "tall"}])
+
+    def test_shockwave_without_nearby_or_in_range_targets(self):
+        result = self.page.evaluate("""() => {
+          const sim = new TowerDefenceSimulation({
+            width: 500, height: 300, grid: 40, roadWidth: 63,
+            path: [{x: 0, y: 80}, {x: 400, y: 80}],
+          });
+          const tower = {type: "tall", x: 80, y: 160, upgrade: "shockwave"};
+          sim.state.enemies = [{distance: 80, hp: 10}, {distance: 250, hp: 10}];
+          const first = sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          const count = sim.state.projectiles.length;
+          sim.state.enemies = [sim.state.enemies[1]];
+          sim.state.projectiles = [];
+          const second = sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          return {first, count, second, hp: sim.state.enemies[0].hp, shots: sim.state.projectiles.length};
+        }""")
+        self.assertEqual(result, {"first": True, "count": 1, "second": False, "hp": 10, "shots": 0})
 
     def test_trapper_hits_refresh_slow_and_stronger_effects_expire_independently(self):
         result = self.page.evaluate("""() => {

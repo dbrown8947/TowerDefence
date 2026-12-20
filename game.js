@@ -248,8 +248,10 @@
       const options = towerUpgrades[selectedPlacedTower.type] ?? {};
       const upgrade = Object.hasOwn(options, selectedPlacedTower.upgrade) ? options[selectedPlacedTower.upgrade] : null;
       selectedTitle.textContent = upgrade ? upgrade.name : definition.name;
-      selectedStats.textContent = `Damage ${definition.damage} · Targets ${definition.targets} · Speed ${definition.speed} · Range ${definition.range}`;
-      const bonus = Math.round((simulation.attackSpeedMultiplier(selectedPlacedTower) - 1) * 100);
+      const speedMultiplier = simulation.attackSpeedMultiplier(selectedPlacedTower);
+      const speed = Number((definition.speed * speedMultiplier).toFixed(2));
+      selectedStats.textContent = `Damage ${simulation.towerDamage(selectedPlacedTower)} · Targets ${simulation.targetCount(selectedPlacedTower)} · Speed ${speed} · Range ${definition.range}`;
+      const bonus = Math.round((speedMultiplier - 1) * 100);
       selectedEffect.textContent = [
         upgrade?.description,
         bonus ? `Attack speed bonus: +${bonus}%.` : null,

@@ -50,9 +50,11 @@
         projectiles.forEach((projectile) => {
           if (observedProjectiles.has(projectile)) return;
           observedProjectiles.add(projectile);
-          const key = towerKey(projectile);
-          if (!shots.has(key)) shots.set(key, []);
-          shots.get(key).push(Math.atan2(projectile.targetY - projectile.y, projectile.targetX - projectile.x));
+          if (!projectile.splash) {
+            const key = towerKey(projectile);
+            if (!shots.has(key)) shots.set(key, []);
+            shots.get(key).push(Math.atan2(projectile.targetY - projectile.y, projectile.targetX - projectile.x));
+          }
           if (spacing === undefined) {
             const scale = canvasScale();
             spacing = Math.max(22, 18 / scale);
@@ -363,12 +365,19 @@
 
       function drawGearshot(tower, pose) {
         const { x, y } = tower;
+        const overclock = tower.upgrade === "overclock";
+        const ricochet = tower.upgrade === "ricochet";
         drawTowerPolygon([
           [x - 10, y + 7], [x - 8, y - 3], [x - 5, y - 7], [x + 6, y - 7],
           [x + 10, y - 1], [x + 9, y + 8], [x + 4, y + 9], [x - 6, y + 9],
-        ], "#526777");
+        ], ricochet ? "#605b7c" : "#526777");
         ctx.fillStyle = "#8c6742";
         ctx.fillRect(x - 7, y + 4, 14, 3);
+        if (overclock || ricochet) {
+          ctx.fillStyle = overclock ? "#f0ac62" : "#bca4eb";
+          ctx.fillRect(x - 7, y + 4, 14, 2);
+          ctx.fillRect(x + 7, y - 5, 3, 5);
+        }
         withTowerHead(pose, (side, rear) => {
           ctx.fillStyle = rear ? "#604a35" : "#d9b07c";
           ctx.fillRect(x - 3, y - 10, 7, 7);
@@ -376,7 +385,11 @@
           drawTowerPolygon([
             [x - 6, y - 9], [x - 4, y - 13], [x + 4, y - 13], [x + 7, y - 9],
             [x + 6, y - 7], [x - 5, y - 7],
-          ], "#496b84");
+          ], ricochet ? "#665a88" : "#496b84");
+          if (overclock || ricochet) {
+            ctx.fillStyle = overclock ? "#f0ac62" : "#bca4eb";
+            ctx.fillRect(x - 3, y - 13, 7, 2);
+          }
           ctx.fillStyle = "#26333b";
           ctx.fillRect(x - 5, y - 9, 11, 3);
           if (!rear) {
@@ -403,7 +416,7 @@
         ctx.fillStyle = "#dff7ff";
         ctx.fillRect(x + 12, y - 2, 3, 2);
         ctx.restore();
-        ctx.strokeStyle = "#d0a956";
+        ctx.strokeStyle = overclock ? "#f0ac62" : ricochet ? "#bca4eb" : "#d0a956";
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(x - 8, y + 3, 4, 0, Math.PI * 2);
@@ -419,6 +432,8 @@
 
       function drawAnvilSpire(tower, pose) {
         const { x, y } = tower;
+        const crusher = tower.upgrade === "crusher";
+        const shockwave = tower.upgrade === "shockwave";
         drawTowerPolygon([
           [x - 10, y + 9], [x - 8, y + 3], [x - 6, y - 4], [x + 5, y - 4],
           [x + 8, y + 3], [x + 10, y + 9],
@@ -429,6 +444,10 @@
         ctx.fillRect(x - 3, y - 10, 6, 15);
         ctx.fillStyle = "#c09258";
         ctx.fillRect(x - 5, y - 1, 10, 3);
+        if (crusher || shockwave) {
+          ctx.fillStyle = crusher ? "#e5aa66" : "#83c6e5";
+          ctx.fillRect(x - 8, y + 6, 16, 2);
+        }
 
         function drawHammer() {
           ctx.save();
@@ -436,9 +455,9 @@
           ctx.rotate(pose.angles[0] - 0.45 + pose.recoil * 0.9);
           ctx.fillStyle = "#684a32";
           ctx.fillRect(-2, -1, 17, 3);
-          ctx.fillStyle = "#41464a";
+          ctx.fillStyle = crusher ? "#a25c3b" : shockwave ? "#4c7c97" : "#41464a";
           ctx.fillRect(11, -5, 8, 11);
-          ctx.fillStyle = "#94999a";
+          ctx.fillStyle = crusher ? "#f0c083" : shockwave ? "#b9e8f4" : "#94999a";
           ctx.fillRect(12, -4, 2, 8);
           ctx.fillStyle = "#c59b5b";
           ctx.fillRect(-7, -4, 6, 8);
@@ -450,6 +469,10 @@
           ctx.fillRect(x - 7, y - 7, 6, 5);
           ctx.fillStyle = "#4a5e3b";
           ctx.fillRect(x - 8, y - 9, 8, 3);
+          if (crusher || shockwave) {
+            ctx.fillStyle = crusher ? "#e5aa66" : "#83c6e5";
+            ctx.fillRect(x - 8, y - 9, 8, 1.5);
+          }
           ctx.fillStyle = "#413329";
           ctx.fillRect(x - 6, y - 6, 1.5, 1.5);
           drawTowerPolygon([
@@ -477,6 +500,10 @@
         if (side) ctx.fillRect(headX + (side > 0 ? 4 : -6), y - 8, 2, 3);
         ctx.fillStyle = "#4a5e3b";
         ctx.fillRect(headX - 5, y - 13, 10, 4);
+        if (crusher || shockwave) {
+          ctx.fillStyle = crusher ? "#e5aa66" : "#83c6e5";
+          ctx.fillRect(headX - 5, y - 13, 10, 2);
+        }
         if (rear) {
           ctx.fillStyle = "#9c794f";
           ctx.fillRect(headX - 4, y - 6, 8, 3);
@@ -498,6 +525,9 @@
 
       function drawTwinFurnace(tower, pose) {
         const { x, y } = tower;
+        const fourfold = tower.upgrade === "fourfold";
+        const explosive = tower.upgrade === "explosive";
+        const accent = fourfold ? "#81d8cb" : "#f08c62";
         drawTowerPolygon([
           [x - 13, y + 8], [x - 11, y - 1], [x - 7, y - 5], [x + 8, y - 5],
           [x + 12, y - 1], [x + 13, y + 8],
@@ -512,6 +542,10 @@
           ctx.fillRect(x + offset, y - 14, 6, 12);
           ctx.fillStyle = "#d7ad62";
           ctx.fillRect(x + offset - 1, y - 15, 8, 3);
+          if (fourfold || explosive) {
+            ctx.fillStyle = accent;
+            ctx.fillRect(x + offset - 1, y - 15, 8, 2);
+          }
           ctx.fillStyle = "#594333";
           ctx.fillRect(x + offset + 1, y - 12, 3, 2);
           const flicker = Math.sin(pose.idle * 3 + index * 1.7 + pose.recoil * 4);
@@ -536,6 +570,10 @@
         });
         ctx.fillStyle = "#c99b59";
         ctx.fillRect(x - 6, y + 1, 12, 3);
+        if (fourfold || explosive) {
+          ctx.fillStyle = accent;
+          ctx.fillRect(x - 6, y + 1, 12, 2);
+        }
         ctx.fillStyle = "#e3c36f";
         ctx.fillRect(x - 1, y + 1, 3, 3);
         pose.angles.slice(0, 2).forEach((angle, index) => {
@@ -883,6 +921,31 @@
       function drawProjectiles(projectiles) {
         projectiles.forEach((projectile) => {
           const progress = 1 - projectile.life / projectile.maxLife;
+          if (projectile.blastRadius) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(projectile.targetX, projectile.targetY, projectile.blastRadius * (0.4 + progress * 0.6), 0, Math.PI * 2);
+            ctx.globalAlpha = (1 - progress) * 0.7;
+            ctx.fillStyle = "#f08c62";
+            ctx.globalAlpha *= 0.2;
+            ctx.fill();
+            ctx.globalAlpha = (1 - progress) * 0.7;
+            ctx.strokeStyle = "#ffc17f";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (projectile.splash) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(projectile.targetX, projectile.targetY, 5 + progress * 5, 0, Math.PI * 2);
+            ctx.globalAlpha = 1 - progress;
+            ctx.strokeStyle = projectile.type === "wide" ? "#ffc17f" : "#b9e8f4";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+            return;
+          }
           const x = projectile.x + (projectile.targetX - projectile.x) * progress;
           const y = projectile.y + (projectile.targetY - projectile.y) * progress;
           ctx.save();

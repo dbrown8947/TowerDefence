@@ -8,6 +8,168 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_twin_furnace_upgrades_on_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, branch in [(1440, "fourfold"), (390, "explosive")]:
+                    with self.subTest(width=width, branch=branch):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) {
+                              Simulation = class extends Base {
+                                constructor(...args) { super(...args); window.testSimulation = this; }
+                              };
+                            },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("window.testSimulation.state.coins = 200")
+                        page.locator('[data-tower="wide"]').click()
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+                        self.assertEqual(page.locator('[data-upgrade]').count(), 2)
+                        self.assertIn("173 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
+                        self.assertIn("40 board units", page.locator('[data-upgrade="explosive"]').inner_text())
+                        self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
+                        page.evaluate("window.testSimulation.state.coins = 173")
+                        page.wait_for_function(
+                            "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
+                            arg=branch,
+                        )
+                        page.locator('[data-priority="last"]').click()
+                        page.locator(f'[data-upgrade="{branch}"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(),
+                                         "Fourfold Forge" if branch == "fourfold" else "Explosive Furnace")
+                        self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
+                        self.assertIn("Targets 4" if branch == "fourfold" else "Targets 2",
+                                      page.locator("#selected-stats").inner_text())
+                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 216 coins")
+                        page.locator("#sell-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "216")
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
+                                         page.evaluate("document.documentElement.clientWidth"))
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_anvil_upgrades_on_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, branch in [(1440, "crusher"), (390, "shockwave")]:
+                    with self.subTest(width=width, branch=branch):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) {
+                              Simulation = class extends Base {
+                                constructor(...args) { super(...args); window.testSimulation = this; }
+                              };
+                            },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator('[data-tower="tall"]').click()
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+                        self.assertEqual(page.locator('[data-upgrade]').count(), 2)
+                        self.assertIn("150 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
+                        self.assertIn("40 board units", page.locator('[data-upgrade="shockwave"]').inner_text())
+                        self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
+                        page.evaluate("window.testSimulation.state.coins = 150")
+                        page.wait_for_function(
+                            "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
+                            arg=branch,
+                        )
+                        page.locator('[data-priority="last"]').click()
+                        page.locator(f'[data-upgrade="{branch}"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(),
+                                         "Anvil Crusher" if branch == "crusher" else "Anvil Shockwave")
+                        self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
+                        self.assertIn("Damage 6" if branch == "crusher" else "Damage 3",
+                                      page.locator("#selected-stats").inner_text())
+                        self.assertIn("6 damage" if branch == "crusher" else "40 board units",
+                                      page.locator("#selected-effect").inner_text())
+                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 187 coins")
+                        page.locator("#sell-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "187")
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
+                                         page.evaluate("document.documentElement.clientWidth"))
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_gearshot_upgrades_on_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, branch in [(1440, "overclock"), (390, "ricochet")]:
+                    with self.subTest(width=width, branch=branch):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) {
+                              Simulation = class extends Base {
+                                constructor(...args) { super(...args); window.testSimulation = this; }
+                              };
+                            },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator('[data-tower="fast"]').click()
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+                        self.assertEqual(page.locator('[data-upgrade]').count(), 2)
+                        self.assertIn("128 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
+                        self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
+                        page.evaluate("window.testSimulation.state.coins = 128")
+                        page.locator(f'[data-upgrade="{branch}"]').wait_for(state="visible")
+                        page.wait_for_function(
+                            "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
+                            arg=branch,
+                        )
+                        page.locator('[data-priority="last"]').click()
+                        page.locator(f'[data-upgrade="{branch}"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(),
+                                         "Gearshot Overclock" if branch == "overclock" else "Gearshot Ricochet")
+                        self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
+                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assertIn("Speed 4.5" if branch == "overclock" else "Targets 2",
+                                      page.locator("#selected-stats").inner_text())
+                        if branch == "overclock":
+                            self.assertIn("+50%", page.locator("#selected-effect").inner_text())
+                            page.evaluate("""() => window.testSimulation.state.towers.push({
+                              type: "small", x: 120, y: 200, upgrade: "captain", cooldown: 0, spent: 75,
+                            })""")
+                            page.wait_for_function(
+                                "() => document.querySelector('#selected-effect').textContent.includes('+70%')"
+                            )
+                            self.assertIn("Speed 5.1", page.locator("#selected-stats").inner_text())
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 159 coins")
+                        page.locator("#sell-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "159")
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
+                                         page.evaluate("document.documentElement.clientWidth"))
+                        page.close()
+            finally:
+                browser.close()
+
     def test_tower_specific_upgrade_definitions_drive_controls(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -18,9 +180,9 @@ class GameSmokeTest(unittest.TestCase):
                   Object.defineProperty(window, "TowerDefenceDefinitions", {
                     configurable: true,
                     set(value) {
-                      value.towerUpgrades.fast.rivet = {
+                      value.towerUpgrades.fast = {rivet: {
                         name: "Test Gearshot", price: 15, description: "Test-only upgrade.",
-                      };
+                      }};
                       definitions = value;
                     },
                     get() { return definitions; },
@@ -210,24 +372,43 @@ class GameSmokeTest(unittest.TestCase):
             finally:
                 browser.close()
 
-    def test_non_warden_tower_shows_sell_without_upgrades(self):
+    def test_tower_without_upgrades_shows_sell_option(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             try:
                 page = browser.new_page()
+                page.add_init_script("""(() => {
+                  let definitions;
+                  Object.defineProperty(window, "TowerDefenceDefinitions", {
+                    configurable: true,
+                    set(value) { value.towerUpgrades.wide = {}; definitions = value; },
+                    get() { return definitions; },
+                  });
+                  let Simulation;
+                  Object.defineProperty(window, "TowerDefenceSimulation", {
+                    configurable: true,
+                    set(Base) {
+                      Simulation = class extends Base {
+                        constructor(...args) { super(...args); window.testSimulation = this; }
+                      };
+                    },
+                    get() { return Simulation; },
+                  });
+                })();""")
                 page.goto((ROOT / "index.html").as_uri())
-                page.locator('[data-tower="fast"]').click()
+                page.evaluate("window.testSimulation.state.coins = 200")
+                page.locator('[data-tower="wide"]').click()
                 board = page.locator("#board")
                 box = board.bounding_box()
                 point = {"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560}
                 board.click(position=point)
                 board.click(position=point)
-                self.assertEqual(page.locator("#selected-title").inner_text(), "Gearshot")
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Twin-Furnace")
                 self.assertTrue(page.locator("#upgrade-options").is_hidden())
                 self.assertIn("No upgrades", page.locator("#selected-effect").inner_text())
-                self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 63 coins")
+                self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 86 coins")
                 page.locator("#sell-button").click()
-                self.assertEqual(page.locator("#coins").inner_text(), "78")
+                self.assertEqual(page.locator("#coins").inner_text(), "171")
             finally:
                 browser.close()
 
