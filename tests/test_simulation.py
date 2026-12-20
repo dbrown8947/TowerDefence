@@ -84,6 +84,177 @@ class SimulationTest(unittest.TestCase):
         self.assertIn("115 coins", result["price"])
         self.assertEqual((result["coins"], result["count"]), (70, 1))
 
+    def test_selling_refunds_a_rounded_down_share_once(self):
+        result = self.page.evaluate("""() => {
+            const sim = makeSimulation();
+            sim.addTower(160, 200, "small");
+            const tower = sim.state.towers[0];
+            const sold = sim.sellTower(tower);
+            const again = sim.sellTower(tower);
+            return {sold, again, coins: sim.state.coins, towers: sim.state.towers.length};
+        }""")
+        self.assertEqual(result, {"sold": True, "again": False, "coins": 92, "towers": 0})
+
+    def test_all_tower_types_can_be_sold_and_removed_from_combat(self):
+        result = self.page.evaluate("""() => {
+            return ["small", "fast", "tall", "wide"].map(type => {
+              const sim = makeSimulation();
+              sim.state.coins = 1000;
+              sim.addTower(160, 200, type);
+              const tower = sim.state.towers[0];
+              const price = TowerDefenceDefinitions.towers[type].price;
+              sim.sellTower(tower);
+              const afterSale = sim.state.coins;
+              Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+                enemies: [{distance: 160, hp: 100, maxHp: 100, speed: 0, level: 1}]});
+              sim.update(1);
+              return {type, price, afterSale, hp: sim.state.enemies[0].hp};
+            });
+        }""")
+        for item in result:
+            with self.subTest(tower=item["type"]):
+                self.assertEqual(item["afterSale"], 1000 - item["price"] + item["price"] * 3 // 4)
+                self.assertEqual(item["hp"], 100)
+
+    def test_upgrades_are_exclusive_and_refund_total_spent(self):
+        result = self.page.evaluate("""() => {
+            const sim = makeSimulation();
+            sim.addTower(160, 200, "small");
+            const tower = sim.state.towers[0];
+            sim.state.coins = 44;
+            const poor = sim.upgradeTower(tower, "captain");
+            const message = sim.state.message;
+            sim.state.coins = 45;
+            const bought = sim.upgradeTower(tower, "captain");
+            const other = sim.upgradeTower(tower, "trapper");
+            const spent = tower.spent;
+            sim.sellTower(tower);
+            return {poor, message, bought, other, spent, coins: sim.state.coins};
+        }""")
+        self.assertFalse(result["poor"])
+        self.assertIn("45 coins", result["message"])
+        self.assertTrue(result["bought"])
+        self.assertFalse(result["other"])
+        self.assertEqual((result["spent"], result["coins"]), (75, 56))
+
+    def test_target_priority_selects_only_eligible_enemies_for_all_towers(self):
+        results = self.page.evaluate("""() => {
+          return ["small", "fast", "tall", "wide"].map(type => {
+            const sim = makeSimulation();
+            const tower = {x: 80, y: 160, type, cooldown: 0};
+            const enemies = [
+              {id: "tie-a", distance: 20, hp: 20},
+              {id: "tie-b", distance: 20, hp: 20},
+              {id: "middle", distance: 80, hp: 20},
+              {id: "first", distance: 150, hp: 20},
+              {id: "dead", distance: 160, hp: 0},
+              {id: "outside", distance: 199, hp: 20},
+            ];
+            // Use one range for every type so eligibility is identical.
+            const definition = {...TowerDefenceDefinitions.towers[type], range: 129};
+            sim.state.towers = [tower];
+            sim.state.enemies = enemies;
+            function shoot() {
+              const before = enemies.map(enemy => enemy.hp);
+              sim.fireTower(tower, definition);
+              return enemies.filter((enemy, index) => enemy.hp < before[index]).map(enemy => enemy.id);
+            }
+            const first = shoot();
+            const changed = sim.setTargetPriority(tower, "last");
+            const last = shoot();
+            return {type, first, changed, last};
+          });
+        }""")
+        for result in results:
+            with self.subTest(tower=result["type"]):
+                self.assertTrue(result["changed"])
+                self.assertEqual(result["first"], ["middle", "first"] if result["type"] == "wide" else ["first"])
+                self.assertEqual(result["last"], ["tie-a", "tie-b"] if result["type"] == "wide" else ["tie-a"])
+
+    def test_target_priority_is_independent_and_survives_upgrade(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const a = sim.addTower(160, 200, "small");
+          const b = sim.addTower(240, 200, "small");
+          const defaults = [a.targetPriority, b.targetPriority];
+          sim.setTargetPriority(a, "last");
+          sim.upgradeTower(a, "trapper");
+          const upgradedPriority = a.targetPriority;
+          const enemy = {distance: 160, hp: 20, speed: 0};
+          sim.state.enemies = [enemy];
+          sim.fireTower(a, TowerDefenceDefinitions.towers.small);
+          const effectsBefore = JSON.stringify(enemy.slowEffects);
+          sim.setTargetPriority(a, "first");
+          const effectsUnchanged = effectsBefore === JSON.stringify(enemy.slowEffects);
+          return {defaults, upgraded: a.upgrade, upgradedPriority, preserved: b.targetPriority,
+                  afterSwitch: a.targetPriority, effectsUnchanged,
+                  rejected: sim.setTargetPriority(b, "invalid"),
+                  detached: sim.setTargetPriority({}, "last")};
+        }""")
+        self.assertEqual(result["defaults"], ["first", "first"])
+        self.assertEqual(result["upgraded"], "trapper")
+        self.assertEqual(result["upgradedPriority"], "last")
+        self.assertEqual(result["preserved"], "first")
+        self.assertEqual(result["afterSwitch"], "first")
+        self.assertTrue(result["effectsUnchanged"])
+        self.assertFalse(result["rejected"])
+        self.assertFalse(result["detached"])
+
+    def test_only_placed_trail_wardens_can_upgrade(self):
+        result = self.page.evaluate("""() => {
+            const sim = makeSimulation();
+            sim.state.coins = 1000;
+            sim.addTower(160, 200, "fast");
+            const otherType = sim.upgradeTower(sim.state.towers[0], "captain");
+            const unplaced = sim.upgradeTower({type: "small"}, "trapper");
+            return {otherType, unplaced, coins: sim.state.coins};
+        }""")
+        self.assertEqual(result, {"otherType": False, "unplaced": False, "coins": 915})
+
+    def test_captain_bonuses_stack_additively_and_exclude_self(self):
+        result = self.page.evaluate("""() => {
+            const sim = makeSimulation();
+            const first = {x: 0, y: 0, type: "small", upgrade: "captain", cooldown: 10};
+            const second = {x: 100, y: 0, type: "small", upgrade: "captain", cooldown: 10};
+            const target = {x: 50, y: 0, type: "fast", cooldown: 10};
+            const outside = {x: 230, y: 0, type: "tall", cooldown: 10};
+            Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+                towers: [first, second, target, outside]});
+            const multipliers = sim.state.towers.map(tower => sim.attackSpeedMultiplier(tower));
+            sim.update(1);
+            const cooldowns = sim.state.towers.map(tower => tower.cooldown);
+            sim.state.towers.splice(1, 1);
+            return {multipliers, cooldowns, afterRemoval: sim.attackSpeedMultiplier(target)};
+        }""")
+        self.assertEqual(result["multipliers"], [1.2, 1.2, 1.4, 1])
+        for actual, expected in zip(result["cooldowns"], [8.8, 8.8, 8.6, 9]):
+            self.assertAlmostEqual(actual, expected)
+        self.assertAlmostEqual(result["afterRemoval"], 1.2)
+
+    def test_trapper_hits_refresh_slow_and_stronger_effects_expire_independently(self):
+        result = self.page.evaluate("""() => {
+            const sim = makeSimulation();
+            const enemy = {distance: 40, speed: 10, hp: 100, maxHp: 100, level: 1};
+            const tower = {x: 40, y: 140, type: "small", upgrade: "trapper", cooldown: 0};
+            Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+              towers: [tower], enemies: [enemy]});
+            sim.fireTower(tower, TowerDefenceDefinitions.towers.small);
+            sim.moveEnemy(enemy, 1);
+            sim.fireTower(tower, TowerDefenceDefinitions.towers.small);
+            const refreshed = enemy.slowEffects.map(effect => ({...effect}));
+            sim.applySlow(enemy, 0.75, 0.5);
+            sim.moveEnemy(enemy, 1);
+            const afterStrong = {distance: enemy.distance, effects: enemy.slowEffects.map(effect => ({...effect}))};
+            sim.moveEnemy(enemy, 2.5);
+            return {refreshed, afterStrong, finalDistance: enemy.distance, effects: enemy.slowEffects};
+        }""")
+        self.assertEqual(result["refreshed"], [{"strength": 0.5, "remaining": 3}])
+        self.assertAlmostEqual(result["afterStrong"]["distance"], 48.75)
+        self.assertEqual(result["afterStrong"]["effects"], [{"strength": 0.5, "remaining": 2}])
+        self.assertAlmostEqual(result["finalDistance"], 63.75)
+        self.assertEqual(result["effects"], [])
+
     def test_wide_tower_hits_two_leading_enemies_and_awards_rewards(self):
         result = self.page.evaluate("""() => {
             const sim = makeSimulation();

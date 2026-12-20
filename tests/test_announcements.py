@@ -250,6 +250,27 @@ class AnnouncementTest(unittest.TestCase):
         self.assertLess(advances[0], advances[1])
         self.assertLess(advances[1], advances[2])
 
+    def test_slow_duration_tracks_game_time_at_each_speed(self):
+        for speed in (1, 2.5, 5):
+            with self.subTest(speed=speed):
+                page = self.open_game(manual_frames=True)
+                result = page.evaluate("""speed => {
+                  const sim = window.testSimulation;
+                  const enemy = {id: "slowed", level: 1, hp: 20, maxHp: 20,
+                                 speed: 20, radius: 12, distance: 100};
+                  sim.applySlow(enemy, 0.5, 3);
+                  Object.assign(sim.state, {
+                    gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+                    simulationSpeed: speed, enemies: [enemy],
+                  });
+                  window.nextFrame(1000);
+                  for (let i = 1; i <= 20; i++) window.nextFrame(1000 + i * 50);
+                  return {distance: enemy.distance - 100, effects: enemy.slowEffects.length};
+                }""", speed)
+                expected = 20 * (min(speed, 3) * 0.5 + max(speed - 3, 0))
+                self.assertAlmostEqual(result["distance"], expected, delta=0.34)
+                self.assertEqual(result["effects"], 1 if speed < 3 else 0)
+
     def test_lethal_damage_text_fades_at_each_game_speed_and_reset_clears_it(self):
         counts = []
         for speed in (1, 2.5, 5):

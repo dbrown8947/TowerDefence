@@ -2,7 +2,7 @@
 
 (() => {
   const {
-    balance, towers, enemyCountForWave, enemyStatsForWave,
+    balance, towers, trailUpgrades, enemyCountForWave, enemyStatsForWave,
     enemySpawnIntervalForWave, killRewardForLevel,
   } = globalThis.TowerDefenceDefinitions;
 
@@ -89,17 +89,86 @@
 
     addTower(x, y, type) {
       const game = this.state;
-      if (game.gameState === "over") return;
+      if (game.gameState === "over") return null;
       const definition = towers[type];
       const snapped = { x: Math.round(x / this.grid) * this.grid, y: Math.round(y / this.grid) * this.grid };
       const error = this.placementError(snapped.x, snapped.y, type);
       if (error) {
         game.message = error;
-        return;
+        return null;
       }
       game.coins -= definition.price;
-      game.towers.push({ x: snapped.x, y: snapped.y, type, cooldown: 0.15 });
+      const tower = { x: snapped.x, y: snapped.y, type, cooldown: 0.15, spent: definition.price, targetPriority: "first" };
+      game.towers.push(tower);
       game.message = `${definition.name} tower built. It will fire automatically when enemies enter range.`;
+      return tower;
+    }
+
+    sellTower(tower) {
+      const game = this.state;
+      const index = game.towers.indexOf(tower);
+      if (game.gameState === "over" || index < 0) return false;
+      const refund = Math.floor(tower.spent * 0.75);
+      game.towers.splice(index, 1);
+      game.coins += refund;
+      game.message = `${towers[tower.type].name} sold for ${refund} coins.`;
+      return true;
+    }
+
+    upgradeTower(tower, branch) {
+      const game = this.state;
+      const upgrade = trailUpgrades[branch];
+      if (game.gameState === "over" || !game.towers.includes(tower) ||
+          tower.type !== "small" || !upgrade || tower.upgrade) {
+        game.message = "That upgrade is not available.";
+        return false;
+      }
+      if (game.coins < upgrade.price) {
+        game.message = `You need ${upgrade.price} coins for ${upgrade.name}.`;
+        return false;
+      }
+      game.coins -= upgrade.price;
+      tower.spent += upgrade.price;
+      tower.upgrade = branch;
+      game.message = `${upgrade.name} upgrade complete.`;
+      return true;
+    }
+
+    setTargetPriority(tower, priority) {
+      if (this.state.gameState === "over" || !this.state.towers.includes(tower) ||
+          !["first", "last"].includes(priority)) return false;
+      tower.targetPriority = priority;
+      return true;
+    }
+
+    attackSpeedMultiplier(tower) {
+      return 1 + this.state.towers.reduce((bonus, captain) => {
+        if (captain === tower || captain.upgrade !== "captain") return bonus;
+        return Math.hypot(captain.x - tower.x, captain.y - tower.y) <= towers[captain.type].range
+          ? bonus + trailUpgrades.captain.speedBonus : bonus;
+      }, 0);
+    }
+
+    applySlow(enemy, strength, duration) {
+      const effects = enemy.slowEffects ?? (enemy.slowEffects = []);
+      const existing = effects.find((effect) => effect.strength === strength);
+      if (existing) existing.remaining = duration;
+      else effects.push({ strength, remaining: duration });
+    }
+
+    moveEnemy(enemy, delta) {
+      let remaining = delta;
+      let effects = enemy.slowEffects ?? [];
+      while (remaining > 0 && effects.length > 0) {
+        const step = Math.min(remaining, ...effects.map((effect) => effect.remaining));
+        const slow = Math.max(...effects.map((effect) => effect.strength));
+        enemy.distance += enemy.speed * (1 - slow) * step;
+        remaining -= step;
+        effects.forEach((effect) => { effect.remaining -= step; });
+        effects = effects.filter((effect) => effect.remaining > 0);
+      }
+      enemy.distance += enemy.speed * remaining;
+      if (enemy.slowEffects) enemy.slowEffects = effects;
     }
 
     spawnEnemy() {
@@ -132,15 +201,19 @@
 
     fireTower(tower, definition) {
       const game = this.state;
+      const last = tower.targetPriority === "last";
       const targets = game.enemies
         .filter((enemy) => enemy.hp > 0)
         .map((enemy) => ({ enemy, position: this.enemyPosition(enemy) }))
         .filter(({ position }) => Math.hypot(position.x - tower.x, position.y - tower.y) <= definition.range)
-        .sort((a, b) => b.enemy.distance - a.enemy.distance)
+        .sort((a, b) => last ? a.enemy.distance - b.enemy.distance : b.enemy.distance - a.enemy.distance)
         .slice(0, definition.targets);
       if (targets.length === 0) return false;
       targets.forEach(({ enemy, position }) => {
         enemy.hp -= definition.damage;
+        if (tower.upgrade === "trapper") {
+          this.applySlow(enemy, trailUpgrades.trapper.slow, trailUpgrades.trapper.duration);
+        }
         game.projectiles.push({
           x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
           color: definition.color, type: tower.type, damage: definition.damage, life: 0.16, maxLife: 0.16,
@@ -163,9 +236,9 @@
           game.spawnTimer = enemySpawnIntervalForWave(game.wave);
         }
       }
-      game.enemies.forEach((enemy) => { enemy.distance += enemy.speed * delta; });
+      game.enemies.forEach((enemy) => this.moveEnemy(enemy, delta));
       game.towers.forEach((tower) => {
-        tower.cooldown -= delta;
+        tower.cooldown -= delta * this.attackSpeedMultiplier(tower);
         if (tower.cooldown <= 0) {
           const definition = towers[tower.type];
           if (this.fireTower(tower, definition)) tower.cooldown = balance.baseAttackInterval / definition.speed;

@@ -4,6 +4,10 @@ This repository is an AI experiment: a small browser-based tower-defence game. O
 
 Choose a defence, place it off the road, and start each wave. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
 
+Newly placed towers are automatically selected; click an existing tower to inspect it, see its range, or sell it for 75% of the coins spent on it, rounded down. Click empty ground to continue building the selected defence. Only Trail Wardens can currently be upgraded: choose either the 45-coin **Trail Captain**, which grants other towers in range 20% attack speed per Captain (additive), or the 45-coin **Trail Trapper**, whose hits slow goblins by 50% for three game seconds and refresh that slow. The strongest active slow applies; weaker effects can resume when it expires.
+
+Each tower can target **First** (furthest along the path, the default) or **Last** (least far along) among goblins in its range. Multi-target towers use the same ordering for all their shots.
+
 Use the Sound button to cycle game audio through 100%, 50%, and 0%. Sounds are synthesized locally and begin after a browser-approved interaction; the sound level remains in effect when the game is reset.
 
 Clearing Wave 20 completes the level; you can continue with Wave 21. Moving on is disabled until another map is available.

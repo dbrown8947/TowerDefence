@@ -85,6 +85,10 @@
         damageEffects = [];
       };
 
+      this.forgetTower = (tower) => {
+        towerAttacks.delete(towerKey(tower));
+      };
+
       function towerPose(tower, time) {
         const attack = towerAttacks.get(towerKey(tower));
         const age = attack ? time - attack.time : attackDuration;
@@ -286,7 +290,18 @@
         drawTowerPolygon([
           [x - 10, y + 7], [x - 8, y - 2], [x - 6, y - 8], [x, y - 12],
           [x + 7, y - 8], [x + 9, y - 1], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
-        ], "#50683d");
+        ], tower.upgrade === "trapper" ? "#396c5d" : "#50683d");
+        if (tower.upgrade) {
+          ctx.fillStyle = tower.upgrade === "captain" ? "#e5bd63" : "#8ed9c1";
+          ctx.fillRect(x - 8, y + 2, 16, 2);
+          if (tower.upgrade === "captain") {
+            ctx.fillRect(x - 5, y - 11, 10, 2);
+            ctx.fillRect(x - 1, y - 13, 3, 3);
+          } else {
+            ctx.fillRect(x - 7, y - 8, 3, 4);
+            ctx.fillRect(x + 5, y - 8, 3, 4);
+          }
+        }
         withTowerHead(pose, (side, rear) => {
           ctx.fillStyle = "#3e5633";
           ctx.fillRect(x - 7, y - 8, 14, 3);
@@ -804,6 +819,13 @@
       function drawEnemy(enemy, enemyPosition) {
         const { x, y } = enemyPosition(enemy);
         ctx.save();
+        if (enemy.slowEffects?.length) {
+          ctx.beginPath();
+          ctx.ellipse(x, y + enemy.radius * 0.65, enemy.radius * 0.9, 4, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = "#8ed9c1";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
         const appearance = goblinAppearanceForLevel(enemy.level);
         const facing = goblinFacing(enemy.distance);
         if (facing === "up" || facing === "down") drawGoblin(enemy, x, y, appearance, facing === "up");
@@ -923,9 +945,23 @@
         drawTowerIcons();
       }
 
-      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, enemyPosition, time }) => {
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
         drawBackground();
         placedTowers.forEach((tower) => drawTower(tower, time));
+        if (selectedTower) {
+          ctx.beginPath();
+          ctx.arc(selectedTower.x, selectedTower.y, towers[selectedTower.type].range, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255, 224, 138, .8)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(selectedTower.x, selectedTower.y, 20, 0, Math.PI * 2);
+          ctx.strokeStyle = "#ffe08a";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
         enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
         drawProjectiles(projectiles);
         drawDamageEffects();

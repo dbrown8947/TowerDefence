@@ -8,6 +8,190 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_target_priority_controls_are_per_tower_and_survive_upgrade(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width in (1440, 390):
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) {
+                              Simulation = class extends Base {
+                                constructor(...args) { super(...args); window.testSimulation = this; }
+                              };
+                            },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("window.testSimulation.state.coins = 1000")
+                        board = page.locator("#board")
+                        def click_board(x, y):
+                            box = board.bounding_box()
+                            board.click(position={"x": box["width"] * x / 900, "y": box["height"] * y / 560})
+                        first = page.locator('[data-priority="first"]')
+                        last = page.locator('[data-priority="last"]')
+                        click_board(160, 200)
+                        self.assertEqual(first.get_attribute("aria-pressed"), "true")
+                        last.click()
+                        page.locator('[data-upgrade="trapper"]').click()
+                        self.assertEqual(last.get_attribute("aria-pressed"), "true")
+                        page.locator('[data-tower="fast"]').click()
+                        click_board(320, 160)
+                        self.assertEqual(first.get_attribute("aria-pressed"), "true")
+                        last.click()
+                        click_board(160, 200)
+                        self.assertEqual(last.get_attribute("aria-pressed"), "true")
+                        first.click()
+                        click_board(320, 160)
+                        self.assertEqual(last.get_attribute("aria-pressed"), "true")
+                        self.assertEqual(
+                            page.evaluate("window.testSimulation.state.towers.map(t => t.targetPriority)"),
+                            ["first", "last"],
+                        )
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
+                                         page.evaluate("document.documentElement.clientWidth"))
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_upgrades_are_exclusive_and_refunds_include_upgrade(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, branch in [(1440, "captain"), (390, "trapper")]:
+                    with self.subTest(width=width, branch=branch):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.goto((ROOT / "index.html").as_uri())
+                        board = page.locator("#board")
+                        def click_board(x, y):
+                            box = board.bounding_box()
+                            board.click(position={"x": box["width"] * x / 900, "y": box["height"] * y / 560})
+                        click_board(160, 200)
+                        click_board(320, 160)
+                        click_board(160, 200)
+                        self.assertTrue(page.locator('[data-upgrade="captain"]').is_disabled())
+                        self.assertTrue(page.locator('[data-upgrade="trapper"]').is_disabled())
+                        self.assertIn("20% attack speed", page.locator('[data-upgrade="captain"]').inner_text())
+                        self.assertIn("50% for 3 game seconds", page.locator('[data-upgrade="trapper"]').inner_text())
+                        click_board(320, 160)
+                        page.locator("#sell-button").click()
+                        click_board(160, 200)
+                        page.locator(f'[data-upgrade="{branch}"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(),
+                                         "Trail Captain" if branch == "captain" else "Trail Trapper")
+                        self.assertIn("20% attack speed" if branch == "captain" else "50% for 3 game seconds",
+                                      page.locator("#selected-effect").inner_text())
+                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 56 coins")
+                        self.assertEqual(page.locator("#coins").inner_text(), "17")
+                        page.locator("#sell-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "73")
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
+                                         page.evaluate("document.documentElement.clientWidth"))
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_select_sell_and_keep_building_on_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height in [(1440, 900), (390, 844)]:
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width": width, "height": height})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) {
+                              Simulation = class extends Base {
+                                constructor(...args) { super(...args); window.testSimulation = this; }
+                              };
+                            },
+                            get() { return Simulation; },
+                          });
+                          let Graphics;
+                          Object.defineProperty(window, "TowerDefenceGraphics", {
+                            configurable: true,
+                            set(Base) {
+                              Graphics = class extends Base {
+                                constructor(...args) {
+                                  super(...args);
+                                  const render = this.render;
+                                  this.render = scene => {
+                                    window.selectedPosition = scene.selectedTower
+                                      ? [scene.selectedTower.x, scene.selectedTower.y] : null;
+                                    render(scene);
+                                  };
+                                }
+                              };
+                            },
+                            get() { return Graphics; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        board = page.locator("#board")
+                        def click_board(x, y):
+                            box = board.bounding_box()
+                            board.click(position={"x": box["width"] * x / 900, "y": box["height"] * y / 560})
+                        click_board(120, 92)
+                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertIsNone(page.evaluate("window.selectedPosition"))
+                        click_board(160, 200)
+                        self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                        self.assertEqual(page.evaluate("window.selectedPosition"), [160, 200])
+                        if width == 390:
+                            gap = page.evaluate("""() => document.querySelector("#selected-panel").getBoundingClientRect().top -
+                              document.querySelector("#board").getBoundingClientRect().bottom""")
+                            self.assertLess(gap, 40)
+                        self.assertIn("Damage 1", page.locator("#selected-stats").inner_text())
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 22 coins")
+                        click_board(320, 160)
+                        self.assertTrue(page.locator("#selected-panel").is_visible())
+                        self.assertEqual(page.evaluate("window.selectedPosition"), [320, 160])
+                        self.assertEqual(page.locator("#coins").inner_text(), "40")
+                        click_board(120, 92)
+                        self.assertIn("road", page.locator("#board-message").inner_text())
+                        self.assertTrue(page.locator("#selected-panel").is_visible())
+                        self.assertEqual(page.evaluate("window.selectedPosition"), [320, 160])
+                        page.locator("#sell-button").click()
+                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.locator("#coins").inner_text(), "62")
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers.map(t => [t.x, t.y])"),
+                                         [[160, 200]])
+                        click_board(160, 200)
+                        page.locator("#reset-button").click()
+                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_non_warden_tower_shows_sell_without_upgrades(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator('[data-tower="fast"]').click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                point = {"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560}
+                board.click(position=point)
+                board.click(position=point)
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Gearshot")
+                self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                self.assertIn("No upgrades", page.locator("#selected-effect").inner_text())
+                self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 63 coins")
+                page.locator("#sell-button").click()
+                self.assertEqual(page.locator("#coins").inner_text(), "78")
+            finally:
+                browser.close()
+
     def test_board_expands_when_viewport_allows_and_preserves_placement(self):
         sizes = [
             (320, 844, 280), (390, 844, 350), (768, 1024, 440),

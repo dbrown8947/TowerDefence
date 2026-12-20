@@ -31,7 +31,7 @@
 
       <section class="game-layout" aria-label="Tower defence game">
         <div class="board-wrap">
-          <canvas id="board" width="900" height="560" aria-label="Game board. Select a tower, then click an empty tile to place it.">
+          <canvas id="board" width="900" height="560" aria-label="Game board. Click a placed tower to inspect it, or click empty ground to build the selected tower.">
             Your browser does not support canvas.
           </canvas>
           <div class="board-announcement" id="board-announcement" aria-hidden="true" hidden>
@@ -47,6 +47,33 @@
         </div>
 
         <aside class="sidebar">
+          <section class="panel selected-panel" id="selected-panel" aria-labelledby="selected-title" hidden>
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Selected defence</p>
+                <h2 id="selected-title"></h2>
+              </div>
+            </div>
+            <p class="selected-stats" id="selected-stats"></p>
+            <p class="selected-effect" id="selected-effect"></p>
+            <div class="target-control">
+              <span class="target-label" id="target-label">Target priority</span>
+              <div class="target-options" role="group" aria-labelledby="target-label">
+                <button class="target-button" type="button" data-priority="first" aria-pressed="true">First</button>
+                <button class="target-button" type="button" data-priority="last" aria-pressed="false">Last</button>
+              </div>
+            </div>
+            <div class="upgrade-options" id="upgrade-options" aria-label="Choose one Trail Warden upgrade">
+              <button class="upgrade-button captain-upgrade" type="button" data-upgrade="captain">
+                <strong></strong><span></span>
+              </button>
+              <button class="upgrade-button trapper-upgrade" type="button" data-upgrade="trapper">
+                <strong></strong><span></span>
+              </button>
+            </div>
+            <button class="sell-button" id="sell-button" type="button"></button>
+          </section>
+
           <section class="panel tower-panel">
             <div class="panel-heading">
               <div>

@@ -236,6 +236,57 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .tower-price span { font-size: 9px; }
 .selection-note { min-height: 27px; margin: 11px 1px 0; color: #d1b894; font-size: 10px; line-height: 1.45; }
 
+.selected-panel[hidden] { display: none; }
+.selected-stats, .selected-effect { color: #d1bea2; font-size: 11px; line-height: 1.5; }
+.selected-effect:empty { display: none; }
+.target-control { margin-bottom: 10px; }
+.target-label { display: block; margin-bottom: 6px; color: #f0dfc7; font-size: 10px; font-weight: 600; }
+.target-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.target-button {
+  padding: 8px;
+  border: 1px solid #644a30;
+  border-radius: 4px;
+  background: #302319;
+  color: #d7c3a5;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+.target-button:hover:not(:disabled) { border-color: #a47a48; }
+.target-button.selected { border-color: #e2b665; background: #684222; color: #fff0d4; }
+.target-button:disabled { opacity: .6; cursor: not-allowed; }
+.upgrade-options { display: grid; gap: 7px; margin-bottom: 10px; }
+.upgrade-options[hidden] { display: none; }
+.upgrade-button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #a87b4b;
+  border-radius: 5px;
+  background: #403222;
+  color: #f0dfc7;
+  cursor: pointer;
+  text-align: left;
+}
+.upgrade-button strong { font-size: 11px; }
+.upgrade-button span { color: #d1bea2; font-size: 10px; line-height: 1.4; }
+.upgrade-button.trapper-upgrade { border-color: #5b9f8c; background: #243d35; }
+.upgrade-button:hover:not(:disabled) { filter: brightness(1.2); }
+.upgrade-button:disabled { opacity: .55; cursor: not-allowed; }
+.sell-button {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #a87b4b;
+  border-radius: 5px;
+  background: #4a3224;
+  color: #f0dfc7;
+  cursor: pointer;
+  font-weight: 700;
+}
+.sell-button:hover:not(:disabled) { border-color: #e2b665; }
+.sell-button:disabled { opacity: .6; cursor: not-allowed; }
+
 .wave-mark { color: #edb45f; font-size: 21px; text-shadow: 0 0 12px rgb(224 131 55 / 45%); }
 .wave-copy { min-height: 48px; margin: 0 0 13px; color: #d1bea2; font-size: 11px; line-height: 1.5; }
 .speed-control { margin-bottom: 12px; }

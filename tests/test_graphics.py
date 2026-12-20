@@ -358,6 +358,47 @@ class GraphicsTest(unittest.TestCase):
         self.assertEqual(result[2]["head"]["color"], "#70513a")
         self.assertEqual([view["eyes"] for view in result], [1, 1, 0, 2])
 
+    def test_upgrades_and_slow_have_distinct_visual_cues(self):
+        result = self.page.evaluate("""() => {
+          const tower = {x: 400, y: 200, type: "small"};
+          const samples = [null, "captain", "trapper"].map(upgrade => {
+            tower.upgrade = upgrade;
+            drawScene([tower], [], 1000);
+            return pixels(380, 180, 40, 35);
+          });
+          const enemy = {level: 1, hp: 4, maxHp: 4, radius: 12, distance: 6};
+          drawScene([], [enemy], 1000);
+          const normal = pixels(380, 180, 40, 35);
+          enemy.slowEffects = [{strength: 0.5, remaining: 1}];
+          drawScene([], [enemy], 1000);
+          const slowed = pixels(380, 180, 40, 35);
+          return {
+            captain: difference(samples[0], samples[1]),
+            trapper: difference(samples[0], samples[2]),
+            branches: difference(samples[1], samples[2]),
+            slow: difference(normal, slowed),
+          };
+        }""")
+        for value in result.values():
+            self.assertGreater(value, 500)
+
+    def test_sold_tower_does_not_leave_its_aim_on_a_replacement(self):
+        result = self.page.evaluate("""() => {
+          const tower = {x: 400, y: 200, type: "small"};
+          drawScene([tower], [], 1260);
+          const initial = pixels(380, 180, 40, 35);
+          testGraphics.observeProjectiles([{
+            ...tower, damage: 1, targetX: 300, targetY: 200,
+          }], 1000);
+          drawScene([tower], [], 1260);
+          const aimed = pixels(380, 180, 40, 35);
+          testGraphics.forgetTower(tower);
+          drawScene([{...tower}], [], 1260);
+          return {changed: difference(initial, aimed), cleared: difference(initial, pixels(380, 180, 40, 35))};
+        }""")
+        self.assertGreater(result["changed"], 0)
+        self.assertEqual(result["cleared"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

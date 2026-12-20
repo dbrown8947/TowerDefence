@@ -24,6 +24,16 @@
     tall: { name: "Anvil Spire", price: 100, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
     wide: { name: "Twin-Furnace", price: 115, damage: 1, targets: 2, speed: 1.5, range: 137, color: "#84d9d2" },
   };
+  const trailUpgrades = {
+    captain: {
+      name: "Trail Captain", price: 45, speedBonus: 0.2, color: "#e5bd63",
+      description: "Other towers in range gain 20% attack speed. Captains stack additively.",
+    },
+    trapper: {
+      name: "Trail Trapper", price: 45, slow: 0.5, duration: 3, color: "#8ed9c1",
+      description: "Hits slow goblins by 50% for 3 game seconds, refreshing on each hit.",
+    },
+  };
   const map = {
     width: 900,
     height: 560,
@@ -83,7 +93,7 @@
   }
 
   globalThis.TowerDefenceDefinitions = {
-    balance, towers, map, goblinPalette,
+    balance, towers, trailUpgrades, map, goblinPalette,
     enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
     enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
   };
