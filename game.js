@@ -141,6 +141,7 @@
     cutsceneText.classList.toggle("stage-direction", !speaker);
     cutscene.dataset.beat = String(sceneIndex);
     cutscene.dataset.speaker = speaker || "";
+    updateCutsceneArtwork(speaker);
     cutsceneProgress.textContent = `${sceneIndex + 1} / ${activeScene.beats.length}`;
     cutsceneNext.textContent = sceneIndex === activeScene.beats.length - 1 ? "Continue" : "Next";
     playSceneVoice(voiceId, Boolean(speaker));

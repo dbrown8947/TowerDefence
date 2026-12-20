@@ -10,6 +10,8 @@ On Cinderforge, tower centers must also stay clear of the two forge buildings. L
 
 After Wave 20 on Map 1 or 2, choose **Move on** to start the next map with fresh resources, or keep playing the current map. Cutscenes pause gameplay; use **Next**, **Skip scene**, or Escape to continue. Voice acting is muted by default; enable it with the scene checkbox. If autoplay is blocked, select **Enable scene audio**.
 
+If you continue playing after clearing Wave 20, you can still move on after a later defeat. Resetting the map starts a new run.
+
 ## Tower, goblin and map art gallery
 
 Open [`tower-gallery.html`](tower-gallery.html) directly in a browser, or visit it
@@ -45,6 +47,9 @@ while the game's default remains unchanged.
 It displays only the code in the checkout being served.
 
 ## Voice clips
+
+The cutscenes use layered vector scenery and character illustrations based on the
+game's artwork studies. They respect the operating system's reduced-motion setting.
 
 Replace a clip in `audio/cutscenes/` or update its line ID and relative file path in `cutscene-voices.js`. Use browser-supported, properly licensed audio; set an entry to `null` to disable it. Captions remain available if a clip is missing.
 

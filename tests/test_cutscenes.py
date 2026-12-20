@@ -114,6 +114,57 @@ class CutsceneTest(unittest.TestCase):
                     self.assertIn("MAP 1", page.locator("#map-name").inner_text())
                 page.close()
 
+    def test_move_on_after_defeat_on_stonehold_and_final_map_limit(self):
+        page = self.open_game((ROOT / "index.html").as_uri() + "?map=2")
+        page.evaluate("Object.assign(window.testSimulation.state, {wave: 21, gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        page.locator("#cutscene-skip").click()
+        page.locator(".move-on-button").click()
+        self.scene(page, "forge")
+        page.locator("#cutscene-skip").click()
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+        page.evaluate("Object.assign(window.testSimulation.state, {wave: 21, gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(page.locator(".move-on-button").is_disabled())
+        page.evaluate("document.querySelector('.move-on-button').click()")
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+
+    def test_scene_art_changes_with_scene_and_respects_reduced_motion(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), reduced_motion="reduce")
+        scene = page.locator("#cutscene")
+        artwork = page.locator(".cutscene-art svg")
+        self.assertEqual(artwork.get_attribute("viewBox"), "0 0 640 300")
+        page.locator("#cutscene-next").click()
+        self.assertEqual(artwork.get_attribute("viewBox"), "700 0 640 300")
+        self.assertEqual(page.locator(".portrait-scout").evaluate(
+            "node => getComputedStyle(node).display"), "inline")
+        page.locator("#cutscene-next").click()
+        self.assertEqual(page.locator(".portrait-captain").evaluate(
+            "node => getComputedStyle(node).display"), "inline")
+        self.assertEqual(page.locator(".portrait-scout").evaluate(
+            "node => getComputedStyle(node).display"), "none")
+        for name in ("opening", "stonehold", "forge", "victory", "defeat"):
+            with self.subTest(scene=name):
+                scene.evaluate("(node, name) => { node.dataset.scene = name; node.dataset.beat = '0'; }", name)
+                self.assertEqual(page.locator(f".scene-{name}").first.evaluate(
+                    "node => getComputedStyle(node).display"), "inline")
+                self.assertEqual(page.locator(".scene-party").evaluate(
+                    "node => getComputedStyle(node).animationName"), "none")
+                self.assertEqual(page.locator(".scene-goblins").evaluate(
+                    "node => getComputedStyle(node).animationName"), "none")
+        scene.evaluate("node => { node.dataset.scene = 'victory'; node.dataset.beat = '6'; }")
+        self.assertEqual(page.locator(".scene-celebration").evaluate(
+            "node => getComputedStyle(node).display"), "inline")
+        self.assertEqual(page.locator(".scene-goblins").evaluate(
+            "node => getComputedStyle(node).display"), "none")
+        scene.evaluate("node => { node.dataset.scene = 'defeat'; node.dataset.beat = '6'; }")
+        self.assertEqual(page.locator(".scene-anvil").evaluate(
+            "node => getComputedStyle(node).display"), "inline")
+        self.assertEqual(page.locator(".scene-tools").evaluate(
+            "node => getComputedStyle(node).animationName"), "none")
+
     def test_story_order_transition_continue_victory_and_defeat(self):
         page = self.open_game((ROOT / "index.html").as_uri())
         self.scene(page, "opening")
@@ -235,7 +286,7 @@ class CutsceneTest(unittest.TestCase):
                     transform = page.locator(".scene-goblins").evaluate(
                         "element => getComputedStyle(element).transform")
                     page.wait_for_timeout(250)
-                    self.assertNotEqual(transform, page.locator(".scene-goblins").evaluate(
+                    self.assertEqual(transform, page.locator(".scene-goblins").evaluate(
                         "element => getComputedStyle(element).transform"))
                     self.assertEqual(before, page.evaluate("JSON.stringify(window.testSimulation.state)"))
                     page.keyboard.press("Escape")
@@ -275,7 +326,7 @@ class CutsceneTest(unittest.TestCase):
         page.locator("#cutscene-skip").click()
 
     def test_mobile_all_scenes_move_and_skip(self):
-        page = self.open_game((ROOT / "index.html").as_uri(), 390, 844, "reduce")
+        page = self.open_game((ROOT / "index.html").as_uri(), 390, 844)
         self.scene(page, "opening")
         self.assert_motion(page, ".scene-goblins")
         page.locator("#cutscene-skip").click()
