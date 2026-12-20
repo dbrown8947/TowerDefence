@@ -1126,6 +1126,31 @@ class GraphicsTest(unittest.TestCase):
             for direction in variant:
                 self.assertTrue(all(count >= 6 for count in direction), direction)
 
+    def test_fourfold_crown_and_forks_are_visible_at_board_resolution(self):
+        counts = self.page.evaluate("""() =>
+          [0, Math.PI / 2, Math.PI, -Math.PI / 2].flatMap(angle => [0, 1].map(recoil => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+            createTowerGraphics(ctx).drawTowerArt('wide', {x: 48, y: 48, upgrade: 'fourfold'},
+              {angles: [angle, angle, angle, angle], recoil, idle: 0});
+            const pixels = ctx.getImageData(0, 0, 96, 96).data;
+            return [[41, 28, 55, 36], [33, 31, 40, 43], [56, 31, 63, 43]].map(
+              ([left, top, right, bottom]) => {
+                let count = 0;
+                for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+                  const i = (y * 96 + x) * 4;
+                  if (pixels[i + 1] > pixels[i] * 1.1 &&
+                      pixels[i + 1] > pixels[i + 2] * 1.05 && pixels[i + 3] > 180) count++;
+                }
+                return count;
+              });
+          }));
+        """)
+        for crown, left, right in counts:
+            self.assertGreaterEqual(crown, 40)
+            self.assertGreaterEqual(min(left, right), 20)
+
     def test_upgrades_and_slow_have_distinct_visual_cues(self):
         result = self.page.evaluate("""() => {
           const tower = {x: 400, y: 200, type: "small"};

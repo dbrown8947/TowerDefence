@@ -729,21 +729,34 @@
       mounts.forEach((_, index) => { if (Math.sin(angles[index]) < -0.001) weapon(index); });
       ctx.drawImage(furnaceSpriteCache.get(variant), -24, -24, 48, 48);
       if (fourfold) {
-        drawTowerPolygon([[-3.8, -11.2], [-3, -14.5], [-1.4, -12.4], [0, -14],
-          [1.4, -12.4], [3, -14.5], [3.8, -11.2], [0, -9.5]], "#506e59", "#202e29", 0.8);
-        ctx.strokeStyle = "#9bcbb0";
-        ctx.lineWidth = 0.7;
+        [-1, 1].forEach(side => {
+          drawTowerPolygon([[side * 9.5, -8.8], [side * 11.7, -13.1], [side * 14.2, -15.3],
+            [side * 13.4, -10.6], [side * 14.4, -8.8], [side * 11.2, -5.8]],
+          "#405f4d", "#1a2821", 0.8);
+          ctx.strokeStyle = "#a3d8b8";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(side * 13.3, -13.6); ctx.lineTo(side * 11.7, -9.3);
+          ctx.lineTo(side * 13.3, -9);
+          ctx.stroke();
+        });
+        drawTowerPolygon([[-6, -12], [-6.6, -18], [-3.6, -15.4], [-2, -17.1],
+          [0, -14.5], [2, -17.1], [3.6, -15.4], [6.6, -18],
+          [6, -12], [0, -9.7]], "#486b53", "#1c2b22", 0.9);
+        ctx.strokeStyle = "#b0dfbf";
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(-2.8, -13.3); ctx.lineTo(-1.3, -11.5); ctx.lineTo(0, -12.7);
-        ctx.lineTo(1.3, -11.5); ctx.lineTo(2.8, -13.3);
+        ctx.moveTo(-5.4, -16.4); ctx.lineTo(-3.3, -13.9); ctx.lineTo(-2, -15.3);
+        ctx.lineTo(0, -12.8); ctx.lineTo(2, -15.3); ctx.lineTo(3.3, -13.9);
+        ctx.lineTo(5.4, -16.4);
         ctx.stroke();
         mounts.forEach(([x, y]) => {
           ctx.beginPath();
-          ctx.arc(x, y, 1.9, 0, Math.PI * 2);
+          ctx.arc(x, y, 2.1, 0, Math.PI * 2);
           ctx.fillStyle = "#273b32";
           ctx.fill();
-          ctx.strokeStyle = "#a3d8bd";
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = "#b3e4c6";
+          ctx.lineWidth = 1.2;
           ctx.stroke();
         });
       } else if (explosive) {
