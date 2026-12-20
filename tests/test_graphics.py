@@ -288,6 +288,76 @@ class GraphicsTest(unittest.TestCase):
                 if result["type"] == "wide":
                     self.assertAlmostEqual(result["attackRotations"][1], 3.14159265359, places=5)
 
+    def test_tower_heads_face_primary_target_and_reset(self):
+        results = self.page.evaluate("""() => {
+          // Keep the weapons in the same position so the comparison isolates the dwarf.
+          graphicsContext.rotate = () => {};
+          const directions = [[-100, 0], [100, 0], [0, -100], [0, 100]];
+          return ["small", "fast", "tall", "wide"].map(type => {
+            const tower = {x: 400, y: 200, type};
+            testGraphics.clearAnimations();
+            drawScene([tower], [], 1260);
+            const initial = pixels(380, 180, 40, 35);
+            function sample(direction, secondary) {
+              testGraphics.clearAnimations();
+              const shot = ([dx, dy]) => ({
+                x: 400, y: 200, type, damage: 1, targetX: 400 + dx, targetY: 200 + dy,
+              });
+              testGraphics.observeProjectiles([shot(direction), ...(secondary ? [shot(secondary)] : [])], 1000);
+              drawScene([tower], [], 1260);
+              return pixels(380, 180, 40, 35);
+            }
+            const views = directions.map(direction => sample(direction));
+            const first = sample(directions[0], directions[1]);
+            const otherSecond = sample(directions[0], directions[2]);
+            testGraphics.clearAnimations();
+            drawScene([tower], [], 1260);
+            const reset = pixels(380, 180, 40, 35);
+            return {
+              type,
+              differences: views.flatMap((view, i) => views.slice(i + 1).map(other => difference(view, other))),
+              secondary: difference(first, otherSecond),
+              reset: difference(reset, initial),
+            };
+          });
+        }""")
+        for result in results:
+            with self.subTest(tower=result["type"]):
+                self.assertTrue(all(value > 0 for value in result["differences"]))
+                self.assertEqual(result["secondary"], 0)
+                self.assertEqual(result["reset"], 0)
+
+    def test_anvil_smith_facing_is_visible_in_front_of_hammer(self):
+        result = self.page.evaluate("""() => {
+          const ctx = graphicsContext;
+          const originalFillRect = ctx.fillRect.bind(ctx);
+          let marks = [];
+          ctx.fillRect = (x, y, width, height) => {
+            const matrix = ctx.getTransform();
+            marks.push({color: ctx.fillStyle, x: matrix.a * x + matrix.c * y + matrix.e,
+                        width, height});
+            originalFillRect(x, y, width, height);
+          };
+          const tower = {x: 400, y: 200, type: "tall"};
+          return [[-100, 0], [100, 0], [0, -100], [0, 100]].map(([dx, dy]) => {
+            testGraphics.clearAnimations();
+            testGraphics.observeProjectiles([{
+              ...tower, damage: 3, targetX: 400 + dx, targetY: 200 + dy,
+            }], 1000);
+            marks = [];
+            drawScene([tower], [], 1130);
+            const headIndex = marks.findIndex(mark =>
+              ["#d5ad79", "#70513a"].includes(mark.color) && mark.width === 8 && mark.height === 7);
+            const hammerIndex = marks.findIndex(mark => mark.color === "#41464a");
+            return {head: marks[headIndex], aboveHammer: headIndex > hammerIndex && hammerIndex >= 0,
+                    eyes: marks.filter(mark => mark.color === "#413329" && mark.width === 2).length};
+          });
+        }""")
+        self.assertTrue(all(view["aboveHammer"] for view in result))
+        self.assertLess(result[0]["head"]["x"], result[1]["head"]["x"])
+        self.assertEqual(result[2]["head"]["color"], "#70513a")
+        self.assertEqual([view["eyes"] for view in result], [1, 1, 0, 2])
+
 
 if __name__ == "__main__":
     unittest.main()

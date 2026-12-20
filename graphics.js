@@ -91,9 +91,21 @@
         const progress = Math.max(0, Math.min(1, age / attackDuration));
         return {
           angles: attack?.angles ?? [0],
+          facing: attack ? attack.angles[0] : null,
           recoil: attack && age >= 0 && age < attackDuration ? Math.sin(progress * Math.PI) : 0,
           idle: Math.sin(time / 650 + tower.x * 0.03 + tower.y * 0.04) * 0.6,
         };
+      }
+
+      function withTowerHead(pose, draw) {
+        const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
+        const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
+        const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+        const rear = !side && dy < 0;
+        ctx.save();
+        ctx.translate(side * 2.5, rear ? -1 : 0);
+        draw(side, rear);
+        ctx.restore();
       }
 
       function traceMapPath(target) {
@@ -275,16 +287,29 @@
           [x - 10, y + 7], [x - 8, y - 2], [x - 6, y - 8], [x, y - 12],
           [x + 7, y - 8], [x + 9, y - 1], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
         ], "#50683d");
-        ctx.fillStyle = "#3e5633";
-        ctx.fillRect(x - 7, y - 8, 14, 3);
-        ctx.fillStyle = "#d5ad79";
-        ctx.fillRect(x - 3, y - 7, 7, 6);
-        drawTowerPolygon([
-          [x - 4, y - 2], [x + 4, y - 2], [x + 5, y + 3], [x + 2, y + 6], [x - 3, y + 5],
-        ], "#c5a36d", "#513c2c", 1);
-        ctx.fillStyle = "#342c24";
-        ctx.fillRect(x - 1, y - 5, 2, 2);
-        ctx.fillRect(x + 3, y - 5, 2, 2);
+        withTowerHead(pose, (side, rear) => {
+          ctx.fillStyle = "#3e5633";
+          ctx.fillRect(x - 7, y - 8, 14, 3);
+          if (rear) {
+            ctx.fillStyle = "#84643d";
+            ctx.fillRect(x - 4, y - 5, 8, 9);
+            ctx.fillStyle = "#50683d";
+            ctx.fillRect(x - 5, y - 7, 10, 4);
+          } else {
+            ctx.fillStyle = "#d5ad79";
+            ctx.fillRect(x - 3, y - 7, 7, 6);
+            if (side) ctx.fillRect(x + (side > 0 ? 4 : -5), y - 4, 2, 2);
+            drawTowerPolygon([
+              [x - 4, y - 2], [x + 4, y - 2], [x + 5, y + 3], [x + 2, y + 6], [x - 3, y + 5],
+            ], "#c5a36d", "#513c2c", 1);
+            ctx.fillStyle = "#342c24";
+            if (side) ctx.fillRect(x + (side > 0 ? 2 : -2), y - 5, 2, 2);
+            else {
+              ctx.fillRect(x - 1, y - 5, 2, 2);
+              ctx.fillRect(x + 3, y - 5, 2, 2);
+            }
+          }
+        });
         ctx.fillStyle = "#75502f";
         ctx.fillRect(x - 9, y + 5, 7, 4);
         ctx.fillRect(x + 2, y + 5, 7, 4);
@@ -329,19 +354,27 @@
         ], "#526777");
         ctx.fillStyle = "#8c6742";
         ctx.fillRect(x - 7, y + 4, 14, 3);
-        ctx.fillStyle = "#d9b07c";
-        ctx.fillRect(x - 3, y - 10, 7, 7);
-        drawTowerPolygon([
-          [x - 6, y - 9], [x - 4, y - 13], [x + 4, y - 13], [x + 7, y - 9],
-          [x + 6, y - 7], [x - 5, y - 7],
-        ], "#496b84");
-        ctx.fillStyle = "#26333b";
-        ctx.fillRect(x - 5, y - 9, 11, 3);
-        ctx.fillStyle = "#bdeaff";
-        ctx.fillRect(x - 4, y - 9, 3, 2);
-        ctx.fillRect(x + 1, y - 9, 3, 2);
-        ctx.fillStyle = "#3c3028";
-        ctx.fillRect(x + 1, y - 5, 2, 2);
+        withTowerHead(pose, (side, rear) => {
+          ctx.fillStyle = rear ? "#604a35" : "#d9b07c";
+          ctx.fillRect(x - 3, y - 10, 7, 7);
+          if (side) ctx.fillRect(x + (side > 0 ? 4 : -5), y - 6, 2, 2);
+          drawTowerPolygon([
+            [x - 6, y - 9], [x - 4, y - 13], [x + 4, y - 13], [x + 7, y - 9],
+            [x + 6, y - 7], [x - 5, y - 7],
+          ], "#496b84");
+          ctx.fillStyle = "#26333b";
+          ctx.fillRect(x - 5, y - 9, 11, 3);
+          if (!rear) {
+            ctx.fillStyle = "#bdeaff";
+            if (side) ctx.fillRect(x + (side > 0 ? 1 : -4), y - 9, 3, 2);
+            else {
+              ctx.fillRect(x - 4, y - 9, 3, 2);
+              ctx.fillRect(x + 1, y - 9, 3, 2);
+            }
+            ctx.fillStyle = "#3c3028";
+            ctx.fillRect(x + (side < 0 ? -2 : 1), y - 5, 2, 2);
+          }
+        });
 
         ctx.save();
         ctx.translate(x, y);
@@ -382,28 +415,70 @@
         ctx.fillStyle = "#c09258";
         ctx.fillRect(x - 5, y - 1, 10, 3);
 
-        ctx.fillStyle = "#d5ad79";
-        ctx.fillRect(x - 7, y - 7, 6, 5);
-        ctx.fillStyle = "#4a5e3b";
-        ctx.fillRect(x - 8, y - 9, 8, 3);
-        ctx.fillStyle = "#413329";
-        ctx.fillRect(x - 6, y - 6, 1.5, 1.5);
-        drawTowerPolygon([
-          [x - 8, y - 2], [x - 2, y - 2], [x - 1, y + 4], [x - 8, y + 3],
-        ], "#627847");
+        function drawHammer() {
+          ctx.save();
+          ctx.translate(x + 1, y - 5);
+          ctx.rotate(pose.angles[0] - 0.45 + pose.recoil * 0.9);
+          ctx.fillStyle = "#684a32";
+          ctx.fillRect(-2, -1, 17, 3);
+          ctx.fillStyle = "#41464a";
+          ctx.fillRect(11, -5, 8, 11);
+          ctx.fillStyle = "#94999a";
+          ctx.fillRect(12, -4, 2, 8);
+          ctx.fillStyle = "#c59b5b";
+          ctx.fillRect(-7, -4, 6, 8);
+          ctx.restore();
+        }
 
-        ctx.save();
-        ctx.translate(x + 1, y - 5);
-        ctx.rotate(pose.angles[0] - 0.45 + pose.recoil * 0.9);
-        ctx.fillStyle = "#684a32";
-        ctx.fillRect(-2, -1, 17, 3);
-        ctx.fillStyle = "#41464a";
-        ctx.fillRect(11, -5, 8, 11);
-        ctx.fillStyle = "#94999a";
-        ctx.fillRect(12, -4, 2, 8);
-        ctx.fillStyle = "#c59b5b";
-        ctx.fillRect(-7, -4, 6, 8);
-        ctx.restore();
+        if (pose.facing == null) {
+          ctx.fillStyle = "#d5ad79";
+          ctx.fillRect(x - 7, y - 7, 6, 5);
+          ctx.fillStyle = "#4a5e3b";
+          ctx.fillRect(x - 8, y - 9, 8, 3);
+          ctx.fillStyle = "#413329";
+          ctx.fillRect(x - 6, y - 6, 1.5, 1.5);
+          drawTowerPolygon([
+            [x - 8, y - 2], [x - 2, y - 2], [x - 1, y + 4], [x - 8, y + 3],
+          ], "#627847");
+          drawHammer();
+          return;
+        }
+
+        // Keep the hammer behind the smith so his facing remains readable mid-swing.
+        drawHammer();
+        const dx = Math.cos(pose.facing);
+        const dy = Math.sin(pose.facing);
+        const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+        const rear = !side && dy < 0;
+        const headX = x + side * 4;
+        drawTowerPolygon([
+          [headX - 6, y + 7], [headX - 6, y - 1], [headX - 4, y - 4],
+          [headX + 4, y - 4], [headX + 6, y - 1], [headX + 6, y + 7],
+        ], "#627847");
+        ctx.fillStyle = "#453a2d";
+        ctx.fillRect(headX - 6, y + 4, 12, 3);
+        ctx.fillStyle = rear ? "#70513a" : "#d5ad79";
+        ctx.fillRect(headX - 4, y - 11, 8, 7);
+        if (side) ctx.fillRect(headX + (side > 0 ? 4 : -6), y - 8, 2, 3);
+        ctx.fillStyle = "#4a5e3b";
+        ctx.fillRect(headX - 5, y - 13, 10, 4);
+        if (rear) {
+          ctx.fillStyle = "#9c794f";
+          ctx.fillRect(headX - 4, y - 6, 8, 3);
+          ctx.fillStyle = "#bca078";
+          ctx.fillRect(headX - 1, y - 2, 2, 6);
+        } else {
+          ctx.fillStyle = "#413329";
+          if (side) ctx.fillRect(headX + (side > 0 ? 2 : -3), y - 9, 2, 2);
+          else {
+            ctx.fillRect(headX - 3, y - 9, 2, 2);
+            ctx.fillRect(headX + 1, y - 9, 2, 2);
+          }
+          drawTowerPolygon([
+            [headX - 4, y - 5], [headX + 4, y - 5], [headX + 3, y],
+            [headX, y + 2], [headX - 3, y],
+          ], "#aa8357", "#513c2c", 1);
+        }
       }
 
       function drawTwinFurnace(tower, pose) {
@@ -429,13 +504,21 @@
           ctx.fillRect(x + offset + 2, y - 10 + (flicker > 0 ? 0 : 1), 2, 3);
         });
 
-        ctx.fillStyle = "#d3aa76";
-        ctx.fillRect(x - 2, y - 5, 6, 5);
-        ctx.fillStyle = "#607645";
-        ctx.fillRect(x - 3, y - 7, 8, 3);
-        ctx.fillStyle = "#292a25";
-        ctx.fillRect(x - 1, y - 3, 1.5, 1.5);
-        ctx.fillRect(x + 3, y - 3, 1.5, 1.5);
+        withTowerHead(pose, (side, rear) => {
+          ctx.fillStyle = rear ? "#70513a" : "#d3aa76";
+          ctx.fillRect(x - 2, y - 5, 6, 5);
+          if (side) ctx.fillRect(x + (side > 0 ? 4 : -4), y - 3, 2, 2);
+          ctx.fillStyle = "#607645";
+          ctx.fillRect(x - 3, y - 7, 8, 3);
+          if (!rear) {
+            ctx.fillStyle = "#292a25";
+            if (side) ctx.fillRect(x + (side > 0 ? 2 : -1), y - 3, 1.5, 1.5);
+            else {
+              ctx.fillRect(x - 1, y - 3, 1.5, 1.5);
+              ctx.fillRect(x + 3, y - 3, 1.5, 1.5);
+            }
+          }
+        });
         ctx.fillStyle = "#c99b59";
         ctx.fillRect(x - 6, y + 1, 12, 3);
         ctx.fillStyle = "#e3c36f";
