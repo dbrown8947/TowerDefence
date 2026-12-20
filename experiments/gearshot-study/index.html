@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gearshot engineer · vector study</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Segoe UI", sans-serif; background: #171d1b; color: #eee3ce; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 50% 0, #35413a, #1d2722 44%, #171d1b 100%); }
+    main { max-width: 1330px; margin: auto; padding: 34px 24px 48px; }
+    header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+    .eyebrow, .tag, .label { font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+    .eyebrow { color: #d3a768; margin: 0 0 8px; }
+    h1 { margin: 0; font: 700 clamp(30px, 4vw, 46px)/1.05 Georgia, serif; }
+    .intro { max-width: 465px; margin: 0; color: #c1c5b5; font-size: 14px; line-height: 1.55; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; }
+    .panel { min-width: 0; border: 1px solid #6b624e; background: #222c27; box-shadow: 0 12px 30px #0005; }
+    .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 15px 19px; border-bottom: 1px solid #596050; }
+    h2 { margin: 0; font: 400 20px Georgia, serif; }
+    .tag { color: #d5aa70; white-space: nowrap; }
+    .hero { display: block; width: 100%; max-height: 570px; background: radial-gradient(ellipse at 50% 78%, #66755d 0, #3e5043 39%, #2c3b32 100%); }
+    .hero-notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 16px 19px 19px; border-top: 1px solid #596050; }
+    .label { color: #dbb67c; display: block; margin-bottom: 5px; }
+    .hero-notes p, .caption { margin: 0; color: #c2c8b7; font-size: 12px; line-height: 1.5; }
+    .field { display: block; width: 100%; height: auto; background: #496d49; }
+    .caption { padding: 13px 18px; border-top: 1px solid #596050; }
+    .scales { display: flex; align-items: end; gap: 28px; min-height: 135px; padding: 18px 22px; background: #303e32; }
+    .scale { display: grid; justify-items: center; gap: 9px; color: #d6d6c1; font-size: 11px; }
+    .scale svg { display: block; background: #6a7757; border-radius: 50%; overflow: visible; }
+    .scale span { white-space: nowrap; }
+    .footnote { margin: 16px 0 0; color: #aeb8a7; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 800px) {
+      main { padding: 24px 12px 32px; }
+      .layout { grid-template-columns: 1fr; }
+      .hero-notes { gap: 10px; }
+      .scales { justify-content: space-around; gap: 10px; }
+    }
+    @media (max-width: 440px) { .hero-notes { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <linearGradient id="steel" x2=".8" y2="1">
+      <stop stop-color="#b2b9ae"/><stop offset=".37" stop-color="#73817d"/><stop offset="1" stop-color="#34433f"/>
+    </linearGradient>
+    <linearGradient id="blue-steel" x2=".8" y2="1">
+      <stop stop-color="#8aa7aa"/><stop offset=".42" stop-color="#526e79"/><stop offset="1" stop-color="#30434d"/>
+    </linearGradient>
+    <linearGradient id="brass" x2=".8" y2="1">
+      <stop stop-color="#f0d093"/><stop offset=".35" stop-color="#d5aa65"/><stop offset=".72" stop-color="#a97942"/><stop offset="1" stop-color="#76502e"/>
+    </linearGradient>
+    <linearGradient id="skin" x2=".8" y2="1">
+      <stop stop-color="#e1be98"/><stop offset="1" stop-color="#ad785a"/>
+    </linearGradient>
+    <linearGradient id="leather" x2=".7" y2="1">
+      <stop stop-color="#8e684a"/><stop offset="1" stop-color="#4b352a"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".8" y2="1">
+      <stop stop-color="#d1e4d8"/><stop offset=".4" stop-color="#91bfc1"/><stop offset="1" stop-color="#496f76"/>
+    </linearGradient>
+    <g id="tooth"><path d="M-5-28-5-37-2-39H3L5-37 5-28Z" fill="#b68a50" stroke="#262a2b" stroke-width="2.4" stroke-linejoin="round"/></g>
+    <g id="gear" stroke-linejoin="round">
+      <use href="#tooth"/><use href="#tooth" transform="rotate(30)"/><use href="#tooth" transform="rotate(60)"/>
+      <use href="#tooth" transform="rotate(90)"/><use href="#tooth" transform="rotate(120)"/><use href="#tooth" transform="rotate(150)"/>
+      <use href="#tooth" transform="rotate(180)"/><use href="#tooth" transform="rotate(210)"/><use href="#tooth" transform="rotate(240)"/>
+      <use href="#tooth" transform="rotate(270)"/><use href="#tooth" transform="rotate(300)"/><use href="#tooth" transform="rotate(330)"/>
+      <circle r="30" fill="url(#brass)" stroke="#262a2b" stroke-width="3"/>
+      <circle r="23" fill="#574b38" stroke="#e1bb79" stroke-width="2"/>
+      <circle r="19" fill="#303c38" stroke="#332d25" stroke-width="2"/>
+      <path d="M0-19V19M-19 0H19M-13-13 13 13M13-13-13 13" fill="none" stroke="#b48b55" stroke-width="4"/>
+      <circle r="9" fill="#927044" stroke="#252b29" stroke-width="2"/>
+      <circle r="4.3" fill="#ddd0a2" stroke="#4b3b2b" stroke-width="1.3"/>
+      <path d="M-17-23q8-6 15-6M11 25q7-3 10-9" fill="none" stroke="#f1d29a" stroke-width="1.4" opacity=".8"/>
+      <path d="m-26 5 4 2m25 17 2-4m17-28-4 1" stroke="#674a2d" stroke-width="1.3"/>
+    </g>
+    <symbol id="engineer" viewBox="0 0 320 320">
+      <ellipse cx="161" cy="279" rx="99" ry="16" fill="#1c2a22" opacity=".56"/>
+      <!-- Clockwork pack and its exposed drive train. -->
+      <path d="M65 131 75 105 109 98 133 111 142 175 122 210 78 203 59 177Z" fill="#394b48" stroke="#262a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="m71 130 11-22 26-5 18 10 5 16-10 15-42 2z" fill="url(#blue-steel)" stroke="#262a2b" stroke-width="3"/>
+      <path d="M75 132 89 116l25 1 11 13-9 7-35 3z" fill="#697e79" stroke="#26302d" stroke-width="2"/>
+      <path d="m75 157-12 9 2 25 15 8 17-9-3-24z" fill="#4a3a2d" stroke="#262a2b" stroke-width="4"/>
+      <path d="m71 164 17 3 2 17-16 5-4-4z" fill="url(#leather)" stroke="#c09a64" stroke-width="2"/>
+      <use href="#gear" transform="translate(97 148) rotate(-13)"/>
+      <use href="#gear" transform="translate(68 120) rotate(9) scale(.43)"/>
+      <path d="M99 181 121 196 161 188" fill="none" stroke="#252d29" stroke-width="8" stroke-linecap="round"/>
+      <path d="M99 181 121 196 161 188" fill="none" stroke="#bc9559" stroke-width="3" stroke-dasharray="3 3" stroke-linecap="round"/>
+      <path d="m77 111 5-8 19-4m-33 72 3 12m37 18 8 2" fill="none" stroke="#c9b991" stroke-width="1.7" opacity=".75"/>
+      <!-- Armoured boots and the grounded, agile stance. -->
+      <path d="m119 215 36 4-2 37-12 11-30-4-4-12z" fill="#3c423b" stroke="#262a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="m165 217 34-4 13 35-6 13-31 6-10-9z" fill="#354039" stroke="#262a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="m108 247 37 3 5 12-10 8-36-4-4-8zM171 251l34-8 10 11-6 10-35 7-6-7z" fill="url(#leather)" stroke="#262a2b" stroke-width="4" stroke-linejoin="round"/>
+      <path d="m106 257 31 4m37-1 32-6" fill="none" stroke="#c49b67" stroke-width="2"/>
+      <path d="m121 224 27 3-1 17-28-2zm49 2 23-5 6 19-27 4z" fill="url(#steel)" stroke="#262a2b" stroke-width="2.5"/>
+      <path d="m123 229 17 2m34 0 16-4" stroke="#d3d4bb" stroke-width="1.8" opacity=".75"/>
+      <!-- Coat, apron, harness and shoulder armour. -->
+      <path d="m120 133 18-13 46-3 24 13 13 31-4 55-16 20-37 8-42-9-16-19 2-56z" fill="#3d5961" stroke="#262a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="m121 150 19-17 42-1 25 17 4 52-14 17-33 6-33-8-13-17z" fill="url(#blue-steel)" stroke="#28312f" stroke-width="3"/>
+      <path d="m126 201 37 6 40-7 5 31-17 12-28 4-29-8-13-12z" fill="#594334" stroke="#262a2b" stroke-width="3"/>
+      <path d="m131 207 31 5 35-6 3 22-13 8-24 3-24-6-11-8z" fill="url(#leather)" stroke="#a57c50" stroke-width="1.8"/>
+      <path d="m147 216 5 13m9-14 1 19m12-20-2 17m12-20-2 13" fill="none" stroke="#be9160" stroke-width="1.5" opacity=".75"/>
+      <path d="m124 140 13-10 50 68-9 9z" fill="#43352b" stroke="#262a2b" stroke-width="2"/>
+      <path d="m128 139 8-6 46 63-5 5z" fill="#a77c4a" stroke="#5b452f" stroke-width="1.5"/>
+      <path d="m131 142 5-3m5 17 4-3m6 17 4-3m7 17 4-3" stroke="#e5c282" stroke-width="1.4"/>
+      <path d="m110 133 12-11 20 3 8 12-5 20-17 8-18-8-7-13z" fill="url(#steel)" stroke="#262a2b" stroke-width="4" stroke-linejoin="round"/>
+      <path d="m112 138 10-10 15 2m-23 13 19-6" fill="none" stroke="#d4d7c5" stroke-width="2" opacity=".75"/>
+      <path d="m186 130 15-8 19 5 10 13-5 17-18 7-15-9z" fill="url(#steel)" stroke="#262a2b" stroke-width="4" stroke-linejoin="round"/>
+      <path d="m199 130 15 1 8 10m-21-3 17 4" fill="none" stroke="#d4d7c5" stroke-width="2" opacity=".7"/>
+      <path d="m121 192 82-3 3 11-84 5z" fill="#45352a" stroke="#262a2b" stroke-width="3"/>
+      <path d="m156 190 17-1 1 15-17 1z" fill="url(#brass)" stroke="#3b3429" stroke-width="2"/>
+      <path d="m161 193 8-.5.5 8-8 .5z" fill="#3a3930"/>
+      <!-- Short beard, focused face and raised engineer's goggles. -->
+      <path d="m141 91 5-16 15-6 18 3 11 14-1 27-9 19-18 8-18-9-9-20z" fill="url(#skin)" stroke="#262a2b" stroke-width="4" stroke-linejoin="round"/>
+      <path d="m140 110 9 3 7-3 7 4 8-4 9 3 9-5-1 16-9 14-16 8-16-9-9-14z" fill="#694735" stroke="#262a2b" stroke-width="3" stroke-linejoin="round"/>
+      <path d="m145 113 10 2 7-2 8 2 11-3-2 6-10 3-7-3-7 3-9-2z" fill="#8d6043" stroke="#3e3029" stroke-width="1.4"/>
+      <path d="m150 125 3 8 5 4m5-12v14m8-14-2 9-4 4" fill="none" stroke="#c59468" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="m143 96 10-2m19 0 10 1" stroke="#3a2d27" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="m146 100 6 1m21 0 6-1" stroke="#e9ddbd" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="m162 99-2 8 5 2m9-2 5-3" fill="none" stroke="#80523e" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="m138 90 2-17 10-10 23-2 15 10 4 18-6 5-44 1z" fill="url(#blue-steel)" stroke="#262a2b" stroke-width="4" stroke-linejoin="round"/>
+      <path d="m142 88 47-2 1 7-48 2z" fill="#4c382a" stroke="#262a2b" stroke-width="2"/>
+      <path d="m145 76 41-2" stroke="#d0d5c4" stroke-width="1.6" opacity=".65"/>
+      <path d="M142 76q-2-8 5-10h11l5 4 4-4h11q7 2 6 10l-4 7h-12l-5-5-5 5h-12z" fill="#7e5d38" stroke="#262a2b" stroke-width="3" stroke-linejoin="round"/>
+      <circle cx="151" cy="75" r="7" fill="url(#glass)" stroke="#dfbd80" stroke-width="2.3"/>
+      <circle cx="176" cy="75" r="7" fill="url(#glass)" stroke="#dfbd80" stroke-width="2.3"/>
+      <path d="m147 73 4-3m21 3 4-3" stroke="#e8f4dc" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="m159 70 4-2 5 2" fill="none" stroke="#e5c48d" stroke-width="2"/>
+      <circle cx="143" cy="89" r="1.5" fill="#efd094"/><circle cx="187" cy="87" r="1.5" fill="#efd094"/>
+      <!-- Repeating gear-fed launcher: breech, spring, barrel and exposed mechanism. -->
+      <path d="m127 169 19-18 35-4 58 2 11 6 27-1 7 5 18 1 3 7-3 15-17 1-7 7-33-1-12 5-58-1-21 7-21-11z" fill="#303a38" stroke="#262a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="m140 165 17-11 31-2 2 34-31 7-19-9z" fill="url(#leather)" stroke="#262a2b" stroke-width="3"/>
+      <path d="m153 157 27-2m-29 10 24-3m-22 11 18-3" fill="none" stroke="#c59a62" stroke-width="1.6"/>
+      <path d="m184 151 52 2 9 5-1 26-10 6-51-2z" fill="url(#blue-steel)" stroke="#262a2b" stroke-width="3.5"/>
+      <path d="m191 155 39 1 7 3-2 4-45-1z" fill="#adc0b3" opacity=".65"/>
+      <path d="m239 157 35-1 6 5v18l-7 5-34-1z" fill="#52625c" stroke="#262a2b" stroke-width="3"/>
+      <path d="m245 160 26-1v6l-26 1zm-1 13 28-1v5l-28 1z" fill="url(#steel)" stroke="#333a34" stroke-width="1.5"/>
+      <path d="m274 157 8 1 1 25-8 1z" fill="url(#brass)" stroke="#262a2b" stroke-width="2"/>
+      <path d="m283 160 17 1 2 5-2 13-17 2z" fill="#333d3a" stroke="#262a2b" stroke-width="2.5"/>
+      <path d="m286 164 13 .5m-13 9 13-.5" stroke="#b2beb0" stroke-width="1.5"/>
+      <path d="M190 148h42l7 6-4 5h-44l-5-5z" fill="#443a2d" stroke="#262a2b" stroke-width="2.5"/>
+      <path d="m192 153 38 1" stroke="#e0b96e" stroke-width="2"/>
+      <path d="m186 185 50 2-4 7-48-2z" fill="#394840" stroke="#262a2b" stroke-width="2"/>
+      <use href="#gear" transform="translate(211 170) rotate(8) scale(.58)"/>
+      <use href="#gear" transform="translate(184 181) rotate(14) scale(.32)"/>
+      <path d="m246 148 2-8 7-4 5 3 2 9m-11-7 3 6m-65 43 4 11 9 3 8-11" fill="none" stroke="#262a2b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m249 147 2-6 5-2m-64 53 4 8 6 1" fill="none" stroke="#d7ae6e" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="m255 150 22-1m-15 3 12-.5m-82 5 5-1m36 24 4 2" stroke="#d5d9c6" stroke-width="1.4" opacity=".75"/>
+      <circle cx="245" cy="168" r="1.8" fill="#e6c17e"/><circle cx="276" cy="169" r="1.8" fill="#e6c17e"/>
+      <!-- Both hands stay visibly in control of the mechanism. -->
+      <path d="m112 157 15-5 12 6 5 19-8 12-17-1-9-13z" fill="#465954" stroke="#262a2b" stroke-width="4"/>
+      <path d="m119 164 14-4 7 9-2 13-12 4-9-7z" fill="url(#steel)" stroke="#262a2b" stroke-width="2.5"/>
+      <path d="m120 168 12-3m-11 8 14-3" stroke="#c8cbbb" stroke-width="1.5"/>
+      <path d="m148 181 7-6 8 1 4 7-2 10-7 4-10-4-3-6z" fill="#a37b58" stroke="#262a2b" stroke-width="2.5"/>
+      <path d="m150 184 8-3m-7 7 8-2" stroke="#e0bb8b" stroke-width="1.3"/>
+      <path d="m226 181 10-5 9 3 3 8-6 8-11 1-7-6z" fill="#a37b58" stroke="#262a2b" stroke-width="2.5"/>
+      <path d="m230 184 8-3m-7 8 9-2" stroke="#e0bb8b" stroke-width="1.3"/>
+      <path d="m116 155 6-2m82-21 6 1m-78 93 4 3m51-1 4-2" stroke="#e3c18a" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="raider" viewBox="0 0 48 48">
+      <ellipse cx="24" cy="41" rx="15" ry="3" fill="#28372a" opacity=".5"/>
+      <path d="m14 21-7-4 3 9 5 1m18-6 8-4-3 9-5 1" fill="#9e684c" stroke="#302a23" stroke-width="1.5"/>
+      <path d="m15 26 5-3h9l5 3 2 10-6 4H18l-5-4z" fill="#75503c" stroke="#302a23" stroke-width="1.7"/>
+      <path d="m17 12 7-3 8 3 2 10-5 5H19l-5-5z" fill="#c07562" stroke="#302a23" stroke-width="1.8"/>
+      <path d="m16 12 3-5 6-2 7 3 2 5z" fill="#70453b" stroke="#302a23" stroke-width="1.5"/>
+      <path d="m18 17 4 1m5 0 4-1" stroke="#eedfb9" stroke-width="1.5"/>
+      <path d="m19 39-2 4m12-4 2 4" stroke="#302a23" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+<main>
+  <header>
+    <div><p class="eyebrow">Tower Defence · character concept</p><h1>Gearshot engineer</h1></div>
+    <p class="intro">A young, hard-used dwarven engineer with the mind to build a formidable weapon and the nerve to stand behind it. This is a standalone visual concept, not a game change.</p>
+  </header>
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head"><h2>Forged for the front line</h2><span class="tag">Close-up</span></div>
+      <svg class="hero" viewBox="0 0 320 320" role="img" aria-labelledby="hero-title hero-desc">
+        <title id="hero-title">Gearshot dwarven engineer</title>
+        <desc id="hero-desc">A determined young dwarf with a short beard, raised goggles, blue steel armor and an exposed brass gear pack carries a gear-fed repeating weapon.</desc>
+        <path d="M0 266q63-18 112-6t105-2q52-14 103-1v63H0z" fill="#354d3a" opacity=".55"/>
+        <path d="M0 282q67-14 125-4t105-1q47-10 90-3" fill="none" stroke="#92a080" stroke-width="1" opacity=".3"/>
+        <use href="#engineer" width="320" height="320"/>
+      </svg>
+      <div class="hero-notes">
+        <p><span class="label">Master engineer</span>Exposed, interlocking brass gears drive a compact repeating launcher.</p>
+        <p><span class="label">Fast, not fragile</span>Short beard, close armor and a low, ready stance suggest a younger fighter.</p>
+        <p><span class="label">Battle-worn</span>Scratched steel, leather straps and reinforced gauntlets keep the silhouette gritty.</p>
+      </div>
+    </section>
+    <div>
+      <section class="panel">
+        <div class="panel-head"><h2>On the road</h2><span class="tag">Board-scale mockup</span></div>
+        <svg class="field" viewBox="0 0 900 560" role="img" aria-labelledby="field-title field-desc">
+          <title id="field-title">Gearshot on a Grassland road</title>
+          <desc id="field-desc">The same engineer artwork appears at board scale beside a winding road with three approaching raiders.</desc>
+          <rect width="900" height="560" fill="#608054"/>
+          <path d="M0 95q130-35 260-4t270-4q150-36 370-9V0H0zm0 320q138-25 270-3t275-2q170-35 355-4v154H0z" fill="#395c43" opacity=".25"/>
+          <path d="M-18 92H218V236H454V112H704" fill="none" stroke="#3a5138" stroke-width="78" stroke-linejoin="round" opacity=".7"/>
+          <path d="M-18 92H218V236H454V112H704" fill="none" stroke="#746449" stroke-width="70" stroke-linejoin="round"/>
+          <path d="M-18 92H218V236H454V112H704" fill="none" stroke="#a98d69" stroke-width="62" stroke-linejoin="round"/>
+          <path d="M-18 82H207V217q0 8 8 8h227V122h262M-18 102h225v123q0 22 22 22h236V102h239" fill="none" stroke="#705a43" stroke-width="1.5" opacity=".45"/>
+          <g fill="none" stroke="#304f38" stroke-width="2" stroke-linecap="round" opacity=".65">
+            <path d="m49 202-3-7m3 7 5-8m28 119-2-6m2 6 5-7m67 66-2-7m2 7 5-7m108 56-3-7m3 7 6-8m111 3-3-6m3 6 5-7m81 58-2-6m2 6 5-7m153-64-3-7m3 7 6-8m119-45-2-6m2 6 5-7"/>
+            <path d="m296 55-3-7m3 7 5-8m76 106-2-6m2 6 6-8m168 38-3-6m3 6 5-7m161-26-3-7m3 7 5-7m95 152-2-6m2 6 5-7"/>
+          </g>
+          <g fill="#9b907b" stroke="#4d554c" stroke-width="2">
+            <path d="m102 247 5-5 9 1 4 5-3 4-12-1z"/><path d="m341 318 5-5 9 1 4 5-3 4-12-1z"/>
+            <path d="m604 306 6-6 10 1 4 5-3 4-14-1z"/><path d="m801 208 5-5 9 1 4 5-3 4-12-1z"/>
+          </g>
+          <circle cx="337" cy="150" r="85" fill="#d2e7bc" opacity=".04" stroke="#c4d5a5" stroke-width="1.5" stroke-dasharray="7 7"/>
+          <use href="#engineer" x="309" y="118" width="56" height="56"/>
+          <use href="#raider" x="88" y="70" width="37" height="37"/>
+          <use href="#raider" x="185" y="70" width="37" height="37"/>
+          <use href="#raider" x="200" y="150" width="37" height="37"/>
+          <path d="m312 148-55-39" fill="none" stroke="#e7d2a2" stroke-width="2" stroke-dasharray="4 7" opacity=".7"/>
+          <path d="m251 104 8 2-3 6z" fill="#e8d8ae"/>
+        </svg>
+        <p class="caption">The same vector character, reduced for the board. The road and raiders are illustrative; this study does not modify gameplay.</p>
+      </section>
+      <section class="panel" style="margin-top:16px">
+        <div class="panel-head"><h2>Silhouette check</h2><span class="tag">Same artwork</span></div>
+        <div class="scales">
+          <div class="scale"><svg width="32" height="32" viewBox="0 0 320 320" aria-label="Character in a 32 pixel box"><use href="#engineer" width="320" height="320"/></svg><span>32 px box</span></div>
+          <div class="scale"><svg width="48" height="48" viewBox="0 0 320 320" aria-label="Character in a 48 pixel box"><use href="#engineer" width="320" height="320"/></svg><span>48 px box</span></div>
+          <div class="scale"><svg width="64" height="64" viewBox="0 0 320 320" aria-label="Character in a 64 pixel box"><use href="#engineer" width="320" height="320"/></svg><span>64 px box</span></div>
+        </div>
+        <p class="caption">At small sizes the beard, goggles, exposed pack gear and long launcher carry the read; fine engraving is for close-up.</p>
+      </section>
+    </div>
+  </div>
+  <p class="footnote">Static vector concept · one proposed Gearshot appearance · no balance, animation or production artwork changes.</p>
+</main>
+</body>
+</html>

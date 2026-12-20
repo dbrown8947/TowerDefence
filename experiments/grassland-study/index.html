@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grassland art study · Tower Defence</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", sans-serif;
+      background: #191d1b;
+      color: #e7dcc6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 20px 36px; }
+    main { max-width: 1150px; margin: auto; }
+    header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .eyebrow { margin: 0 0 5px; color: #c4965e; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font: 700 clamp(24px, 3vw, 34px)/1.1 Georgia, serif; }
+    .intro { max-width: 480px; margin: 0; color: #b7baa8; font-size: 13px; line-height: 1.5; }
+    .stage { width: min(100%, calc((100vh - 210px) * 1.54386)); margin: auto; overflow: hidden; border: 2px solid #6e5639; border-radius: 6px; background: #395c43; box-shadow: 0 12px 35px #0007; }
+    svg { display: block; width: 100%; height: auto; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 15px; }
+    button, select { min-height: 40px; padding: 8px 14px; border: 1px solid #9a7142; border-radius: 4px; background: #342b22; color: #f0dfc7; font: inherit; cursor: pointer; }
+    button:hover, select:hover { border-color: #e0b96e; }
+    button:focus-visible, select:focus-visible { outline: 2px solid #e0b96e; outline-offset: 3px; }
+    label { display: flex; align-items: center; gap: 8px; color: #d3c4a8; font-size: 13px; }
+    .note { margin: 0 0 0 auto; color: #a7ac9a; font-size: 12px; line-height: 1.45; }
+    .tier-1 { --skin: #d3b65e; --skin-dark: #8b7438; --cloth: #6f5b39; --tier-two: none; --tier-three: none; }
+    .tier-2 { --skin: #7aa4b6; --skin-dark: #4b7485; --cloth: #465e68; --tier-two: inline; --tier-three: none; }
+    .tier-3 { --skin: #c07562; --skin-dark: #8c4c40; --cloth: #75463b; --tier-two: inline; --tier-three: inline; }
+    .tier-two { display: var(--tier-two, none); }
+    .tier-three { display: var(--tier-three, none); }
+    .goblin-skin { fill: var(--skin); }
+    .goblin-skin-dark { fill: var(--skin-dark); }
+    .goblin-cloth { fill: var(--cloth); }
+    @media (max-width: 620px) {
+      body { padding: 18px 12px 24px; }
+      .note { width: 100%; margin: 2px 0 0; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="eyebrow">Tower Defence · visual study 02</p><h1>Hold the grassland</h1></div>
+    <p class="intro">A close look at one stretch of road, a veteran Trail Warden and a raider. This is a staged art study, separate from the game.</p>
+  </header>
+  <div class="stage">
+    <svg id="study" viewBox="90 38 440 285" role="img" aria-labelledby="art-title art-description">
+      <title id="art-title">Grassland: the Trail Warden and a goblin raider</title>
+      <desc id="art-description">A veteran dwarf with a crossbow holds a grassy bend while a battle-worn goblin moves along the road. A bolt flies toward the raider.</desc>
+      <defs>
+        <linearGradient id="turf" x2=".8" y2="1">
+          <stop stop-color="#70965a"/><stop offset=".55" stop-color="#5a7d4d"/><stop offset="1" stop-color="#395c43"/>
+        </linearGradient>
+        <linearGradient id="road" x2="0" y2="1">
+          <stop stop-color="#b39a76"/><stop offset=".55" stop-color="#a68761"/><stop offset="1" stop-color="#8d704f"/>
+        </linearGradient>
+        <linearGradient id="iron" x2=".8" y2="1">
+          <stop stop-color="#8d9991"/><stop offset=".45" stop-color="#596563"/><stop offset="1" stop-color="#303b39"/>
+        </linearGradient>
+        <linearGradient id="bronze" x2=".8" y2="1">
+          <stop stop-color="#e0b96e"/><stop offset=".5" stop-color="#a97942"/><stop offset="1" stop-color="#684633"/>
+        </linearGradient>
+        <pattern id="grass" width="47" height="39" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+          <path d="M5 31l-2-6m2 6 3-8m-3 8 6-4M30 13l-2-5m2 5 4-6m-4 6 5-2" fill="none" stroke="#304f39" stroke-width="1" opacity=".48"/>
+          <path d="M16 20l2-4m-2 4 5-2M42 36l1-5m-1 5 4-3" fill="none" stroke="#a3b57a" stroke-width=".8" opacity=".55"/>
+          <circle cx="23" cy="33" r=".7" fill="#c6bd83" opacity=".65"/>
+        </pattern>
+        <pattern id="road-grit" width="41" height="33" patternUnits="userSpaceOnUse">
+          <path d="M3 9l4-1m20 16 6-1M16 5l2 1m19 4 2 1" stroke="#6b553e" stroke-width="1" opacity=".35"/>
+          <path d="M13 25l2-1 2 1-1 1zM31 4l3-1 1 1-2 1z" fill="#dfc69a" opacity=".43"/>
+        </pattern>
+        <g id="tuft" fill="none" stroke-linecap="round">
+          <path d="M0 0q-4-7-5-8M0 0q-2-8 0-13M0 0q3-8 7-10M0 0q6-5 9-5" stroke="#304f38" stroke-width="2"/>
+          <path d="M0-2q2-6 4-7" stroke="#b3bd80" stroke-width=".8"/>
+        </g>
+        <g id="stone">
+          <path d="M-8 2-6-3 0-6 7-4 10 1 5 4-5 4Z" fill="#4a594b" opacity=".65" transform="translate(2 2)"/>
+          <path d="M-8 1-5-4 0-6 7-4 9 1 4 3-5 3Z" fill="#9b907b" stroke="#4d554c" stroke-width="1"/>
+          <path d="m-4-3 4-2 5 2M0-4l-1 3 3 1" fill="none" stroke="#d4c8a9" stroke-width=".7" opacity=".7"/>
+        </g>
+        <g id="dwarf">
+          <ellipse cx="0" cy="26" rx="27" ry="7" fill="#202c22" opacity=".5"/>
+          <path d="M-21 7-24 23l10 3 10-2 5-14M5 10 7 24l12 2 7-5-5-17" fill="#47352a" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-23 20 13 1 2 4-15 1zm30 1 13-1 3 4-15 2z" fill="#684633" stroke="#262a2b" stroke-width="1.5"/>
+          <path d="m-18-17-10 5-4 16 8 7 8-5M18-17l10 5 4 15-7 7-9-5" fill="#596563" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-27-12 8-5 4 5-2 7-11-1zm45 0 4-5 8 5 1 6-11 1z" fill="url(#iron)" stroke="#262a2b" stroke-width="1.5"/>
+          <path d="m-19-18 7-6h24l7 6 4 20-7 15-16 5-16-5-7-15z" fill="#43594b" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-18-13 9-6h18l9 6-2 15-16 6-16-6z" fill="url(#iron)" stroke="#262a2b" stroke-width="1.5"/>
+          <path d="M-14-10-3-15m7-1 9 3M-14-3l4 2m18-6 5 1" fill="none" stroke="#c1c6ae" stroke-width="1" opacity=".7"/>
+          <path d="m-19 4 38-1 1 6-40 1z" fill="#684633" stroke="#262a2b" stroke-width="1.5"/>
+          <path d="M-3 3h7v7h-7z" fill="url(#bronze)" stroke="#3b3429" stroke-width="1"/>
+          <path d="M-13-24v12l5 8L0 0l8-4 5-8v-12z" fill="#c49b78" stroke="#262a2b" stroke-width="2"/>
+          <path d="m-13-16 5 2 4-2 4 3 4-3 5 2 4-3 1 9-5 9-9 7-9-7-5-9z" fill="#765541" stroke="#262a2b" stroke-width="1.5"/>
+          <path d="m-8-7 1 7 3 3m4-10v12m5-12-1 9-2 3" fill="none" stroke="#b28b66" stroke-width="1" stroke-linecap="round"/>
+          <path d="m-10-19 4-1m11 0 4 1" stroke="#302a25" stroke-width="2" stroke-linecap="round"/>
+          <path d="m-16-22 3-9 7-4H7l7 4 3 9-3 4-28 1z" fill="url(#iron)" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-13-23 27-1 1 4-29 1z" fill="url(#bronze)" stroke="#45382a" stroke-width="1"/>
+          <path d="m-2-34 3-2 3 2-1 10-4 1z" fill="#a97942" stroke="#473a2a" stroke-width="1"/>
+          <path d="m-10-29 5-3m10 1 4 2" stroke="#d2d3bb" stroke-width="1" opacity=".7"/>
+          <circle cx="-11" cy="-21" r="1" fill="#eed291"/><circle cx="12" cy="-21" r="1" fill="#eed291"/>
+          <path d="m-9-16 4 1m10 0 4-1" stroke="#ead5ad" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="m-15-9 4 2-2 2m25-5-3 3 2 2" fill="none" stroke="#d6d3bc" stroke-width=".8" opacity=".65"/>
+          <path d="m-26 0-4 5 4 4 7-2 2-4M24 0l5 5-4 4-7-2-2-4" fill="#9b907b" stroke="#262a2b" stroke-width="1.5"/>
+        </g>
+        <g id="crossbow" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M-2-4H20l10 4-10 4H-2l-5-4z" fill="#684633" stroke="#262a2b" stroke-width="2"/>
+          <path d="M7-3h14m-14 3h18" stroke="#bd915c" stroke-width="1"/>
+          <path d="M13-15Q24-9 23 0q1 9-10 15" fill="none" stroke="#262a2b" stroke-width="5"/>
+          <path d="M13-15Q24-9 23 0q1 9-10 15" fill="none" stroke="#a97942" stroke-width="2.5"/>
+          <path d="m13-15 5 15-5 15" fill="none" stroke="#e0cf9f" stroke-width="1"/>
+          <path d="M20-3v6" stroke="#e0b96e" stroke-width="2"/>
+        </g>
+        <g id="raider-art">
+          <ellipse cx="0" cy="23" rx="22" ry="6" fill="#292c24" opacity=".42"/>
+          <g id="back-leg"><path d="m-13 10-3 11 8 3 7-3 2-11" fill="#49382d" stroke="#262a2b" stroke-width="2"/><path d="m-17 20 9 1 2 3-12 1z" fill="#684633"/></g>
+          <g id="front-leg"><path d="m3 10 2 11 10 2 5-4-5-10" fill="#614630" stroke="#262a2b" stroke-width="2"/><path d="m5 20 11-1 3 3-12 2z" fill="#8a6544"/></g>
+          <path d="m-15-9-11 5-4 13 7 3 7-9M14-10l10 5 6 11-6 4-10-7" class="goblin-skin-dark" stroke="#262a2b" stroke-width="2" stroke-linejoin="round"/>
+          <path d="m-17-11 7-5h19l9 5 4 13-5 14-17 4-17-5-5-13z" class="goblin-cloth" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-14-8 11 2 13-5 5 4-3 13-11 4-14-4z" fill="#7a6d55" stroke="#262a2b" stroke-width="1.5"/>
+          <path d="m-10-7 18 14m-16-9 15 11" stroke="#493a2e" stroke-width="2"/>
+          <path d="M-19 7 18 5l2 5-39 2z" fill="#49382c" stroke="#262a2b" stroke-width="1.4"/>
+          <path d="m-2 6 6-.4.5 5-6 .4z" fill="#a97942" stroke="#262a2b" stroke-width="1"/>
+          <path d="m-12-25-16-7 7 13 9 2m23-8 16-7-7 13-9 2" class="goblin-skin-dark" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-10-24-11-4 5 7m27-3 10-4-5 7" fill="none" stroke="#d9bd87" stroke-width="1" opacity=".65"/>
+          <path d="m-13-29 7-5H7l7 5 1 11-5 8-10 4-10-4-5-8z" class="goblin-skin" stroke="#262a2b" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="m-12-25 8 2m8 0 8-3" stroke="#302a23" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="m-9-21 4 1m9 0 4-1" stroke="#f1dfaa" stroke-width="1.6"/>
+          <path d="m-2-20 1 5 3 1m-6 3 8-1" fill="none" stroke="#49372b" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="m-5-11 1 3 2-3m5-1 2 3 1-4" fill="#e1d3af" stroke="#49372b" stroke-width=".7"/>
+          <path d="m7-28-3 4 3 1-3 4" fill="none" stroke="#e8c99a" stroke-width=".9" opacity=".8"/>
+          <path d="m-13-29 2-5 7-3 4 2 5-2 7 4 1 5-6 1-4-3-4 3-5-2-6 2z" fill="#49382c" stroke="#262a2b" stroke-width="2"/>
+          <path d="m-12-30 23-1" stroke="#a97942" stroke-width="1.5"/>
+          <g class="tier-two">
+            <path d="m-15-27 2-8 8-4H7l7 5 1 7-4 2-23 1z" fill="url(#iron)" stroke="#262a2b" stroke-width="2" stroke-linejoin="round"/>
+            <path d="m-14-28 28-1v3l-28 2z" fill="#a97942"/>
+            <path d="m-9-34 4-2m6-1 5 1" stroke="#c3c6b5" stroke-width="1"/>
+            <path d="m-20-10-6 2-2 8 8 2 4-7z" fill="url(#iron)" stroke="#262a2b" stroke-width="1.5"/>
+          </g>
+          <g class="tier-three">
+            <path d="m-11-36-5-8-1 11m26-3 5-8 2 11" fill="#c0ac83" stroke="#262a2b" stroke-width="2" stroke-linejoin="round"/>
+            <path d="m-6-38 6-3 6 3-2 12H-4z" fill="#a97942" stroke="#262a2b" stroke-width="1.3"/>
+            <path d="m12-6 10-4 6 5-1 13-8 8-8-5z" fill="#864b3d" stroke="#262a2b" stroke-width="2"/>
+            <path d="m19-8 3 1-1 18-3 1z" fill="#b69a72"/>
+          </g>
+          <path d="m-24 4-7 15" stroke="#453329" stroke-width="3" stroke-linecap="round"/>
+          <path d="m-33 11-3 3 2 6 6-1 3-4-5 1z" fill="#8d9690" stroke="#262a2b" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="m-23 3-4 3 2 4 4-1m44-6 5 2-1 4-5 1" class="goblin-skin" stroke="#262a2b" stroke-width="1.4"/>
+        </g>
+      </defs>
+
+      <rect x="70" y="20" width="480" height="320" fill="url(#turf)"/>
+      <path d="M70 46q55 5 84 19t57 4q48-18 84-5t84 0q69-20 166 4v-48H70z" fill="#395c43" opacity=".3"/>
+      <path d="M70 282q60-18 104-8t89-1q55-14 100 0t182-8v75H70z" fill="#304e39" opacity=".23"/>
+      <rect x="70" y="20" width="480" height="320" fill="url(#grass)"/>
+      <path d="M-18 92H218V236H454V112H704" fill="none" stroke="#3a5138" stroke-width="78" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/>
+      <path d="M-18 92H218V236H454V112H704" fill="none" stroke="#6d6047" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-18 92H218V236H454V112H704" fill="none" stroke="url(#road)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-18 92H218V236H454V112H704" fill="none" stroke="url(#road-grit)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M95 83h96q18 0 18 18v100q0 26 25 26h185m-324-112h97m45 135h176" fill="none" stroke="#d1b48a" stroke-width="1.4" opacity=".35"/>
+      <path d="m125 101 19 1m19-5 13 1m44 19 1 20m1 18 1 13m26 78 21 1m13-4 18 1m25-1 16-1m33 0 17 1m67-65v-18" fill="none" stroke="#6e5842" stroke-width="1.5" stroke-linecap="round" opacity=".4"/>
+      <g opacity=".95">
+        <use href="#tuft" x="108" y="150"/><use href="#tuft" x="132" y="186" transform="rotate(-15 132 186)"/>
+        <use href="#tuft" x="178" y="301"/><use href="#tuft" x="277" y="69"/><use href="#tuft" x="362" y="101"/>
+        <use href="#tuft" x="425" y="63"/><use href="#tuft" x="505" y="66"/><use href="#tuft" x="509" y="269"/>
+        <use href="#tuft" x="287" y="298"/><use href="#tuft" x="402" y="293"/>
+        <use href="#stone" x="131" y="153"/><use href="#stone" x="182" y="278" transform="rotate(-14 182 278)"/>
+        <use href="#stone" x="294" y="84"/><use href="#stone" x="402" y="82"/><use href="#stone" x="501" y="292"/>
+        <use href="#stone" x="363" y="294" transform="scale(.8) translate(91 74)"/>
+      </g>
+      <g transform="translate(151 227)">
+        <ellipse cx="0" cy="6" rx="24" ry="7" fill="#243f30" opacity=".5"/>
+        <path d="M-20 4q-5-10 3-15 0-11 10-12 7-9 15-4 11-3 14 8 10 6 5 16-6 7-19 5-15 7-28 2z" fill="#365b3e" stroke="#2b4833" stroke-width="2"/>
+        <path d="M-17-9q4-8 12-6m0-7q5-4 10-2m3 3q8-2 11 6m-35 9q6-3 9-2m8 1q8-5 16-3" fill="none" stroke="#8aaa6f" stroke-width="2" opacity=".65"/>
+        <path d="m-15 0 3-5 4 2m12 4 3-5 4 1" fill="none" stroke="#1f3c2c" stroke-width="1.5"/>
+      </g>
+      <g transform="translate(337 150)">
+        <ellipse cx="0" cy="29" rx="33" ry="10" fill="#203a2b" opacity=".35"/>
+        <path d="m-28 22 4-9 11-5h25l12 6 5 8-4 8-19 4-25-2z" fill="#73765c" stroke="#3f5141" stroke-width="1.5"/>
+        <path d="m-22 19 10-3 7 2m12-3 12 3" fill="none" stroke="#c1bba0" stroke-width="1" opacity=".7"/>
+        <use href="#dwarf"/>
+        <g id="weapon" transform="translate(0 4) rotate(90)"><use href="#crossbow"/></g>
+      </g>
+      <g id="goblin" class="tier-1" transform="translate(230 236)"><use href="#raider-art"/></g>
+      <g id="bolt" opacity="0">
+        <path d="M-11 0H7" stroke="#352d24" stroke-width="3" stroke-linecap="round"/>
+        <path d="M-11 0H7" stroke="#e0b96e" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="m7-3 6 3-6 3z" fill="#d3d5c2" stroke="#454b46" stroke-width=".8"/>
+        <path d="m-9 0-4-4m4 4-4 4" stroke="#e7d8b2" stroke-width="1.4"/>
+      </g>
+      <g id="impact" opacity="0" fill="none" stroke-linecap="round">
+        <path d="M0-12v-6M9-8l5-4M12 1l6 1M-9-8l-5-4M-12 1l-6 2" stroke="#f2d89e" stroke-width="2"/>
+        <circle r="7" stroke="#e0b96e" stroke-width="1.4"/>
+      </g>
+      <path d="M90 321h440" stroke="#243f30" stroke-width="2" opacity=".35"/>
+    </svg>
+  </div>
+  <div class="toolbar">
+    <button id="playback" type="button" aria-pressed="false">Pause animation</button>
+    <label for="tier">Raider tier
+      <select id="tier">
+        <option value="1">1 · Yellow</option>
+        <option value="2">2 · Blue</option>
+        <option value="3">3 · Red</option>
+      </select>
+    </label>
+    <p class="note">Art enlarged for review. Motion and attack are a loop, not gameplay or balance changes.</p>
+  </div>
+</main>
+<script>
+"use strict";
+(() => {
+  const goblin = document.querySelector("#goblin");
+  const bolt = document.querySelector("#bolt");
+  const impact = document.querySelector("#impact");
+  const weapon = document.querySelector("#weapon");
+  const playback = document.querySelector("#playback");
+  const tier = document.querySelector("#tier");
+  const cycle = 5200;
+  let elapsed = 0;
+  let lastTime;
+  let paused = false;
+
+  function draw() {
+    const time = elapsed % cycle;
+    const progress = time / cycle;
+    const x = 225 + 175 * progress;
+    const stride = Math.sin(time / 110);
+    const hit = Math.max(0, 1 - Math.abs(time - 2850) / 190);
+    const bob = Math.abs(stride) * 1.1;
+    goblin.setAttribute("transform", `translate(${x - hit * 4} ${236 - bob}) rotate(${-hit * 9})`);
+    const back = document.querySelector("#back-leg");
+    const front = document.querySelector("#front-leg");
+    back.setAttribute("transform", `translate(${stride * 2.5} ${Math.max(0, stride) * -1.5})`);
+    front.setAttribute("transform", `translate(${-stride * 2.5} ${Math.max(0, -stride) * -1.5})`);
+
+    const aim = Math.atan2(224 - 154, x - 337) * 180 / Math.PI;
+    weapon.setAttribute("transform", `translate(0 4) rotate(${aim})`);
+    const start = 2500;
+    const end = 2850;
+    if (time >= start && time < end) {
+      const p = (time - start) / (end - start);
+      const targetX = 225 + 175 * end / cycle;
+      const bx = 337 + (targetX - 337) * p;
+      const by = 154 + (224 - 154) * p - 9 * Math.sin(Math.PI * p);
+      const angle = Math.atan2(224 - 154, targetX - 337) * 180 / Math.PI;
+      bolt.setAttribute("transform", `translate(${bx} ${by}) rotate(${angle})`);
+      bolt.setAttribute("opacity", "1");
+    } else {
+      bolt.setAttribute("opacity", "0");
+    }
+    impact.setAttribute("transform", `translate(${x} 218) scale(${1 + hit * .35})`);
+    impact.setAttribute("opacity", String(hit));
+  }
+
+  function frame(now) {
+    if (lastTime !== undefined && !paused) elapsed += Math.min(now - lastTime, 100);
+    lastTime = now;
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  playback.addEventListener("click", () => {
+    paused = !paused;
+    playback.textContent = paused ? "Resume animation" : "Pause animation";
+    playback.setAttribute("aria-pressed", String(paused));
+  });
+  tier.addEventListener("change", () => {
+    goblin.setAttribute("class", `tier-${tier.value}`);
+  });
+  draw();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
