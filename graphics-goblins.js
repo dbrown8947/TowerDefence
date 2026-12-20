@@ -18,229 +18,225 @@
       return pathSegments[pathSegments.length - 1].facing;
     }
 
-    function goblinAppearanceForLevel(level) {
-      const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
-      return goblinPalette[(safeLevel - 1) % goblinPalette.length];
+    function mixColor(color, target, amount) {
+      const value = Number.parseInt(color.slice(1), 16);
+      const channels = [16, 8, 0].map(shift =>
+        Math.round(((value >> shift) & 255) * (1 - amount) + target * amount));
+      return `rgb(${channels.join(", ")})`;
     }
 
-    function drawGoblinPolygon(points, fillStyle) {
+    function goblinAppearanceForLevel(level) {
+      const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
+      const color = goblinPalette[(safeLevel - 1) % goblinPalette.length];
+      return {
+        skin: color.body,
+        light: color.light ?? mixColor(color.body, 255, 0.35),
+        dark: color.dark ?? mixColor(color.body, 0, 0.35),
+        cloth: color.armor,
+        metal: color.metal ?? mixColor(color.armor, 255, 0.3),
+        helm: color.helmet,
+      };
+    }
+
+    function shape(points, fill, stroke = "#262a2b", line = 2.2) {
       ctx.beginPath();
-      ctx.moveTo(points[0][0], points[0][1]);
-      for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+      ctx.moveTo(...points[0]);
+      points.slice(1).forEach(point => ctx.lineTo(...point));
       ctx.closePath();
-      ctx.fillStyle = fillStyle;
+      ctx.fillStyle = fill;
       ctx.fill();
-      ctx.strokeStyle = "#302a23";
-      ctx.lineWidth = 1.5;
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = line;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+      }
+    }
+
+    function stroke(points, color, width = 2) {
+      ctx.beginPath();
+      ctx.moveTo(...points[0]);
+      points.slice(1).forEach(point => ctx.lineTo(...point));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.stroke();
     }
 
-    function drawGoblin(enemy, x, y, appearance, rear = false) {
-      const { body: color, armor, helmet } = appearance;
-      const r = enemy.radius;
-      const tier = Math.min(enemy.level, 3);
-
-      ctx.beginPath();
-      ctx.ellipse(x, y + r * 0.6, r * 0.76, r * 0.23, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(31, 42, 27, .38)";
-      ctx.fill();
-
-      const stride = Math.sin(enemy.distance * Math.PI / 12);
+    function limb(x, y, angle, skin, tier, far = false, weapon = false) {
       ctx.save();
-      ctx.translate(0, -Math.abs(stride) * r * 0.1);
-      ctx.fillStyle = "#59402d";
-      ctx.fillRect(x - r * 0.53, y + r * (0.4 + stride * 0.14), r * 0.44, r * 0.32);
-      ctx.fillRect(x + r * 0.09, y + r * (0.4 - stride * 0.14), r * 0.44, r * 0.32);
-      drawGoblinPolygon([
-        [x - r * 0.58, y - r * 0.16], [x + r * 0.58, y - r * 0.16],
-        [x + r * 0.72, y + r * 0.08], [x + r * 0.55, y + r * 0.52],
-        [x + r * 0.3, y + r * 0.68], [x - r * 0.3, y + r * 0.68],
-        [x - r * 0.55, y + r * 0.52], [x - r * 0.72, y + r * 0.08],
-      ], "#67482f");
-      ctx.fillStyle = color;
-      ctx.fillRect(x - r * 0.55, y + r * 0.02, r * 1.1, r * 0.24);
-      ctx.fillRect(x - r * 0.7, y + r * (0.02 - stride * 0.16), r * 0.25, r * 0.35);
-      ctx.fillRect(x + r * 0.45, y + r * (0.02 + stride * 0.16), r * 0.25, r * 0.35);
-      if (tier >= 2) {
-        ctx.fillStyle = armor;
-        ctx.fillRect(x - r * 0.68, y + r * (0.02 - stride * 0.16), r * 0.21, r * 0.27);
-        ctx.fillRect(x + r * 0.47, y + r * (0.02 + stride * 0.16), r * 0.21, r * 0.27);
-      }
-
-      drawGoblinPolygon([
-        [x - r * 0.5, y - r * 0.55], [x - r * 1.08, y - r * 0.86],
-        [x - r * 0.86, y - r * 0.18], [x - r * 0.5, y - r * 0.22],
-      ], color);
-      drawGoblinPolygon([
-        [x + r * 0.5, y - r * 0.55], [x + r * 1.08, y - r * 0.86],
-        [x + r * 0.86, y - r * 0.18], [x + r * 0.5, y - r * 0.22],
-      ], color);
-      drawGoblinPolygon([
-        [x - r * 0.58, y - r * 0.78], [x - r * 0.4, y - r * 0.9],
-        [x + r * 0.4, y - r * 0.9], [x + r * 0.58, y - r * 0.78],
-        [x + r * 0.55, y - r * 0.34], [x + r * 0.31, y - r * 0.12],
-        [x - r * 0.31, y - r * 0.12], [x - r * 0.55, y - r * 0.34],
-      ], color);
-
-      if (!rear) {
-        ctx.fillStyle = "#f4e3bf";
-        ctx.fillRect(x - r * 0.32, y - r * 0.58, r * 0.2, r * 0.17);
-        ctx.fillRect(x + r * 0.12, y - r * 0.58, r * 0.2, r * 0.17);
-        ctx.fillStyle = "#302a23";
-        ctx.fillRect(x - r * 0.24, y - r * 0.56, r * 0.09, r * 0.16);
-        ctx.fillRect(x + r * 0.2, y - r * 0.56, r * 0.09, r * 0.16);
-        ctx.fillRect(x - r * 0.17, y - r * 0.3, r * 0.34, r * 0.09);
-        drawGoblinPolygon([
-          [x - r * 0.3, y - r * 0.27], [x - r * 0.15, y - r * 0.27],
-          [x - r * 0.22, y - r * 0.08],
-        ], "#f5e9c8");
-        drawGoblinPolygon([
-          [x + r * 0.3, y - r * 0.27], [x + r * 0.15, y - r * 0.27],
-          [x + r * 0.22, y - r * 0.08],
-        ], "#f5e9c8");
-      }
-
-      if (tier === 1) {
-        ctx.fillStyle = "#513a2b";
-        ctx.fillRect(x - r * 0.34, y - r * 0.91, r * 0.68, r * 0.12);
-        ctx.fillRect(x - r * 0.16, y - r * 1.01, r * 0.2, r * 0.1);
-      } else if (tier === 2) {
-        drawGoblinPolygon([
-          [x - r * 0.5, y - r * 0.7], [x - r * 0.42, y - r * 0.99],
-          [x, y - r * 1.08], [x + r * 0.42, y - r * 0.99],
-          [x + r * 0.5, y - r * 0.7],
-        ], "#547991");
-        ctx.fillStyle = "#c9b36b";
-        ctx.fillRect(x - r * 0.5, y - r * 0.71, r, r * 0.1);
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      shape([[-7, 0], [7, -1], [9, 17], [6, 25], [-5, 24], [-9, 13]], far ? "#566044" : skin);
+      shape([[-6, 20], [7, 19], [9, 30], [5, 34], [-4, 33], [-8, 28]], far ? "#4c543d" : skin);
+      stroke([[-3, 27], [3, 28]], "#43503a", 1.5);
+      if (tier > 1) {
+        shape([[-9, 0], [-4, -5], [8, -4], [11, 5], [7, 10], [-8, 9]], far ? "#555e56" : "#7c8070");
+        stroke([[-5, 1], [6, 0]], "#b3b39a", 1.4);
       } else {
-        drawGoblinPolygon([
-          [x - r * 0.47, y - r * 0.68], [x - r * 0.42, y - r * 0.99],
-          [x, y - r * 1.07], [x + r * 0.42, y - r * 0.99],
-          [x + r * 0.47, y - r * 0.68],
-        ], helmet);
-        drawGoblinPolygon([
-          [x - r * 0.38, y - r * 0.88], [x - r * 0.7, y - r * 1.13],
-          [x - r * 0.64, y - r * 0.72],
-        ], "#d99751");
-        drawGoblinPolygon([
-          [x + r * 0.38, y - r * 0.88], [x + r * 0.7, y - r * 1.13],
-          [x + r * 0.64, y - r * 0.72],
-        ], "#d99751");
-        ctx.fillStyle = "#e4bd70";
-        ctx.fillRect(x - r * 0.47, y - r * 0.7, r * 0.94, r * 0.1);
+        stroke([[-6, 13], [7, 12]], "#705342", 3);
       }
-
-      if (rear) {
-        if (tier === 1) {
-          drawGoblinPolygon([
-            [x - r * 0.39, y - r * 0.8], [x + r * 0.39, y - r * 0.8],
-            [x + r * 0.38, y - r * 0.48], [x + r * 0.15, y - r * 0.4],
-            [x - r * 0.08, y - r * 0.49], [x - r * 0.36, y - r * 0.42],
-          ], "#513a2b");
-        } else {
-          drawGoblinPolygon([
-            [x - r * 0.42, y - r * 0.72], [x + r * 0.42, y - r * 0.72],
-            [x + r * 0.4, y - r * 0.34], [x + r * 0.27, y - r * 0.23],
-            [x - r * 0.27, y - r * 0.23], [x - r * 0.4, y - r * 0.34],
-          ], helmet);
-          ctx.fillStyle = "#d4b366";
-          ctx.fillRect(x - r * 0.32, y - r * 0.57, r * 0.64, r * 0.07);
-        }
-        ctx.strokeStyle = "#ae8655";
-        ctx.lineWidth = r * 0.12;
-        ctx.beginPath();
-        ctx.moveTo(x - r * 0.3, y - r * 0.04);
-        ctx.lineTo(x + r * 0.3, y + r * 0.48);
-        ctx.stroke();
+      if (weapon) {
+        stroke([[1, 26], [13, 47]], "#59432f", 4);
+        shape([[9, 41], [19, 38], [24, 42], [19, 47], [15, 50], [11, 48]], "#9ca4a0");
+        stroke([[18, 40], [22, 42]], "#d1d1c0", 1.3);
       }
-      ctx.fillStyle = armor;
-      ctx.fillRect(x - r * 0.4, y + r * 0.08, r * 0.8, r * 0.18);
-      ctx.fillStyle = "#d4b366";
-      ctx.fillRect(x - r * 0.06, y + r * 0.1, r * 0.12, r * 0.14);
       ctx.restore();
     }
 
-    function drawGoblinSide(enemy, x, y, appearance, facing) {
-      const { body: color, armor, helmet } = appearance;
-      const r = enemy.radius;
-      const tier = Math.min(enemy.level, 3);
-      const stride = Math.sin(enemy.distance * Math.PI / 12);
+    function leg(x, phase, far) {
+      const reach = Math.sin(phase);
+      const lift = Math.max(0, Math.cos(phase)) * 6;
+      const footX = x + reach * 13;
+      const footY = 44 - lift;
+      shape([[x - 7, 19], [x + 7, 19], [footX + 6, footY - 5], [footX + 13, footY - 2],
+        [footX + 14, footY + 4], [footX - 7, footY + 4], [footX - 9, footY - 3]],
+      far ? "#443a30" : "#74563d");
+      stroke([[footX - 5, footY - 4], [footX + 5, footY - 4]], "#a88a65", 1.5);
+    }
 
-      ctx.beginPath();
-      ctx.ellipse(x, y + r * 0.6, r * 0.76, r * 0.23, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(31, 42, 27, .38)";
-      ctx.fill();
+    function axialLeg(x, phase, far) {
+      const footY = 41 + Math.sin(phase) * 5;
+      shape([[x - 6, 19], [x + 6, 19], [x + 7, footY - 4], [x + 10, footY],
+        [x + 10, footY + 5], [x - 10, footY + 5], [x - 10, footY], [x - 7, footY - 4]],
+      far ? "#554334" : "#74563d");
+      stroke([[x - 6, footY - 2], [x + 6, footY - 2]], "#a88a65", 1.5);
+    }
 
+    function axialArm(x, phase, skin, tier, weapon = false) {
+      const handY = 17 + Math.sin(phase) * 9;
+      ctx.save();
+      ctx.translate(x, -8);
+      shape([[-7, 0], [7, 0], [7, handY], [5, handY + 5], [-5, handY + 5], [-7, handY]], skin);
+      shape([[-6, handY], [6, handY], [8, handY + 8], [4, handY + 12],
+        [-5, handY + 11], [-8, handY + 7]], skin);
+      stroke([[-3, handY + 6], [3, handY + 6]], "#43503a", 1.5);
+      if (tier > 1) {
+        shape([[-9, 0], [-4, -5], [8, -4], [11, 5], [7, 10], [-8, 9]], "#7c8070");
+        stroke([[-5, 1], [6, 0]], "#b3b39a", 1.4);
+      } else {
+        stroke([[-6, handY - 3], [6, handY - 3]], "#705342", 3);
+      }
+      if (weapon) {
+        stroke([[1, handY + 6], [13, handY + 27]], "#59432f", 4);
+        shape([[9, handY + 21], [19, handY + 18], [24, handY + 22],
+          [19, handY + 27], [15, handY + 30], [11, handY + 28]], "#9ca4a0");
+        stroke([[18, handY + 20], [22, handY + 22]], "#d1d1c0", 1.3);
+      }
+      ctx.restore();
+    }
+
+    function headgear(tier, p, side, rear) {
+      if (tier === 1) {
+        shape(side ? [[-19, -51], [17, -54], [19, -48], [-20, -45]]
+          : [[-21, -51], [-12, -56], [12, -56], [21, -51], [21, -46], [-21, -46]], "#4d3e2e");
+        stroke([[-18, -48], [side ? 17 : 18, -48]], "#b18d5c", 2);
+      } else {
+        shape(side ? [[-20, -49], [-16, -59], [-3, -64], [15, -60], [21, -50], [22, -46], [-20, -45]]
+          : [[-22, -48], [-19, -59], [0, -65], [19, -59], [22, -48]], p.helm);
+        if (tier === 3) {
+          shape([[-15, -57], [-30, -69], [-26, -50]], "#b8996e");
+          if (!side) shape([[15, -57], [30, -69], [26, -50]], "#b8996e");
+        }
+        stroke([[-19, -48], [side ? 20 : 19, -48]], "#b9a17c", 3);
+        stroke([[-5, -60], [5, -61]], "#b9b29a", 1.5);
+        if (rear) stroke([[-13, -43], [13, -43]], "#b9a17c", 2);
+      }
+    }
+
+    function shield(x, y, angle) {
       ctx.save();
       ctx.translate(x, y);
-      ctx.scale(facing, 1);
-      ctx.translate(0, -Math.abs(stride) * r * 0.1);
-      const drawLeg = (hip, foot, lift, color) => {
-        const ankleY = r * (0.9 - lift * 0.14);
-        drawGoblinPolygon([
-          [r * (hip - 0.1), r * 0.39], [r * (hip + 0.1), r * 0.39],
-          [r * (foot + 0.08), ankleY - r * 0.12],
-          [r * (foot + 0.28), ankleY - r * 0.07],
-          [r * (foot + 0.3), ankleY + r * 0.04],
-          [r * (foot - 0.13), ankleY + r * 0.04],
-          [r * (foot - 0.15), ankleY - r * 0.12],
-        ], color);
-      };
-      drawLeg(-0.2, -0.2 + stride * 0.3, Math.max(0, stride), "#493729");
-      drawLeg(0.08, 0.08 - stride * 0.3, Math.max(0, -stride), "#76513a");
-      drawGoblinPolygon([
-        [-r * 0.5, -r * 0.16], [r * 0.31, -r * 0.18],
-        [r * 0.48, r * 0.1], [r * 0.4, r * 0.52],
-        [r * 0.14, r * 0.65], [-r * 0.43, r * 0.54],
-      ], "#67482f");
-      ctx.fillStyle = armor;
-      ctx.fillRect(-r * 0.43, r * 0.08, r * 0.8, r * 0.18);
-      ctx.fillStyle = "#d4b366";
-      ctx.fillRect(r * 0.12, r * 0.1, r * 0.12, r * 0.14);
+      ctx.rotate(angle);
+      shape([[-11, -14], [11, -14], [14, -8], [12, 12], [0, 20], [-12, 12], [-14, -8]], "#774238");
+      stroke([[-8, -9], [8, -9], [9, 9], [0, 15], [-9, 9], [-8, -9]], "#b9916e", 2);
+      shape([[-4, -2], [0, -6], [4, -2], [4, 3], [0, 6], [-4, 3]], "#af9b77");
+      ctx.restore();
+    }
 
-      drawGoblinPolygon([
-        [-r * 0.35, -r * 0.56], [-r * 0.98, -r * 0.85],
-        [-r * 0.68, -r * 0.18], [-r * 0.24, -r * 0.26],
-      ], color);
-      drawGoblinPolygon([
-        [-r * 0.39, -r * 0.79], [-r * 0.22, -r * 0.91],
-        [r * 0.36, -r * 0.89], [r * 0.5, -r * 0.68],
-        [r * 0.49, -r * 0.53], [r * 0.84, -r * 0.39],
-        [r * 0.48, -r * 0.26], [r * 0.3, -r * 0.1],
-        [-r * 0.3, -r * 0.17], [-r * 0.45, -r * 0.4],
-      ], color);
-      ctx.fillStyle = "#f4e3bf";
-      ctx.fillRect(r * 0.2, -r * 0.62, r * 0.2, r * 0.17);
-      ctx.fillStyle = "#302a23";
-      ctx.fillRect(r * 0.31, -r * 0.6, r * 0.08, r * 0.15);
-      ctx.fillRect(r * 0.27, -r * 0.3, r * 0.3, r * 0.07);
-      drawGoblinPolygon([
-        [r * 0.27, -r * 0.28], [r * 0.41, -r * 0.28], [r * 0.32, -r * 0.1],
-      ], "#f5e9c8");
-
-      if (tier === 1) {
-        ctx.fillStyle = "#513a2b";
-        ctx.fillRect(-r * 0.35, -r * 0.92, r * 0.76, r * 0.12);
-        ctx.fillRect(-r * 0.16, -r * 1.02, r * 0.2, r * 0.1);
+    function drawGoblin(enemy, x, y, p, direction, size) {
+      const tier = Math.min(Math.max(1, Math.floor(enemy.level)), 3);
+      const phase = enemy.distance * 13 / 95;
+      const side = direction === "left" || direction === "right";
+      const rear = direction === "up";
+      const swing = Math.sin(phase);
+      const bounce = Math.abs(Math.cos(phase)) * 2.7;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      ctx.fillStyle = "rgba(17, 24, 16, .38)";
+      ctx.beginPath();
+      ctx.ellipse(0, 47, 31, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (direction === "left") ctx.scale(-1, 1);
+      ctx.translate(0, -bounce);
+      if (side) {
+        leg(-8, phase, true);
+        leg(3, phase + Math.PI, false);
+        ctx.transform(1, 0, -.16, 1, 0, 0);
+        limb(-9, -5, .15 + swing * .66, p.dark, tier, true);
+        shape([[-20, -14], [10, -16], [20, -7], [17, 23], [7, 29], [-19, 24], [-24, 9]], p.cloth);
+        shape([[-12, -13], [10, -13], [13, 4], [3, 10], [-12, 5]], tier > 1 ? p.metal : "#8a806c");
+        stroke([[-8, -8], [-3, -6], [-8, -4]], "#514c3c", 1.3);
+        shape([[-18, 9], [17, 7], [17, 14], [-19, 16]], "#3e342a");
+        shape([[5, 8], [12, 8], [12, 15], [5, 15]], "#bc9a67");
+        stroke([[-15, -9], [3, 19]], "#ad8a5e", 4);
+        shape([[-12, -38], [-39, -54], [-28, -27], [-12, -24]], p.dark);
+        shape([[-17, -48], [-6, -55], [15, -53], [22, -45], [22, -39], [37, -32],
+          [22, -27], [17, -19], [-9, -18], [-19, -27]], p.skin);
+        stroke([[-13, -38], [-25, -46]], p.light, 2);
+        shape([[12, -39], [21, -41], [21, -36], [13, -35]], "#e8d8a7", null);
+        shape([[18, -39], [21, -39], [21, -35], [18, -35]], "#262a2b", null);
+        stroke([[11, -42], [22, -44]], "#35382a", 3);
+        shape([[21, -28], [26, -28], [23, -21]], "#e0d1a7", null);
+        stroke([[25, -33], [31, -32]], p.dark, 1.5);
+        stroke([[-1, -32], [3, -27]], p.dark, 1.5);
+        headgear(tier, p, true, false);
+        limb(-2, -8, -.2 - swing * .8, p.skin, tier, false, true);
+        if (tier === 3) shield(-15, 12, swing * .1);
       } else {
-        drawGoblinPolygon([
-          [-r * 0.38, -r * 0.71], [-r * 0.32, -r * 0.99],
-          [r * 0.05, -r * 1.08], [r * 0.39, -r * 0.97], [r * 0.48, -r * 0.7],
-        ], helmet);
-        if (tier >= 3) {
-          drawGoblinPolygon([
-            [-r * 0.24, -r * 0.88], [-r * 0.56, -r * 1.13],
-            [-r * 0.5, -r * 0.72],
-          ], "#d99751");
+        axialLeg(-11, phase, false);
+        axialLeg(11, phase + Math.PI, true);
+        shape([[-23, -17], [-13, -21], [13, -21], [23, -17], [27, 8], [20, 25],
+          [0, 29], [-20, 25], [-27, 8]], p.cloth);
+        shape([[-18, -17], [18, -17], [17, 7], [0, 13], [-17, 7]], tier > 1 ? p.metal : "#8a806c");
+        stroke([[-12, -10], [-6, -8], [-12, -6]], "#514c3c", 1.3);
+        if (tier === 3) shape([[-4, -16], [4, -16], [6, 3], [0, 8], [-6, 3]], "#bf9563");
+        stroke([[-16, -12], [15, 20]], "#ae8c61", 4);
+        shape([[-22, 9], [22, 9], [21, 16], [-21, 16]], "#40352a");
+        if (!rear) shape([[-4, 9], [4, 9], [4, 16], [-4, 16]], "#bc9a67");
+        axialArm(-24, phase + Math.PI, p.skin, tier);
+        axialArm(24, phase, p.skin, tier, true);
+        shape([[-17, -43], [-45, -54], [-32, -27], [-17, -27]], p.skin);
+        shape([[17, -43], [45, -54], [32, -27], [17, -27]], p.skin);
+        if (!rear) {
+          stroke([[-24, -37], [-37, -49]], p.dark, 2);
+          stroke([[24, -37], [37, -49]], p.dark, 2);
         }
-        ctx.fillStyle = tier === 2 ? "#c9b36b" : "#e4bd70";
-        ctx.fillRect(-r * 0.38, -r * 0.71, r * 0.86, r * 0.1);
+        shape([[-21, -50], [-12, -56], [12, -56], [21, -50], [22, -30],
+          [14, -20], [-14, -20], [-22, -30]], p.skin);
+        if (!rear) {
+          shape([[-15, -39], [-6, -37], [-7, -33], [-15, -34]], "#e8d8a7", null);
+          shape([[6, -37], [15, -39], [15, -34], [7, -33]], "#e8d8a7", null);
+          shape([[-10, -37], [-7, -37], [-7, -33], [-10, -33]], "#262a2b", null);
+          shape([[7, -37], [10, -37], [10, -33], [7, -33]], "#262a2b", null);
+          stroke([[-16, -43], [-5, -40]], "#35382a", 3);
+          stroke([[5, -40], [16, -43]], "#35382a", 3);
+          shape([[-4, -36], [3, -36], [7, -29], [3, -27], [-5, -28], [-7, -31]], p.dark);
+          stroke([[-3, -34], [1, -35], [4, -30]], p.light, 1.5);
+          shape([[-6, -25], [6, -25], [8, -22], [-8, -22]], "#313629", null);
+          shape([[-12, -27], [-7, -27], [-9, -20]], "#e0d1a7", null);
+          shape([[12, -27], [7, -27], [9, -20]], "#e0d1a7", null);
+          stroke([[-16, -32], [-12, -27]], p.dark, 1.7);
+          stroke([[13, -31], [16, -29]], p.dark, 1.5);
+        } else {
+          stroke([[-8, -38], [-5, -31]], p.dark, 2);
+          stroke([[4, -39], [7, -33]], p.dark, 2);
+        }
+        headgear(tier, p, false, rear);
+        if (tier === 3) shield(-28, 8 - swing * 9, 0);
       }
-
-      ctx.fillStyle = tier >= 2 ? armor : color;
-      ctx.fillRect(r * (-0.2 - stride * 0.2), r * 0.02, r * 0.29, r * 0.36);
-      ctx.fillStyle = color;
-      ctx.fillRect(r * (-0.2 - stride * 0.2), r * 0.3, r * 0.29, r * 0.15);
       ctx.restore();
     }
 
@@ -271,17 +267,15 @@
         ctx.fill();
       }
       const appearance = goblinAppearanceForLevel(enemy.level);
-      const facing = goblinFacing(enemy.distance);
-      if (facing === "up" || facing === "down") drawGoblin(enemy, x, y, appearance, facing === "up");
-      else drawGoblinSide(enemy, x, y, appearance, facing === "left" ? -1 : 1);
+      const size = enemy.radius * 0.31 / 12;
+      drawGoblin(enemy, x, y, appearance, goblinFacing(enemy.distance), size);
 
       const barWidth = 26;
-      const barY = y - enemy.radius - 9;
+      const barY = y - Math.max(enemy.radius + 9, 72 * size + 5);
       ctx.fillStyle = "rgba(18, 27, 26, .8)";
       ctx.fillRect(x - barWidth / 2, barY, barWidth, 4);
       ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
       ctx.fillRect(x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp) / enemy.maxHp, 4);
-
       ctx.restore();
     }
 

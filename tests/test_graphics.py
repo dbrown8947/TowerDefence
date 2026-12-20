@@ -273,15 +273,16 @@ class GraphicsTest(unittest.TestCase):
         results = self.page.evaluate("""() => {
           return Array.from({length: 11}, (_, i) => {
             const enemy = {level: i + 1, hp: 3, maxHp: 4, radius: 14, distance: 6};
+            const cycle = 2 * Math.PI * 95 / 13;
             function sample(distance) {
               enemy.distance = distance;
               drawScene([], [enemy], 1000);
               return {
                 body: pixels(380, 180, 40, 35),
-                health: pixels(387, 177, 26, 4),
+                health: pixels(387, 168, 26, 5),
               };
             }
-            const left = sample(6), right = sample(18), repeated = sample(30);
+            const left = sample(6), right = sample(6 + cycle / 2), repeated = sample(6 + cycle);
             return {
               stride: difference(left.body, right.body),
               repeated: difference(left.body, repeated.body),
@@ -298,8 +299,14 @@ class GraphicsTest(unittest.TestCase):
         result = self.page.evaluate("""() => {
           const context = graphicsContext;
           const originalScale = context.scale.bind(context);
+          const originalFill = context.fill.bind(context);
           const scales = [];
+          let eyes = 0;
           context.scale = (x, y) => { scales.push([x, y]); originalScale(x, y); };
+          context.fill = (...args) => {
+            if (context.fillStyle === "#e8d8a7") eyes++;
+            originalFill(...args);
+          };
           const distances = [0, 235.99, 236, 236.01, 380, 380.01, 616.01,
                              740.01, 990.01, 1286, 1286.01, 1470,
                              1470.01, 1562.01, 1962, 2000];
@@ -307,16 +314,19 @@ class GraphicsTest(unittest.TestCase):
           const facings = distances.map(distance => {
             enemy.distance = distance;
             scales.length = 0;
+            eyes = 0;
             drawScene([], [enemy], 1000);
-            return scales.length ? scales[0][0] : 0;
+            return eyes === 1 ? (scales.some(([x, y]) => x === -1 && y === 1) ? -1 : 1) : 0;
           });
           function sample(distance) {
             enemy.distance = distance;
             drawScene([], [enemy], 1000);
-            return {body: pixels(380, 180, 40, 35), health: pixels(387, 177, 26, 4)};
+            return {body: pixels(380, 180, 40, 35), health: pixels(387, 168, 26, 5)};
           }
-          const right = sample(6), down = sample(246), up = sample(630), left = sample(1302);
-          const otherDown = sample(1014), otherUp = sample(654);
+          const cycle = 2 * Math.PI * 95 / 13;
+          const right = sample(6), down = sample(6 + 6 * cycle), up = sample(6 + 14 * cycle);
+          const left = sample(6 + 28 * cycle);
+          const otherDown = sample(6 + 22 * cycle), otherUp = sample(6 + 15 * cycle);
           return {
             facings, sideDifference: difference(right.body, left.body),
             frontDifference: difference(right.body, down.body),
@@ -339,7 +349,7 @@ class GraphicsTest(unittest.TestCase):
             const enemy = {level: 3, hp: 3, maxHp: 4, radius: 14, distance};
             drawScene([], [enemy], 1000);
             const first = pixels(385, 210, 30, 7);
-            enemy.distance += 12;
+            enemy.distance += Math.PI * 95 / 13;
             drawScene([], [enemy], 1000);
             return difference(first, pixels(385, 210, 30, 7));
           });
@@ -349,11 +359,11 @@ class GraphicsTest(unittest.TestCase):
     def test_upward_turns_show_rear_without_eyes(self):
         counts = self.page.evaluate("""() => {
           const context = graphicsContext;
-          const original = context.fillRect.bind(context);
+          const original = context.fill.bind(context);
           let eyes = 0;
-          context.fillRect = (x, y, width, height) => {
-            if (context.fillStyle === "#f4e3bf") eyes++;
-            original(x, y, width, height);
+          context.fill = (...args) => {
+            if (context.fillStyle === "#e8d8a7") eyes++;
+            original(...args);
           };
           return [236, 236.01, 616, 616.01, 740, 740.01,
                   1470, 1470.01, 1562, 1562.01].map(distance => {
@@ -364,15 +374,89 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertEqual(counts, [1, 2, 1, 0, 0, 1, 1, 2, 2, 1])
 
+    def test_front_has_nose_and_buckle_but_rear_does_not(self):
+        results = self.page.evaluate("""() => [1, 2, 3].map(level =>
+          ['down', 'up'].map(direction => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 200;
+            const ctx = canvas.getContext('2d');
+            const dark = TowerDefenceDefinitions.goblinPalette[level - 1].dark;
+            const fills = [];
+            const fill = ctx.fill.bind(ctx);
+            ctx.fill = (...args) => { fills.push(ctx.fillStyle); fill(...args); };
+            const dy = direction === 'up' ? -1000 : 1000;
+            createGoblinGraphics({ctx, path: [{x: 0, y: 0}, {x: 0, y: dy}],
+              goblinPalette: TowerDefenceDefinitions.goblinPalette}).drawEnemy(
+                {level, hp: 3, maxHp: 4, radius: 12, distance: 6}, () => ({x: 100, y: 100}));
+            return {nose: fills.filter(color => color === dark).length,
+                    buckle: fills.filter(color => color === '#bc9a67').length};
+          }))""")
+        for front, rear in results:
+            self.assertGreater(front["nose"], 0)
+            self.assertEqual(front["buckle"], 1)
+            self.assertEqual(rear, {"nose": 0, "buckle": 0})
+
+    def test_front_and_rear_arms_pump_in_opposition(self):
+        results = self.page.evaluate("""() => ['down', 'up'].map(direction => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 200;
+          const ctx = canvas.getContext('2d');
+          const points = [];
+          const moveTo = ctx.moveTo.bind(ctx), lineTo = ctx.lineTo.bind(ctx), fill = ctx.fill.bind(ctx);
+          let arms = [];
+          ctx.moveTo = (x, y) => { points.length = 0; points.push([x, y]); moveTo(x, y); };
+          ctx.lineTo = (x, y) => { points.push([x, y]); lineTo(x, y); };
+          ctx.fill = (...args) => {
+            if (ctx.fillStyle === TowerDefenceDefinitions.goblinPalette[0].body &&
+                points.length >= 3 && points[0][0] === -7 && points[0][1] === 0 &&
+                points[1][0] === 7 && points[1][1] === 0 && points[2][0] === 7) {
+              arms.push({x: ctx.getTransform().e, handY: points[2][1]});
+            }
+            fill(...args);
+          };
+          const dy = direction === 'up' ? -1000 : 1000;
+          const graphics = createGoblinGraphics({ctx, path: [{x: 0, y: 0}, {x: 0, y: dy}],
+            goblinPalette: TowerDefenceDefinitions.goblinPalette});
+          return [Math.PI / 2, 3 * Math.PI / 2].map(phase => {
+            arms = [];
+            graphics.drawEnemy({level: 1, hp: 3, maxHp: 4, radius: 12, distance: phase * 95 / 13},
+              () => ({x: 100, y: 100}));
+            return arms;
+          });
+        })""")
+        for first, second in results:
+            self.assertEqual(len(first), 2)
+            self.assertEqual(len(second), 2)
+            self.assertEqual([arm["x"] for arm in first], [arm["x"] for arm in second])
+            self.assertLess(first[0]["handY"], second[0]["handY"])
+            self.assertGreater(first[1]["handY"], second[1]["handY"])
+
+    def test_every_level_retains_its_distinct_body_color(self):
+        colors = self.page.evaluate("""() => TowerDefenceDefinitions.goblinPalette.map((palette, i) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 100;
+          const ctx = canvas.getContext('2d');
+          const fills = [];
+          const fill = ctx.fill.bind(ctx);
+          ctx.fill = (...args) => { fills.push(ctx.fillStyle); fill(...args); };
+          createGoblinGraphics({ctx, path: [{x: 0, y: 0}, {x: 0, y: 1000}],
+            goblinPalette: TowerDefenceDefinitions.goblinPalette}).drawEnemy(
+              {level: i + 1, hp: 3, maxHp: 4, radius: 12, distance: 6}, () => ({x: 50, y: 50}));
+          return fills.includes(palette.body) ? palette.body : null;
+        })""")
+        self.assertNotIn(None, colors)
+        self.assertEqual(len(set(colors)), len(colors))
+
     def test_rear_running_animation_preserves_all_appearances(self):
         results = self.page.evaluate("""() => Array.from({length: 11}, (_, i) => {
           const enemy = {level: i + 1, hp: 3, maxHp: 4, radius: 14, distance: 630};
+          const cycle = 2 * Math.PI * 95 / 13;
           function sample(distance) {
             enemy.distance = distance;
             drawScene([], [enemy], 1000);
-            return {body: pixels(380, 180, 40, 35), health: pixels(387, 177, 26, 4)};
+            return {body: pixels(380, 180, 40, 35), health: pixels(387, 168, 26, 5)};
           }
-          const first = sample(630), second = sample(642), repeated = sample(654);
+          const first = sample(630), second = sample(630 + cycle / 2), repeated = sample(630 + cycle);
           return {stride: difference(first.body, second.body),
                   repeated: difference(first.body, repeated.body),
                   health: difference(first.health, second.health)};

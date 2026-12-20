@@ -137,9 +137,9 @@
     },
   ];
   const goblinPalette = [
-    { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
-    { body: "#77b9f1", armor: "#496b84", helmet: "#547991" },
-    { body: "#f07d72", armor: "#853f37", helmet: "#743a34" },
+    { body: "#d3b65e", light: "#e5d38f", dark: "#8b7438", armor: "#6f5b39", metal: "#8c806a", helmet: "#493c30" },
+    { body: "#7aa4b6", light: "#afc8ca", dark: "#4b7485", armor: "#465e68", metal: "#7e8d8a", helmet: "#697a7a" },
+    { body: "#c07562", light: "#e0ab89", dark: "#8c4c40", armor: "#75463b", metal: "#98705a", helmet: "#70453b" },
     { body: "#bd94da", armor: "#705187", helmet: "#614373" },
     { body: "#66c1ab", armor: "#376b61", helmet: "#2d594f" },
     { body: "#e1a15d", armor: "#83582f", helmet: "#704725" },
