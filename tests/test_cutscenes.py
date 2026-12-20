@@ -160,10 +160,54 @@ class CutsceneTest(unittest.TestCase):
         self.assertEqual(page.locator(".scene-goblins").evaluate(
             "node => getComputedStyle(node).display"), "none")
         scene.evaluate("node => { node.dataset.scene = 'defeat'; node.dataset.beat = '6'; }")
-        self.assertEqual(page.locator(".scene-anvil").evaluate(
+        self.assertEqual(page.locator(".scene-retreat-clearing").first.evaluate(
             "node => getComputedStyle(node).display"), "inline")
         self.assertEqual(page.locator(".scene-tools").evaluate(
             "node => getComputedStyle(node).animationName"), "none")
+
+    def test_story_beats_change_staging_and_character_gestures(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), reduced_motion="reduce")
+        page.locator("#cutscene-next").click()
+        self.assertTrue(page.locator(".scout-warning-gesture").is_visible())
+        page.locator("#cutscene-next").click()
+        self.assertTrue(page.locator(".captain-calm-gesture").is_visible())
+        self.assertFalse(page.locator(".captain-rally-gesture").is_visible())
+        page.locator("#cutscene-skip").click()
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        self.assertTrue(page.locator(".scene-goblins").is_visible())
+        for _ in range(3):
+            page.locator("#cutscene-next").click()
+        self.assertIn("regroup", page.locator("#cutscene-text").inner_text())
+        self.assertTrue(page.locator(".scene-retreat-clearing").first.is_visible())
+        self.assertFalse(page.locator(".scene-goblins").is_visible())
+        for _ in range(2):
+            page.locator("#cutscene-next").click()
+            self.assertTrue(page.locator(".portrait-backdrops .scene-retreat-clearing").is_visible())
+            self.assertFalse(page.locator(".portrait-backdrops .scene-defeat").is_visible())
+        page.locator("#cutscene-next").click()
+        self.assertTrue(page.locator(".scene-retreat-clearing").first.is_visible())
+        self.assertEqual(page.locator(".scene-anvil, .portrait-standard, .portrait-workbench").count(), 0)
+        page.close()
+
+        page = self.open_game((ROOT / "index.html").as_uri(), reduced_motion="reduce")
+        page.locator("#cutscene-skip").click()
+        for scene_name in ("stonehold", "forge"):
+            self.clear_wave(page)
+            page.locator(".move-on-button").click()
+            self.scene(page, scene_name)
+            page.locator("#cutscene-skip").click()
+        self.clear_wave(page)
+        self.scene(page, "victory")
+        page.locator("#cutscene-next").click()
+        self.assertTrue(page.locator(".scout-clear-gesture").is_visible())
+        self.assertFalse(page.locator(".scout-warning-gesture").is_visible())
+        for _ in range(5):
+            page.locator("#cutscene-next").click()
+        self.assertTrue(page.locator(".captain-cheer").is_visible())
+        self.assertEqual(page.locator(".scene-dwarf-two .dwarf-arms").count(), 2)
+        for arm in page.locator(".scene-dwarf-two .dwarf-arms").all():
+            self.assertFalse(arm.is_visible())
 
     def test_story_order_transition_continue_victory_and_defeat(self):
         page = self.open_game((ROOT / "index.html").as_uri())
