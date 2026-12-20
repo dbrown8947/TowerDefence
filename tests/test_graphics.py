@@ -25,7 +25,7 @@ class GraphicsTest(unittest.TestCase):
         self.page.add_script_tag(path=str(ROOT / "graphics-anvil-art.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics-ember-art.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics-furnace-art.js"))
-        for module in ("map", "towers", "goblins", "projectiles"):
+        for module in ("cinderforge", "map", "towers", "goblins", "projectiles"):
             self.page.add_script_tag(path=str(ROOT / f"graphics-{module}.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics.js"))
         self.page.evaluate("""() => {

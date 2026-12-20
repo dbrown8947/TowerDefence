@@ -14,12 +14,13 @@
   }
 
   class TowerDefenceSimulation {
-    constructor({ width, height, path, grid, roadWidth }) {
+    constructor({ width, height, path, grid, roadWidth, buildingFootprints = [] }) {
       this.width = width;
       this.height = height;
       this.path = path;
       this.grid = grid;
       this.roadHalfWidth = roadWidth / 2;
+      this.buildingFootprints = buildingFootprints;
       this.pathLengths = [];
       this.totalPathLength = 0;
       for (let i = 1; i < path.length; i += 1) {
@@ -87,6 +88,10 @@
       }
       if (this.distanceToPath(x, y) <= this.roadHalfWidth) {
         return "Keep the tower center off the road.";
+      }
+      if (this.buildingFootprints.some(({ minX, maxX, minY, maxY }) =>
+        x >= minX && x <= maxX && y >= minY && y <= maxY)) {
+        return "Keep tower centers clear of Cinderforge buildings.";
       }
       if (game.towers.some((tower) => Math.hypot(tower.x - x, tower.y - y) < balance.minimumTowerSpacing)) {
         return "Those towers would overlap. Choose another tile.";

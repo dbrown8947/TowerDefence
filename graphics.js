@@ -22,6 +22,7 @@
       const damageOffsets = [0, -1, 1, -2, 2];
       let damageEffects = [];
       let backingScale = 0;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
       this.resize = () => {
         const displayWidth = canvas.getBoundingClientRect().width || width;
@@ -182,7 +183,7 @@
       }
 
       this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
-        drawBackground();
+        drawBackground(reduceMotion.matches ? 0 : time);
         placedTowers.forEach((tower) => drawTower(tower, time));
         if (selectedTower) {
           ctx.beginPath();

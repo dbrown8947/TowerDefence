@@ -334,6 +334,136 @@ class MapsTest(unittest.TestCase):
                     max(a["y"], b["y"]), max(c["y"], d["y"]))
                 self.assertFalse(overlaps_x and overlaps_y)
 
+    def test_cinderforge_building_footprints_only_block_their_inclusive_bounds(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        result = page.evaluate("""() => {
+          const [grassland, stonehold, cinderforge] = TowerDefenceDefinitions.maps;
+          const cinderforgeSimulation = new TowerDefenceSimulation(cinderforge);
+          const {buildingFootprints, ...withoutBuildings} = cinderforge;
+          const baselineSimulation = new TowerDefenceSimulation(withoutBuildings);
+          const blockedCenters = [];
+          const changedCenters = [];
+          for (let x = 40; x <= 840; x += 40) {
+            for (let y = 40; y <= 520; y += 40) {
+              const previousError = baselineSimulation.placementError(x, y, "small");
+              const newError = cinderforgeSimulation.placementError(x, y, "small");
+              if (!previousError && newError) changedCenters.push({x, y, error: newError});
+              if (buildingFootprints.some(({minX, maxX, minY, maxY}) =>
+                x >= minX && x <= maxX && y >= minY && y <= maxY)) {
+                blockedCenters.push({x, y});
+              }
+            }
+          }
+          const bounds = [
+            [566, 28], [716, 28], [566, 112], [716, 112],
+            [163, 420], [291, 420], [163, 498], [291, 498],
+          ];
+          const justOutside = [
+            [565.99, 60], [716.01, 60], [640, 112.01],
+            [162.99, 460], [291.01, 460], [220, 419.99], [220, 498.01],
+          ];
+          return {
+            changedCenters: changedCenters.map(({x, y}) => [x, y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+            changedErrors: [...new Set(changedCenters.map(({error}) => error))],
+            blockedCenters: blockedCenters.map(({x, y}) => [x, y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+            boundaryErrors: bounds.map(([x, y]) => cinderforgeSimulation.placementError(x, y, "small")),
+            outsideErrors: justOutside.map(([x, y]) => cinderforgeSimulation.placementError(x, y, "small")),
+            otherMapErrors: [grassland, stonehold].map(map =>
+              new TowerDefenceSimulation(map).placementError(600, 40, "small")),
+            lavaError: cinderforgeSimulation.placementError(80, 440, "small"),
+          };
+        }""")
+        expected = sorted(
+            [[x, y] for x in (600, 640, 680) for y in (40, 80)] +
+            [[x, y] for x in (200, 240, 280) for y in (440, 480)])
+        expected.sort(key=lambda point: (point[0], point[1]))
+        self.assertEqual(result["changedCenters"], expected)
+        self.assertEqual(result["blockedCenters"], expected)
+        self.assertEqual(result["changedErrors"], ["Keep tower centers clear of Cinderforge buildings."])
+        self.assertTrue(all(result["boundaryErrors"]))
+        self.assertTrue(all("buildings" in error for error in result["boundaryErrors"]))
+        self.assertEqual(result["outsideErrors"], [None] * 7)
+        self.assertEqual(result["otherMapErrors"], [None, None])
+        self.assertIsNone(result["lavaError"])
+
+    def test_cinderforge_lava_animation_stays_inside_pools(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        result = page.evaluate("""() => {
+          const map = TowerDefenceDefinitions.maps[2];
+          const canvas = document.createElement('canvas');
+          canvas.width = map.width; canvas.height = map.height;
+          const ctx = canvas.getContext('2d');
+          const artwork = createMapGraphics({ctx, ...map});
+          artwork.setResolution(1);
+          artwork.drawBackground(0);
+          const first = ctx.getImageData(0, 0, 900, 560).data;
+          artwork.drawBackground(1500);
+          const second = ctx.getImageData(0, 0, 900, 560).data;
+          const pools = [[-26,380,210,137], [264,22,205,133], [474,382,225,146], [710,379,208,135]];
+          let changed = 0, outside = 0;
+          const perPool = [0, 0, 0, 0];
+          for (let y = 0; y < 560; y++) for (let x = 0; x < 900; x++) {
+            const i = (y * 900 + x) * 4;
+            if (first[i] === second[i] && first[i+1] === second[i+1] && first[i+2] === second[i+2]) continue;
+            changed++;
+            const pool = pools.findIndex(([px,py,w,h]) => x >= px && x < px+w && y >= py && y < py+h);
+            if (pool < 0) outside++; else perPool[pool]++;
+          }
+          artwork.drawBackground(0);
+          return {changed, outside, perPool, stable: ctx.getImageData(0, 0, 900, 560).data.every((v,i) => v === first[i])};
+        }""")
+        self.assertGreater(result["changed"], 20)
+        self.assertEqual(result["outside"], 0)
+        self.assertTrue(all(count > 0 for count in result["perPool"]))
+        self.assertTrue(result["stable"])
+
+    def test_cinderforge_game_renderer_respects_reduced_motion(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        page.emulate_media(reduced_motion="reduce")
+        page.evaluate("""() => {
+          const map = TowerDefenceDefinitions.maps[2], defs = TowerDefenceDefinitions;
+          const canvas = document.createElement('canvas');
+          canvas.width = map.width; canvas.height = map.height;
+          const graphics = new TowerDefenceGraphics({
+            canvas, ...map, towers: defs.towers, goblinPalette: defs.goblinPalette, towerCards: []
+          });
+          window.renderLava = time => {
+            graphics.render({towers: [], enemies: [], projectiles: [], selectedTower: null,
+              placementPreview: null, enemyPosition: () => ({}), time});
+            return canvas.toDataURL();
+          };
+        }""")
+        self.assertTrue(page.evaluate("renderLava(0) === renderLava(1500)"))
+        page.emulate_media(reduced_motion="no-preference")
+        self.assertTrue(page.evaluate("renderLava(0) !== renderLava(1500)"))
+
+    def test_cinderforge_gameplay_and_placement_on_desktop_and_mobile(self):
+        for width, height in ((1366, 768), (390, 844)):
+            with self.subTest(width=width):
+                page = self.open_game(f"{(ROOT / 'index.html').as_uri()}?map=2", width, height)
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.evaluate("""() => Object.assign(window.testSimulation.state, {
+                  wave: 20, gameState: 'between', spawnRemaining: 0, enemies: []
+                })""")
+                page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                self.assertIn("CINDERFORGE", page.locator("#map-name").inner_text())
+                board = page.locator("#board")
+                box = board.bounding_box()
+                def click_board(x, y):
+                    board.click(position={"x": box["width"] * x / 900, "y": box["height"] * y / 560})
+                click_board(600, 80)
+                self.assertIn("buildings", page.locator("#game-announcer").inner_text())
+                click_board(80, 440)
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                self.assertEqual(page.locator("#coins").inner_text(), "70")
+                page.locator("#wave-button").click()
+                self.assertEqual(page.locator("#wave").inner_text(), "1")
+                self.assertEqual(errors, [])
+                page.close()
+
     def test_progression_and_fresh_map_over_file_and_http(self):
         urls = ((ROOT / "index.html").as_uri(),
                 f"http://127.0.0.1:{self.server.server_port}/index.html")

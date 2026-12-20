@@ -124,6 +124,10 @@
       ...map,
       name: "Cinderforge",
       terrain: "lava",
+      buildingFootprints: [
+        { minX: 566, maxX: 716, minY: 20, maxY: 112 },
+        { minX: 163, maxX: 291, minY: 420, maxY: 498 },
+      ],
       path: [
         { x: -18, y: 200 },
         { x: 240, y: 200 },

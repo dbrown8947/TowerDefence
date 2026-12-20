@@ -6,6 +6,8 @@ A browser-based tower-defence game and AI experiment. Open `index.html` in a mod
 
 Choose a defence, place it off the road, and start a wave. Select placed towers to upgrade, change targeting, or sell them. Use the controls to adjust speed and sound or reset the current map.
 
+On Cinderforge, tower centers must also stay clear of the two forge buildings. Lava pools are scenery and remain buildable. The pools animate during play; reduced-motion settings keep them still.
+
 After Wave 20 on Map 1 or 2, choose **Move on** to start the next map with fresh resources, or keep playing the current map. Cutscenes pause gameplay; use **Next**, **Skip scene**, or Escape to continue. Voice acting is muted by default; enable it with the scene checkbox. If autoplay is blocked, select **Enable scene audio**.
 
 ## Tower, goblin and map art gallery
@@ -26,7 +28,8 @@ placement overlays.
 Everything is on one scrollable page, with no selectors, tabs, or required
 clicks. Optional jump links help navigate. Refresh to validate current artwork
 without playing. Animation controls are intentionally omitted: towers use
-resting poses and goblins use a fixed walking pose. Some renderers change only
+resting poses, goblins use a fixed walking pose, and lava pools show a static
+frame. Some renderers change only
 the head or weapon with direction.
 
 For future artwork work, use this page to compare all facings and upgrades:
@@ -34,7 +37,8 @@ it reads `definitions.js` and calls `createTowerGraphics` from
 `graphics-towers.js`, using the Anvil and Ember vector assets rather than
 maintaining copies of the artwork or tower list.
 New definitions and renderer changes are reflected on reload. Clean maps use
-`createMapGraphics` from `graphics-map.js`
+`createMapGraphics` from `graphics-map.js` and Cinderforge's vector artwork from
+`graphics-cinderforge.js`
 and the same map definitions. Goblins use `createGoblinGraphics` from
 `graphics-goblins.js`; its optional `showHealthBars: false` hides gallery bars
 while the game's default remains unchanged.

@@ -5,6 +5,7 @@
     const mapArtwork = document.createElement("canvas");
     const mapCtx = mapArtwork.getContext("2d");
     if (!mapCtx) throw new Error("Could not create the map artwork context.");
+    const cinderforge = terrain === "lava" ? createCinderforgeGraphics(mapCtx, ctx) : null;
     let resolution = 0;
 
     function traceMapPath(target) {
@@ -233,131 +234,6 @@
       mapCtx.restore();
       mapCtx.restore();
       mapCtx.restore();
-    }
-
-    function drawLavaGround(random) {
-      const rock = mapCtx.createLinearGradient(0, 0, width, height);
-      rock.addColorStop(0, "#332629");
-      rock.addColorStop(0.5, "#251e22");
-      rock.addColorStop(1, "#3b2523");
-      mapCtx.fillStyle = rock;
-      mapCtx.fillRect(0, 0, width, height);
-
-      for (let i = 0; i < 1100; i += 1) {
-        const x = random() * width;
-        const y = random() * height;
-        mapCtx.globalAlpha = 0.1 + random() * 0.16;
-        mapCtx.fillStyle = i % 3 ? "#776052" : "#110f13";
-        mapCtx.fillRect(x, y, 2 + random() * 5, 1 + random() * 3);
-      }
-
-      for (let i = 0; i < 140; i += 1) {
-        const x = random() * width;
-        const y = random() * height;
-        mapCtx.globalAlpha = 0.35;
-        mapCtx.strokeStyle = i % 5 === 0 ? "#a44a2b" : "#100f13";
-        mapCtx.lineWidth = i % 5 === 0 ? 1 : 1.2;
-        mapCtx.beginPath();
-        mapCtx.moveTo(x, y);
-        mapCtx.lineTo(x + 4, y + 3);
-        mapCtx.lineTo(x + 2, y + 7);
-        mapCtx.lineTo(x + 8, y + 10);
-        mapCtx.stroke();
-      }
-
-      const fissures = [
-        [[0, 68], [48, 80], [75, 64], [120, 84], [158, 72], [195, 91]],
-        [[365, 76], [332, 50], [292, 63], [258, 37], [220, 48]],
-        [[430, 42], [462, 55], [485, 42], [520, 67], [560, 57], [590, 80]],
-        [[676, 80], [710, 65], [740, 78], [777, 60], [825, 73], [900, 49]],
-        [[72, 462], [114, 480], [145, 466], [180, 493], [232, 482]],
-        [[584, 469], [549, 488], [513, 473], [480, 493], [435, 477], [398, 492]],
-        [[815, 451], [850, 431], [881, 442], [900, 432]],
-      ];
-      mapCtx.lineJoin = "round";
-      mapCtx.lineCap = "round";
-      for (const fissure of fissures) {
-        for (const [color, lineWidth, alpha] of [
-          ["#5d241b", 13, 0.45], ["#b43d1d", 5, 0.75], ["#ff9142", 1.5, 0.75],
-        ]) {
-          mapCtx.beginPath();
-          fissure.forEach(([x, y], index) => {
-            if (index === 0) mapCtx.moveTo(x, y);
-            else mapCtx.lineTo(x, y);
-          });
-          mapCtx.strokeStyle = color;
-          mapCtx.lineWidth = lineWidth;
-          mapCtx.globalAlpha = alpha;
-          mapCtx.stroke();
-        }
-      }
-      mapCtx.lineJoin = "miter";
-      mapCtx.lineCap = "butt";
-
-      const pools = [[80, 450, 64], [365, 86, 60], [584, 452, 70], [815, 440, 64]];
-      for (const [x, y, radius] of pools) {
-        const glow = mapCtx.createRadialGradient(x, y, 2, x, y, radius * 1.7);
-        glow.addColorStop(0, "rgba(255, 142, 49, .35)");
-        glow.addColorStop(1, "rgba(235, 65, 20, 0)");
-        mapCtx.globalAlpha = 1;
-        mapCtx.fillStyle = glow;
-        mapCtx.beginPath();
-        mapCtx.ellipse(x, y, radius * 1.7, radius * 1.2, 0, 0, Math.PI * 2);
-        mapCtx.fill();
-
-        mapCtx.beginPath();
-        for (let i = 0; i < 12; i += 1) {
-          const angle = i * Math.PI / 6;
-          const edge = radius * (0.8 + random() * 0.25);
-          const px = x + Math.cos(angle) * edge;
-          const py = y + Math.sin(angle) * edge * 0.7;
-          if (i === 0) mapCtx.moveTo(px, py);
-          else mapCtx.lineTo(px, py);
-        }
-        mapCtx.closePath();
-        mapCtx.fillStyle = "#b83c1e";
-        mapCtx.fill();
-        mapCtx.strokeStyle = "#170f10";
-        mapCtx.lineWidth = 3;
-        mapCtx.stroke();
-        mapCtx.fillStyle = "#ed702a";
-        mapCtx.beginPath();
-        mapCtx.ellipse(x - radius * 0.12, y - radius * 0.06, radius * 0.58, radius * 0.28, 0, 0, Math.PI * 2);
-        mapCtx.fill();
-        mapCtx.fillStyle = "#ffc16a";
-        mapCtx.fillRect(x - radius * 0.35, y - 2, radius * 0.36, 2);
-        mapCtx.fillRect(x + radius * 0.12, y + 3, radius * 0.21, 1.5);
-        mapCtx.fillStyle = "#4a251d";
-        mapCtx.beginPath();
-        mapCtx.moveTo(x + radius * 0.28, y - radius * 0.18);
-        mapCtx.lineTo(x + radius * 0.48, y - radius * 0.23);
-        mapCtx.lineTo(x + radius * 0.54, y - radius * 0.1);
-        mapCtx.lineTo(x + radius * 0.34, y - radius * 0.06);
-        mapCtx.closePath();
-        mapCtx.fill();
-      }
-
-      mapCtx.globalAlpha = 0.45;
-      mapCtx.strokeStyle = "#d46e35";
-      mapCtx.lineWidth = 1;
-      for (let i = 0; i < 16; i += 1) {
-        const x = Math.floor(random() * width / 48) * 48 + 20;
-        const y = Math.floor(random() * height / 40) * 40 + 14;
-        mapCtx.beginPath();
-        mapCtx.moveTo(x, y + 8);
-        mapCtx.lineTo(x, y);
-        mapCtx.lineTo(x + 6, y + 4);
-        mapCtx.lineTo(x, y + 6);
-        mapCtx.moveTo(x + 2, y + 8);
-        mapCtx.lineTo(x + 7, y + 8);
-        mapCtx.stroke();
-      }
-      for (let i = 0; i < 70; i += 1) {
-        mapCtx.globalAlpha = 0.25 + random() * 0.3;
-        mapCtx.fillStyle = i % 2 ? "#f47731" : "#c44822";
-        mapCtx.fillRect(random() * width, random() * height, 1 + random() * 2, 1);
-      }
-      mapCtx.globalAlpha = 1;
     }
 
     function drawGrassGround(random) {
@@ -684,7 +560,7 @@
         return seed / 4294967296;
       };
       if (terrain === "lava") {
-        drawLavaGround(random);
+        cinderforge.drawGround(width, height, random);
       } else {
         drawGrassGround(random);
       }
@@ -693,18 +569,20 @@
       shade.addColorStop(0, terrain === "lava" ? "rgba(161, 67, 37, .08)" : "rgba(112, 150, 90, .04)");
       shade.addColorStop(0.62, "rgba(44, 40, 31, .12)");
       shade.addColorStop(1, "rgba(24, 24, 21, .3)");
-      mapCtx.fillStyle = shade;
-      mapCtx.fillRect(0, 0, width, height);
+      if (terrain !== "lava") {
+        mapCtx.fillStyle = shade;
+        mapCtx.fillRect(0, 0, width, height);
+      }
 
       mapCtx.strokeStyle = terrain ? "rgba(39, 35, 27, .12)" : "rgba(39, 53, 38, .055)";
       mapCtx.lineWidth = 1;
-      for (let x = 0; x <= width; x += grid) {
+      for (let x = 0; !terrain && x <= width; x += grid) {
         mapCtx.beginPath();
         mapCtx.moveTo(x, 0);
         mapCtx.lineTo(x, height);
         mapCtx.stroke();
       }
-      for (let y = 0; y <= height; y += grid) {
+      for (let y = 0; !terrain && y <= height; y += grid) {
         mapCtx.beginPath();
         mapCtx.moveTo(0, y);
         mapCtx.lineTo(width, y);
@@ -721,7 +599,7 @@
         grassRoad.addColorStop(1, "#8d704f");
       }
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain ? "rgba(43, 34, 25, .62)" : "rgba(48, 79, 56, .65)";
+      mapCtx.strokeStyle = terrain === "lava" ? "#120f10" : terrain ? "rgba(43, 34, 25, .62)" : "rgba(48, 79, 56, .65)";
       mapCtx.lineWidth = roadWidth + 8;
       mapCtx.stroke();
       traceMapPath(mapCtx);
@@ -729,17 +607,20 @@
       mapCtx.lineWidth = roadWidth + 2;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : grassRoad;
+      mapCtx.strokeStyle = terrain === "lava" ? "#6d5142" : grassRoad;
       mapCtx.lineWidth = roadWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : grassRoad;
+      mapCtx.strokeStyle = terrain === "lava" ? "#8c6b57" : grassRoad;
       mapCtx.lineWidth = roadInnerWidth;
       mapCtx.stroke();
-      traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : grassRoad;
-      mapCtx.lineWidth = roadInnerWidth - 10;
-      mapCtx.stroke();
+      if (terrain !== "lava") {
+        traceMapPath(mapCtx);
+        mapCtx.strokeStyle = grassRoad;
+        mapCtx.lineWidth = roadInnerWidth - 10;
+        mapCtx.stroke();
+      }
+      if (cinderforge) cinderforge.drawRoad(path, roadInnerWidth);
 
       if (!terrain) {
         for (let i = 1; i < path.length; i += 1) {
@@ -800,7 +681,7 @@
       }
 
       const dirtTones = terrain === "lava"
-        ? ["#b2a497", "#6e625d", "#554c49", "#938478"]
+        ? ["#aa8c73", "#574038", "#3b2b27", "#76584a"]
         : ["#c4ac87", "#715b45", "#80684d", "#a68761"];
       mapCtx.lineCap = "butt";
       for (let i = 1; i < path.length; i += 1) {
@@ -895,8 +776,12 @@
       mapCtx.lineJoin = "miter";
       const start = path[0];
       const end = path[path.length - 1];
-      drawGate(Math.max(0, Math.min(width, start.x)), start.y, 1, "IN");
-      drawGate(Math.max(0, Math.min(width, end.x)), end.y, -1, "OUT");
+      if (terrain === "lava") {
+        cinderforge.drawDetails();
+      } else {
+        drawGate(Math.max(0, Math.min(width, start.x)), start.y, 1, "IN");
+        drawGate(Math.max(0, Math.min(width, end.x)), end.y, -1, "OUT");
+      }
     }
 
     function drawGate(x, y, facing, label) {
@@ -1069,8 +954,9 @@
       mapCtx.fillText(label, x + facing * 19, y - 43);
     }
 
-    function drawBackground() {
+    function drawBackground(time = 0) {
       ctx.drawImage(mapArtwork, 0, 0, width, height);
+      if (cinderforge) cinderforge.drawBubbles(time);
     }
 
     function setResolution(scale) {
