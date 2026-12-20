@@ -94,7 +94,7 @@ class MapsTest(unittest.TestCase):
             roadColors: segments.map(({start, end}) => [...ctx.getImageData(
               Math.min(second.width - 1, Math.max(0, Math.round((start.x + end.x) / 2))),
               Math.round((start.y + end.y) / 2), 1, 1).data]),
-            groundColor: [...ctx.getImageData(80, 80, 1, 1).data],
+            groundColor: [...ctx.getImageData(200, 60, 1, 1).data],
             length: sim.totalPathLength,
             road: sim.placementError(160, 180, 'small'),
             ground: sim.placementError(80, 80, 'small'),
@@ -126,6 +126,40 @@ class MapsTest(unittest.TestCase):
         self.assertIn("road", result["road"])
         self.assertIsNone(result["ground"])
         self.assertEqual((result["place"]["x"], result["place"]["y"]), (80, 80))
+
+    def test_stonehold_artwork_is_deterministic_and_keeps_details_buildable(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        result = page.evaluate("""() => {
+          const map = TowerDefenceDefinitions.maps[1];
+          const canvas = document.createElement('canvas');
+          canvas.width = map.width; canvas.height = map.height;
+          const ctx = canvas.getContext('2d');
+          const artwork = createMapGraphics({ctx, ...map});
+          artwork.setResolution(1); artwork.drawBackground();
+          const initial = canvas.toDataURL();
+          const lightPixels = (x, y, w, h) => {
+            const pixels = ctx.getImageData(x, y, w, h).data;
+            let count = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              if (pixels[i] > 170 && pixels[i + 1] > 165 && pixels[i + 2] > 140) count++;
+            }
+            return count;
+          };
+          const skeleton = lightPixels(245, 337, 35, 27);
+          const sign = lightPixels(803, 360, 70, 20);
+          artwork.setResolution(2); artwork.setResolution(1); artwork.drawBackground();
+          const sim = new TowerDefenceSimulation(map);
+          return {
+            stable: canvas.toDataURL() === initial, skeleton, sign,
+            skeletonPlacement: sim.placementError(240, 360, 'small'),
+            signPlacement: sim.placementError(840, 360, 'small'),
+          };
+        }""")
+        self.assertTrue(result["stable"])
+        self.assertGreater(result["skeleton"], 30)
+        self.assertGreater(result["sign"], 10)
+        self.assertIsNone(result["skeletonPlacement"])
+        self.assertIsNone(result["signPlacement"])
 
     def test_temporary_map_two_shortcut(self):
         urls = ((ROOT / "index.html").as_uri(),
