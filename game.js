@@ -10,6 +10,12 @@
   const waveButton = document.querySelector("#wave-button");
   const resetButton = document.querySelector("#reset-button");
   const boardMessage = document.querySelector("#board-message");
+  const announcement = document.querySelector("#board-announcement");
+  const announcementPlaque = announcement.querySelector(".announcement-plaque");
+  const announcementTitle = document.querySelector("#announcement-title");
+  const announcementSubtitle = document.querySelector("#announcement-subtitle");
+  const gameAnnouncer = document.querySelector("#game-announcer");
+  const moveOnOption = document.querySelector("#move-on-option");
   const selectionNote = document.querySelector("#selection-note");
   const speedButtons = [...document.querySelectorAll(".speed-button")];
 
@@ -75,6 +81,10 @@
   let simulationAccumulator = 0;
   let pointer = null;
   let selectedTower = "small";
+  let lastAnnouncedState = null;
+  let lastMessage = null;
+  let announcementTimer;
+  let announcementExitSoundTimer;
   const audio = new window.TowerDefenceAudio();
 
   function resetGame() {
@@ -83,6 +93,8 @@
     simulationAccumulator = 0;
     selectedTower = "small";
     pointer = null;
+    lastAnnouncedState = null;
+    lastMessage = null;
     setSelectedTower("small");
     setGameSpeed(1);
     render();
@@ -114,6 +126,32 @@
     simulation.drainEvents().forEach(({ name, delay }) => audio.play(name, delay));
   }
 
+  function updateAnnouncementTravel() {
+    const distance = (announcement.offsetWidth + announcementPlaque.offsetWidth) / 2 + 2;
+    announcement.style.setProperty("--announcement-travel", `${distance}px`);
+  }
+
+  function showAnnouncement(title, subtitle = "") {
+    clearTimeout(announcementTimer);
+    clearTimeout(announcementExitSoundTimer);
+    const duration = subtitle ? 3000 : title.length > 18 ? 2700 : 2300;
+    announcementTitle.textContent = title;
+    announcementSubtitle.textContent = subtitle;
+    announcementSubtitle.hidden = !subtitle;
+    gameAnnouncer.textContent = subtitle ? `${title} ${subtitle}` : title;
+    announcement.style.setProperty("--announcement-duration", `${duration}ms`);
+    announcement.hidden = false;
+    announcement.classList.remove("is-visible");
+    updateAnnouncementTravel();
+    announcement.classList.add("is-visible");
+    audio.play("announcementSpin");
+    announcementExitSoundTimer = setTimeout(() => audio.play("announcementSpin"), duration * 0.82);
+    announcementTimer = setTimeout(() => {
+      announcement.hidden = true;
+      announcement.classList.remove("is-visible");
+    }, duration);
+  }
+
   function getPlacementPreview() {
     if (!pointer || !selectedTower || game.gameState === "over") return null;
     const x = Math.round(pointer.x / grid) * grid;
@@ -137,10 +175,32 @@
   }
 
   function updateInterface() {
+    const stateKey = `${game.gameState}:${game.wave}`;
+    if (stateKey !== lastAnnouncedState) {
+      if (game.gameState === "ready") {
+        showAnnouncement("Welcome to Tower Defence");
+      } else if (game.gameState === "playing") {
+        showAnnouncement(`Wave ${game.wave}`);
+      } else if (game.gameState === "between") {
+        if (game.wave === 20) {
+          showAnnouncement("Level Cleared!", "Continue or move on!");
+        } else {
+          showAnnouncement(game.wave % 5 === 0 ? `${game.wave} Waves Cleared!` : "Wave Cleared");
+        }
+      } else if (game.gameState === "over") {
+        showAnnouncement("Game Over");
+      }
+      lastAnnouncedState = stateKey;
+      lastMessage = game.message;
+    } else if (game.message !== lastMessage) {
+      gameAnnouncer.textContent = game.message;
+      lastMessage = game.message;
+    }
     livesDisplay.textContent = String(game.lives);
     coinsDisplay.textContent = String(game.coins);
     waveDisplay.textContent = String(game.wave);
     boardMessage.textContent = game.message;
+    moveOnOption.hidden = game.gameState !== "between" || game.wave !== 20;
     towerCards.forEach((card) => {
       card.classList.toggle("unaffordable", game.coins < towers[card.dataset.tower].price);
     });
@@ -216,6 +276,9 @@
   });
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
+  window.addEventListener("resize", () => {
+    if (!announcement.hidden) updateAnnouncementTravel();
+  });
   canvas.addEventListener("click", (event) => {
     audio.unlock(event);
     const point = canvasPoint(event);

@@ -4,6 +4,8 @@ This repository is an AI experiment: a small browser-based tower-defence game. O
 
 Choose a defence, place it off the road, and start each wave. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
 
+Clearing Wave 20 completes the level; you can continue with Wave 21. Moving on is disabled until another map is available.
+
 Goblin colors change for each level through level 11, the highest level reached by Wave 20; levels beyond that cycle the palette.
 
 Game definitions live in `definitions.js`; `simulation.js` runs the deterministic gameplay independently of the interface. `game.js` connects the simulation to the controls, `graphics.js` renders the board, and `audio.js` supplies synthesized cues. The game itself requires no build step or dependencies.

@@ -31,9 +31,16 @@
           <canvas id="board" width="900" height="560" aria-label="Game board. Select a tower, then click an empty tile to place it.">
             Your browser does not support canvas.
           </canvas>
-          <div class="board-message" id="board-message" role="status" aria-live="polite">
+          <div class="board-announcement" id="board-announcement" aria-hidden="true" hidden>
+            <div class="announcement-plaque">
+              <span class="announcement-title" id="announcement-title"></span>
+              <span class="announcement-subtitle" id="announcement-subtitle" hidden></span>
+            </div>
+          </div>
+          <div class="board-message" id="board-message">
             Choose a tower, place your defences, then start the first wave.
           </div>
+          <div class="screen-reader-only" id="game-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
         </div>
 
         <aside class="sidebar">
@@ -82,6 +89,10 @@
               </div>
             </div>
             <button class="primary-button" id="wave-button" type="button">Start first wave</button>
+            <div id="move-on-option" hidden>
+              <button class="move-on-button" type="button" disabled aria-describedby="move-on-note">Move on</button>
+              <p class="move-on-note" id="move-on-note">The next map is not available yet.</p>
+            </div>
             <button class="reset-button" id="reset-button" type="button">Reset game</button>
           </section>
 

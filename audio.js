@@ -3,6 +3,7 @@
 (() => {
   const audioSequences = {
     towerFire: [{ frequency: 760, offset: 0, duration: 0.035, volume: 0.008, type: "triangle" }],
+    announcementSpin: [{ frequency: 280, endFrequency: 760, offset: 0, duration: 0.32, volume: 0.012, type: "sine" }],
     waveStart: [
       { frequency: 440, offset: 0, duration: 0.1, volume: 0.035, type: "sine" },
       { frequency: 660, offset: 0.1, duration: 0.13, volume: 0.035, type: "sine" },
@@ -24,6 +25,8 @@
       this.context = null;
       this.unavailable = false;
       this.lastTowerFireSoundAt = -Infinity;
+      this.spinSources = new Set();
+      this.spinGeneration = 0;
     }
 
     _getContext() {
@@ -52,8 +55,22 @@
       }
     }
 
+    _cancelSpin() {
+      this.spinGeneration += 1;
+      this.spinSources.forEach((oscillator) => {
+        try {
+          oscillator.stop();
+        } catch {
+          this.unavailable = true;
+        }
+      });
+      this.spinSources.clear();
+    }
+
     play(name, delay = 0) {
       const sequence = audioSequences[name];
+      const isSpin = name === "announcementSpin";
+      if (isSpin) this._cancelSpin();
       if (!sequence || this.unavailable) return;
       if (name === "towerFire") {
         const now = performance.now();
@@ -62,8 +79,11 @@
       }
       const context = this.context;
       if (!context) return;
+      const generation = this.spinGeneration;
+      const requestedAt = performance.now();
 
       const schedule = () => {
+        if (isSpin && (generation !== this.spinGeneration || performance.now() - requestedAt > 200)) return;
         if (context.state !== "running") return;
         try {
           const baseTime = context.currentTime + delay;
@@ -73,11 +93,16 @@
             const startTime = baseTime + note.offset;
             oscillator.type = note.type;
             oscillator.frequency.setValueAtTime(note.frequency, startTime);
+            if (note.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, startTime + note.duration);
             gain.gain.setValueAtTime(0.0001, startTime);
             gain.gain.exponentialRampToValueAtTime(note.volume, startTime + 0.01);
             gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.duration);
             oscillator.connect(gain);
             gain.connect(context.destination);
+            if (isSpin) {
+              this.spinSources.add(oscillator);
+              oscillator.onended = () => this.spinSources.delete(oscillator);
+            }
             oscillator.start(startTime);
             oscillator.stop(startTime + note.duration + 0.01);
           });
