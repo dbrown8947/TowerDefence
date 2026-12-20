@@ -201,7 +201,11 @@ class AnnouncementTest(unittest.TestCase):
         self.assertTrue(page.locator("#board-announcement").is_hidden())
 
     def test_slide_crosses_board_and_replacement_restarts_timer(self):
-        for viewport in ({"width": 1440, "height": 900}, {"width": 390, "height": 844}):
+        for viewport in (
+            {"width": 1920, "height": 1080},
+            {"width": 1440, "height": 900},
+            {"width": 390, "height": 844},
+        ):
             with self.subTest(viewport=viewport):
                 page = self.open_game(viewport=viewport)
                 self.assert_announcement(page, "Welcome to Tower Defence")
@@ -321,6 +325,35 @@ class AnnouncementTest(unittest.TestCase):
                 self.assertGreater(max(abs(f["rotation"]) for f in entry), 0.3)
                 self.assertGreater(max(abs(f["rotation"]) for f in exit_frames), 0.3)
                 self.assertLess(max(abs(f["rotation"]) for f in hold), 0.01)
+
+    def test_announcement_travel_updates_when_board_resizes(self):
+        page = self.open_game(viewport={"width": 1280, "height": 720})
+        page.set_viewport_size({"width": 1920, "height": 1080})
+        page.wait_for_function("""() => {
+          const banner = document.querySelector("#board-announcement");
+          const plaque = banner.querySelector(".announcement-plaque");
+          return document.querySelector("#board").getBoundingClientRect().width > 1450 &&
+            Math.abs(parseFloat(banner.style.getPropertyValue("--announcement-travel")) -
+              (banner.offsetWidth + plaque.offsetWidth) / 2 - 2) < 0.01;
+        }""")
+        positions = page.evaluate("""() => {
+          const board = document.querySelector(".board-wrap").getBoundingClientRect();
+          const banner = document.querySelector("#board-announcement");
+          const plaque = banner.querySelector(".announcement-plaque");
+          const slide = banner.getAnimations()[0];
+          const spin = plaque.getAnimations()[0];
+          slide.pause();
+          spin.pause();
+          function position(time) {
+            slide.currentTime = time;
+            spin.currentTime = time;
+            const rect = plaque.getBoundingClientRect();
+            return {left: rect.left, right: rect.right};
+          }
+          return {left: board.left, right: board.right, start: position(0), end: position(2700)};
+        }""")
+        self.assertLessEqual(positions["start"]["right"], positions["left"] + 2)
+        self.assertGreaterEqual(positions["end"]["left"], positions["right"] - 2)
 
     def test_level_clear_controls_remain_after_announcement(self):
         page = self.open_game(reduced_motion="reduce")

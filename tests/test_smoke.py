@@ -8,6 +8,59 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_board_expands_when_viewport_allows_and_preserves_placement(self):
+        sizes = [
+            (320, 844, 280), (390, 844, 350), (768, 1024, 440),
+            (1024, 768, 630), (1280, 720, 870), (1440, 900, 1020),
+            (1920, 1080, 1450), (2560, 1440, 1750), (2560, 720, 960),
+        ]
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height, minimum_board_width in sizes:
+                    with self.subTest(width=width, height=height):
+                        page = browser.new_page(viewport={"width": width, "height": height})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) {
+                              Simulation = class extends Base {
+                                constructor(...args) {
+                                  super(...args);
+                                  window.testSimulation = this;
+                                }
+                              };
+                            },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        board = page.locator("#board")
+                        size = board.bounding_box()
+                        self.assertGreaterEqual(size["width"], minimum_board_width)
+                        if width == 2560 and height == 720:
+                            self.assertLess(size["width"], 980)
+                        self.assertLessEqual(size["y"] + size["height"], height)
+                        self.assertEqual(
+                            page.evaluate("document.documentElement.scrollWidth"),
+                            page.evaluate("document.documentElement.clientWidth"),
+                        )
+                        self.assertEqual(board.get_attribute("width"), "900")
+                        self.assertEqual(board.get_attribute("height"), "560")
+                        page.locator('[data-tower="small"]').click()
+                        board.click(position={
+                            "x": size["width"] * 160 / 900,
+                            "y": size["height"] * 200 / 560,
+                        })
+                        tower = page.evaluate("window.testSimulation.state.towers[0]")
+                        self.assertEqual((tower["x"], tower["y"], tower["type"]), (160, 200, "small"))
+                        self.assertEqual(page.locator("#coins").inner_text(), "70")
+                        self.assertTrue(page.locator("#wave-button").is_visible())
+                        page.close()
+            finally:
+                browser.close()
+
     def test_narrow_layout_and_controls(self):
         errors = []
         with sync_playwright() as playwright:

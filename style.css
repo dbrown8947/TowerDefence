@@ -31,7 +31,8 @@ button:focus-visible, a:focus-visible {
 }
 
 .game-shell {
-  width: min(1380px, 100%);
+  /* Reserve 150px vertically and 414px for the sidebar, gap, and shell padding. */
+  width: min(100%, 2200px, max(1380px, calc(160.714vh + 173px)));
   margin: 0 auto;
   padding: 28px clamp(16px, 3.2vw, 48px) 34px;
 }
