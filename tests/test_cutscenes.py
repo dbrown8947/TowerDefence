@@ -87,6 +87,33 @@ class CutsceneTest(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertNotEqual(transform, element.evaluate("node => getComputedStyle(node).transform"))
 
+    def test_move_on_after_defeat_requires_clearing_wave_twenty(self):
+        for wave, eligible in ((20, False), (21, True)):
+            with self.subTest(wave=wave):
+                page = self.open_game((ROOT / "index.html").as_uri())
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""wave => {
+                  const sim = window.testSimulation;
+                  Object.assign(sim.state, {wave, lives: 1, gameState: 'playing', spawnRemaining: 0,
+                    enemies: [{distance: sim.totalPathLength, hp: 1, maxHp: 1, level: 1,
+                      radius: 12, speed: 0, burnEffects: []}]});
+                  sim.update(1 / 60);
+                }""", wave)
+                self.scene(page, "defeat")
+                page.locator("#cutscene-skip").click()
+                page.wait_for_function("document.querySelector('#wave-title').textContent === 'Game over'")
+                self.assertEqual(page.locator("#move-on-option").is_visible(), eligible)
+                if eligible:
+                    page.locator(".move-on-button").click()
+                    self.scene(page, "stonehold")
+                    page.locator("#cutscene-skip").click()
+                    self.assertIn("MAP 2", page.locator("#map-name").inner_text())
+                else:
+                    page.evaluate("document.querySelector('.move-on-button').click()")
+                    self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+                    self.assertIn("MAP 1", page.locator("#map-name").inner_text())
+                page.close()
+
     def test_story_order_transition_continue_victory_and_defeat(self):
         page = self.open_game((ROOT / "index.html").as_uri())
         self.scene(page, "opening")

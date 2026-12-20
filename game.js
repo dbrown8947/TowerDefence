@@ -390,7 +390,7 @@
     livesDisplay.textContent = String(game.lives);
     coinsDisplay.textContent = String(game.coins);
     waveDisplay.textContent = String(game.wave);
-    moveOnOption.hidden = game.gameState !== "between" || game.wave < 20;
+    moveOnOption.hidden = !canMoveOn();
     moveOnButton.disabled = mapIndex + 1 >= maps.length;
     moveOnNote.textContent = moveOnButton.disabled
       ? "The next map is not available yet."
@@ -520,8 +520,13 @@
     playSimulationEvents();
     updateInterface();
   });
+  function canMoveOn() {
+    return (game.gameState === "between" && game.wave >= 20) ||
+      (game.gameState === "over" && game.wave > 20);
+  }
+
   moveOnButton.addEventListener("click", (event) => {
-    if (activeScene || game.gameState !== "between" || game.wave < 20 || mapIndex + 1 >= maps.length) return;
+    if (activeScene || !canMoveOn() || mapIndex + 1 >= maps.length) return;
     audio.unlock(event);
     showScene(mapIndex === 0 ? "stonehold" : "forge", () => {
       mapIndex += 1;
