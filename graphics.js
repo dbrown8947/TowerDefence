@@ -16,10 +16,15 @@
       const observedProjectiles = new WeakSet();
       const towerAttacks = new Map();
       const attackDuration = 260;
+      const damageDuration = 0.65;
+      const damageOffsets = [0, -1, 1, -2, 2];
+      let damageEffects = [];
       const pathSegments = path.slice(1).map((point, index) => {
         const dx = point.x - path[index].x;
         const dy = point.y - path[index].y;
-        return { length: Math.hypot(dx, dy), facing: Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0 };
+        const facing = Math.abs(dx) > Math.abs(dy)
+          ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
+        return { length: Math.hypot(dx, dy), facing };
       });
 
       function goblinFacing(distance) {
@@ -34,19 +39,51 @@
         return `${tower.type}:${tower.x}:${tower.y}`;
       }
 
+      function canvasScale() {
+        return canvas.getBoundingClientRect().width / width || 1;
+      }
+
       this.observeProjectiles = (projectiles, time) => {
         const shots = new Map();
+        let spacing;
+        let rise;
         projectiles.forEach((projectile) => {
           if (observedProjectiles.has(projectile)) return;
           observedProjectiles.add(projectile);
           const key = towerKey(projectile);
           if (!shots.has(key)) shots.set(key, []);
           shots.get(key).push(Math.atan2(projectile.targetY - projectile.y, projectile.targetX - projectile.x));
+          if (spacing === undefined) {
+            const scale = canvasScale();
+            spacing = Math.max(22, 18 / scale);
+            rise = Math.max(18, 12 / scale);
+          }
+          const positions = damageOffsets.map((offset) =>
+            Math.max(spacing / 2, Math.min(width - spacing / 2, projectile.targetX + offset * spacing)));
+          const y = projectile.targetY - 25;
+          const x = positions.find((candidate) => damageEffects.every((effect) =>
+            Math.abs(effect.x - candidate) >= spacing ||
+            Math.abs(effect.y - effect.age / damageDuration * rise - y) >= spacing
+          )) ?? positions[positions.length - 1];
+          damageEffects.push({
+            x,
+            y,
+            damage: projectile.damage,
+            age: 0,
+          });
         });
         shots.forEach((angles, key) => towerAttacks.set(key, { angles, time }));
       };
 
-      this.clearAnimations = () => towerAttacks.clear();
+      this.advanceAnimations = (delta) => {
+        damageEffects.forEach((effect) => { effect.age += delta; });
+        damageEffects = damageEffects.filter((effect) => effect.age < damageDuration);
+      };
+
+      this.clearAnimations = () => {
+        towerAttacks.clear();
+        damageEffects = [];
+      };
 
       function towerPose(tower, time) {
         const attack = towerAttacks.get(towerKey(tower));
@@ -472,7 +509,7 @@
         ctx.stroke();
       }
 
-      function drawGoblin(enemy, x, y, appearance) {
+      function drawGoblin(enemy, x, y, appearance, rear = false) {
         const { body: color, armor, helmet } = appearance;
         const r = enemy.radius;
         const tier = Math.min(enemy.level, 3);
@@ -519,21 +556,23 @@
           [x - r * 0.31, y - r * 0.12], [x - r * 0.55, y - r * 0.34],
         ], color);
 
-        ctx.fillStyle = "#f4e3bf";
-        ctx.fillRect(x - r * 0.32, y - r * 0.58, r * 0.2, r * 0.17);
-        ctx.fillRect(x + r * 0.12, y - r * 0.58, r * 0.2, r * 0.17);
-        ctx.fillStyle = "#302a23";
-        ctx.fillRect(x - r * 0.24, y - r * 0.56, r * 0.09, r * 0.16);
-        ctx.fillRect(x + r * 0.2, y - r * 0.56, r * 0.09, r * 0.16);
-        ctx.fillRect(x - r * 0.17, y - r * 0.3, r * 0.34, r * 0.09);
-        drawGoblinPolygon([
-          [x - r * 0.3, y - r * 0.27], [x - r * 0.15, y - r * 0.27],
-          [x - r * 0.22, y - r * 0.08],
-        ], "#f5e9c8");
-        drawGoblinPolygon([
-          [x + r * 0.3, y - r * 0.27], [x + r * 0.15, y - r * 0.27],
-          [x + r * 0.22, y - r * 0.08],
-        ], "#f5e9c8");
+        if (!rear) {
+          ctx.fillStyle = "#f4e3bf";
+          ctx.fillRect(x - r * 0.32, y - r * 0.58, r * 0.2, r * 0.17);
+          ctx.fillRect(x + r * 0.12, y - r * 0.58, r * 0.2, r * 0.17);
+          ctx.fillStyle = "#302a23";
+          ctx.fillRect(x - r * 0.24, y - r * 0.56, r * 0.09, r * 0.16);
+          ctx.fillRect(x + r * 0.2, y - r * 0.56, r * 0.09, r * 0.16);
+          ctx.fillRect(x - r * 0.17, y - r * 0.3, r * 0.34, r * 0.09);
+          drawGoblinPolygon([
+            [x - r * 0.3, y - r * 0.27], [x - r * 0.15, y - r * 0.27],
+            [x - r * 0.22, y - r * 0.08],
+          ], "#f5e9c8");
+          drawGoblinPolygon([
+            [x + r * 0.3, y - r * 0.27], [x + r * 0.15, y - r * 0.27],
+            [x + r * 0.22, y - r * 0.08],
+          ], "#f5e9c8");
+        }
 
         if (tier === 1) {
           ctx.fillStyle = "#513a2b";
@@ -565,6 +604,29 @@
           ctx.fillRect(x - r * 0.47, y - r * 0.7, r * 0.94, r * 0.1);
         }
 
+        if (rear) {
+          if (tier === 1) {
+            drawGoblinPolygon([
+              [x - r * 0.39, y - r * 0.8], [x + r * 0.39, y - r * 0.8],
+              [x + r * 0.38, y - r * 0.48], [x + r * 0.15, y - r * 0.4],
+              [x - r * 0.08, y - r * 0.49], [x - r * 0.36, y - r * 0.42],
+            ], "#513a2b");
+          } else {
+            drawGoblinPolygon([
+              [x - r * 0.42, y - r * 0.72], [x + r * 0.42, y - r * 0.72],
+              [x + r * 0.4, y - r * 0.34], [x + r * 0.27, y - r * 0.23],
+              [x - r * 0.27, y - r * 0.23], [x - r * 0.4, y - r * 0.34],
+            ], helmet);
+            ctx.fillStyle = "#d4b366";
+            ctx.fillRect(x - r * 0.32, y - r * 0.57, r * 0.64, r * 0.07);
+          }
+          ctx.strokeStyle = "#ae8655";
+          ctx.lineWidth = r * 0.12;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 0.3, y - r * 0.04);
+          ctx.lineTo(x + r * 0.3, y + r * 0.48);
+          ctx.stroke();
+        }
         ctx.fillStyle = armor;
         ctx.fillRect(x - r * 0.4, y + r * 0.08, r * 0.8, r * 0.18);
         ctx.fillStyle = "#d4b366";
@@ -587,10 +649,19 @@
         ctx.translate(x, y);
         ctx.scale(facing, 1);
         ctx.translate(0, -Math.abs(stride) * r * 0.1);
-        ctx.fillStyle = "#493729";
-        ctx.fillRect(r * (-0.75 + stride * 0.26), r * (0.62 - Math.max(0, stride) * 0.1), r * 0.45, r * 0.38);
-        ctx.fillStyle = "#76513a";
-        ctx.fillRect(r * (0.33 - stride * 0.26), r * (0.62 - Math.max(0, -stride) * 0.1), r * 0.47, r * 0.38);
+        const drawLeg = (hip, foot, lift, color) => {
+          const ankleY = r * (0.9 - lift * 0.14);
+          drawGoblinPolygon([
+            [r * (hip - 0.1), r * 0.39], [r * (hip + 0.1), r * 0.39],
+            [r * (foot + 0.08), ankleY - r * 0.12],
+            [r * (foot + 0.28), ankleY - r * 0.07],
+            [r * (foot + 0.3), ankleY + r * 0.04],
+            [r * (foot - 0.13), ankleY + r * 0.04],
+            [r * (foot - 0.15), ankleY - r * 0.12],
+          ], color);
+        };
+        drawLeg(-0.2, -0.2 + stride * 0.3, Math.max(0, stride), "#493729");
+        drawLeg(0.08, 0.08 - stride * 0.3, Math.max(0, -stride), "#76513a");
         drawGoblinPolygon([
           [-r * 0.5, -r * 0.16], [r * 0.31, -r * 0.18],
           [r * 0.48, r * 0.1], [r * 0.4, r * 0.52],
@@ -652,8 +723,8 @@
         ctx.save();
         const appearance = goblinAppearanceForLevel(enemy.level);
         const facing = goblinFacing(enemy.distance);
-        if (facing === 0) drawGoblin(enemy, x, y, appearance);
-        else drawGoblinSide(enemy, x, y, appearance, facing);
+        if (facing === "up" || facing === "down") drawGoblin(enemy, x, y, appearance, facing === "up");
+        else drawGoblinSide(enemy, x, y, appearance, facing === "left" ? -1 : 1);
 
         const barWidth = 26;
         const barY = y - enemy.radius - 9;
@@ -662,14 +733,29 @@
         ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
         ctx.fillRect(x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp) / enemy.maxHp, 4);
 
-        const levelWidth = Math.max(11, String(enemy.level).length * 5 + 2);
-        ctx.fillStyle = "#352c24";
-        ctx.fillRect(x - levelWidth / 2, y + enemy.radius * 0.08, levelWidth, 9);
-        ctx.fillStyle = "#fff2d6";
-        ctx.font = "700 7px ui-monospace, monospace";
+        ctx.restore();
+      }
+
+      function drawDamageEffects() {
+        if (damageEffects.length === 0) return;
+        const scale = canvasScale();
+        const fontSize = Math.max(14, 11 / scale);
+        const rise = Math.max(18, 12 / scale);
+        ctx.save();
+        ctx.font = `bold ${fontSize}px ui-monospace, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(enemy.level), x, y + enemy.radius * 0.08 + 4.5);
+        ctx.lineWidth = Math.max(3, 2 / scale);
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#302419";
+        ctx.fillStyle = "#ffe4a0";
+        damageEffects.forEach((effect) => {
+          const progress = effect.age / damageDuration;
+          const y = effect.y - Math.max(0, fontSize - 14) * 0.55 - progress * rise;
+          ctx.globalAlpha = 1 - progress;
+          ctx.strokeText(`-${effect.damage}`, effect.x, y);
+          ctx.fillText(`-${effect.damage}`, effect.x, y);
+        });
         ctx.restore();
       }
 
@@ -759,6 +845,7 @@
         placedTowers.forEach((tower) => drawTower(tower, time));
         enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
         drawProjectiles(projectiles);
+        drawDamageEffects();
         if (placementPreview) drawPlacementPreview(placementPreview);
       };
 

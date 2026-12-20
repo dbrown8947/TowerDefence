@@ -250,6 +250,90 @@ class AnnouncementTest(unittest.TestCase):
         self.assertLess(advances[0], advances[1])
         self.assertLess(advances[1], advances[2])
 
+    def test_lethal_damage_text_fades_at_each_game_speed_and_reset_clears_it(self):
+        counts = []
+        for speed in (1, 2.5, 5):
+            with self.subTest(speed=speed):
+                page = self.open_game(manual_frames=True)
+                result = page.evaluate("""speed => {
+                  const context = document.querySelector("#board").getContext("2d");
+                  const original = context.fillText.bind(context);
+                  let texts = [];
+                  context.fillText = (value, x, y) => {
+                    if (value.startsWith("-")) texts.push({value, y, alpha: context.globalAlpha});
+                    original(value, x, y);
+                  };
+                  const sim = window.testSimulation;
+                  Object.assign(sim.state, {
+                    gameState: "playing", spawnRemaining: 1, spawnTimer: 100, simulationSpeed: speed,
+                    towers: [{x: 160, y: 200, type: "small", cooldown: 0}],
+                    enemies: [{id: "lethal", level: 1, hp: 1, maxHp: 1, speed: 0, radius: 12, distance: 180}],
+                  });
+                  window.nextFrame(1000);
+                  const frames = [];
+                  for (let i = 1; i <= 16; i++) {
+                    texts = [];
+                    window.nextFrame(1000 + i * 50);
+                    frames.push(texts.slice());
+                  }
+                  sim.state.towers[0].cooldown = 0;
+                  sim.state.enemies = [
+                    {id: "again", level: 1, hp: 1, maxHp: 1, speed: 0, radius: 12, distance: 180},
+                  ];
+                  texts = [];
+                  window.nextFrame(1850);
+                  const beforeReset = texts.slice();
+                  texts = [];
+                  document.querySelector("#reset-button").click();
+                  return {frames, beforeReset, afterReset: texts};
+                }""", speed)
+                visible = [frame[0] for frame in result["frames"] if frame]
+                self.assertGreater(len(visible), 1)
+                self.assertTrue(all(item["value"] == "-1" for item in visible))
+                self.assertLess(visible[-1]["y"], visible[0]["y"])
+                self.assertLess(visible[-1]["alpha"], visible[0]["alpha"])
+                self.assertEqual(result["frames"][-1], [])
+                self.assertEqual([item["value"] for item in result["beforeReset"]], ["-1"])
+                self.assertEqual(result["afterReset"], [])
+                counts.append(len(visible))
+        self.assertGreater(counts[0], counts[1])
+        self.assertGreater(counts[1], counts[2])
+
+    def test_simultaneous_damage_text_is_readable_at_desktop_and_mobile_sizes(self):
+        for width, height in ((320, 844), (1440, 900)):
+            with self.subTest(width=width):
+                page = self.open_game(manual_frames=True, viewport={"width": width, "height": height})
+                result = page.evaluate("""() => {
+                  const board = document.querySelector("#board");
+                  const context = board.getContext("2d");
+                  const original = context.fillText.bind(context);
+                  const texts = [];
+                  context.fillText = (value, x, y) => {
+                    if (value.startsWith("-")) texts.push({
+                      value, x, width: context.measureText(value).width, lineWidth: context.lineWidth,
+                      fontSize: parseFloat(context.font.match(/[\\d.]+px/)[0]),
+                    });
+                    original(value, x, y);
+                  };
+                  Object.assign(window.testSimulation.state, {
+                    gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+                    towers: [{x: 160, y: 200, type: "small", cooldown: 0},
+                             {x: 160, y: 200, type: "tall", cooldown: 0}],
+                    enemies: [{id: "target", level: 3, hp: 10, maxHp: 10,
+                               speed: 0, radius: 14, distance: 180}],
+                  });
+                  window.nextFrame(1000);
+                  window.nextFrame(1050);
+                  return {texts, scale: board.getBoundingClientRect().width / board.width};
+                }""")
+                self.assertEqual([text["value"] for text in result["texts"]], ["-1", "-3"])
+                self.assertGreaterEqual(result["texts"][0]["fontSize"] * result["scale"], 10.99)
+                first, second = result["texts"]
+                self.assertGreaterEqual(
+                    abs(first["x"] - second["x"]),
+                    (first["width"] + second["width"]) / 2 + first["lineWidth"],
+                )
+
     def test_mobile_reduced_motion_and_nonblocking_board(self):
         page = self.open_game(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
         self.assert_announcement(page, "Welcome to Tower Defence")

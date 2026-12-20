@@ -21,6 +21,7 @@ class GraphicsTest(unittest.TestCase):
     def setUp(self):
         self.page = self.browser.new_page()
         self.page.add_script_tag(path=str(ROOT / "definitions.js"))
+        self.page.add_script_tag(path=str(ROOT / "simulation.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics.js"))
         self.page.evaluate("""() => {
           const canvas = document.createElement("canvas");
@@ -53,7 +54,7 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
-    def test_goblin_stride_follows_distance_and_preserves_labels(self):
+    def test_goblin_stride_follows_distance_and_preserves_health_bars(self):
         results = self.page.evaluate("""() => {
           return Array.from({length: 11}, (_, i) => {
             const enemy = {level: i + 1, hp: 3, maxHp: 4, radius: 14, distance: 6};
@@ -63,7 +64,6 @@ class GraphicsTest(unittest.TestCase):
               return {
                 body: pixels(380, 180, 40, 35),
                 health: pixels(387, 177, 26, 4),
-                label: pixels(395, 202, 10, 8),
               };
             }
             const left = sample(6), right = sample(18), repeated = sample(30);
@@ -71,14 +71,13 @@ class GraphicsTest(unittest.TestCase):
               stride: difference(left.body, right.body),
               repeated: difference(left.body, repeated.body),
               health: difference(left.health, right.health),
-              label: difference(left.label, right.label),
             };
           });
         }""")
         for level, result in enumerate(results, 1):
             with self.subTest(level=level):
                 self.assertGreater(result["stride"], 1000)
-                self.assertEqual((result["repeated"], result["health"], result["label"]), (0, 0, 0))
+                self.assertEqual((result["repeated"], result["health"]), (0, 0))
 
     def test_goblins_face_the_current_segment_through_turns(self):
         result = self.page.evaluate("""() => {
@@ -99,24 +98,25 @@ class GraphicsTest(unittest.TestCase):
           function sample(distance) {
             enemy.distance = distance;
             drawScene([], [enemy], 1000);
-            return {body: pixels(380, 180, 40, 35),
-                    health: pixels(387, 177, 26, 4), label: pixels(395, 202, 10, 8)};
+            return {body: pixels(380, 180, 40, 35), health: pixels(387, 177, 26, 4)};
           }
           const right = sample(6), down = sample(246), up = sample(630), left = sample(1302);
+          const otherDown = sample(1014), otherUp = sample(654);
           return {
             facings, sideDifference: difference(right.body, left.body),
             frontDifference: difference(right.body, down.body),
             verticalDifference: difference(down.body, up.body),
+            matchingDown: difference(down.body, otherDown.body),
+            matchingUp: difference(up.body, otherUp.body),
             healthDifferences: [down, up, left].map(image => difference(right.health, image.health)),
-            labelDifferences: [down, up, left].map(image => difference(right.label, image.label)),
           };
         }""")
         self.assertEqual(result["facings"], [1, 1, 1, 0, 0, 1, 0, 1, 0, 0, -1, -1, 0, 1, 1, 1])
         self.assertGreater(result["sideDifference"], 1000)
         self.assertGreater(result["frontDifference"], 1000)
-        self.assertEqual(result["verticalDifference"], 0)
+        self.assertGreater(result["verticalDifference"], 1000)
+        self.assertEqual((result["matchingDown"], result["matchingUp"]), (0, 0))
         self.assertEqual(result["healthDifferences"], [0, 0, 0])
-        self.assertEqual(result["labelDifferences"], [0, 0, 0])
 
     def test_running_feet_alternate_on_both_horizontal_segments(self):
         differences = self.page.evaluate("""() => {
@@ -131,6 +131,111 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertTrue(all(change > 500 for change in differences))
 
+    def test_upward_turns_show_rear_without_eyes(self):
+        counts = self.page.evaluate("""() => {
+          const context = graphicsContext;
+          const original = context.fillRect.bind(context);
+          let eyes = 0;
+          context.fillRect = (x, y, width, height) => {
+            if (context.fillStyle === "#f4e3bf") eyes++;
+            original(x, y, width, height);
+          };
+          return [236, 236.01, 616, 616.01, 740, 740.01,
+                  1470, 1470.01, 1562, 1562.01].map(distance => {
+            eyes = 0;
+            drawScene([], [{level: 3, hp: 3, maxHp: 4, radius: 14, distance}], 1000);
+            return eyes;
+          });
+        }""")
+        self.assertEqual(counts, [1, 2, 1, 0, 0, 1, 1, 2, 2, 1])
+
+    def test_rear_running_animation_preserves_all_appearances(self):
+        results = self.page.evaluate("""() => Array.from({length: 11}, (_, i) => {
+          const enemy = {level: i + 1, hp: 3, maxHp: 4, radius: 14, distance: 630};
+          function sample(distance) {
+            enemy.distance = distance;
+            drawScene([], [enemy], 1000);
+            return {body: pixels(380, 180, 40, 35), health: pixels(387, 177, 26, 4)};
+          }
+          const first = sample(630), second = sample(642), repeated = sample(654);
+          return {stride: difference(first.body, second.body),
+                  repeated: difference(first.body, repeated.body),
+                  health: difference(first.health, second.health)};
+        })""")
+        for level, result in enumerate(results, 1):
+            with self.subTest(level=level):
+                self.assertGreater(result["stride"], 1000)
+                self.assertEqual((result["repeated"], result["health"]), (0, 0))
+
+    def test_levels_are_not_drawn_on_goblins(self):
+        labels = self.page.evaluate("""() => {
+          const text = [];
+          const original = graphicsContext.fillText.bind(graphicsContext);
+          graphicsContext.fillText = (value, ...args) => { text.push(value); original(value, ...args); };
+          for (const distance of [6, 246, 630, 1302]) {
+            drawScene([], [{level: 11, hp: 3, maxHp: 4, radius: 14, distance}], 1000);
+          }
+          return text;
+        }""")
+        self.assertEqual(labels, ["IN", "OUT"] * 4)
+
+    def test_damage_text_covers_lethal_and_multi_target_hits_and_expires(self):
+        result = self.page.evaluate("""() => {
+          const sim = new TowerDefenceSimulation({
+            width: 300, height: 300, grid: 40, roadWidth: 63,
+            path: [{x: 0, y: 80}, {x: 200, y: 80}],
+          });
+          Object.assign(sim.state, {
+            gameState: "playing", wave: 1, spawnRemaining: 0,
+            towers: [{x: 80, y: 160, type: "tall", cooldown: 0},
+                     {x: 80, y: 160, type: "wide", cooldown: 0}],
+            enemies: [50, 80, 100].map((distance, i) => ({
+              id: String(i), level: 1, hp: i === 2 ? 1 : 4, maxHp: 4, speed: 0,
+              radius: 12, distance,
+            })),
+          });
+          sim.update(1 / 60);
+          const shots = sim.state.projectiles;
+          testGraphics.observeProjectiles(shots, 1000);
+          testGraphics.observeProjectiles(shots, 1000);
+          const texts = [];
+          const original = graphicsContext.fillText.bind(graphicsContext);
+          graphicsContext.fillText = (value, x, y) => {
+            if (value.startsWith("-")) texts.push({value, x, y, alpha: graphicsContext.globalAlpha});
+            original(value, x, y);
+          };
+          function sample() {
+            texts.length = 0;
+            drawScene([], [], 1000);
+            return texts.slice();
+          }
+          const initial = sample();
+          testGraphics.advanceAnimations(0.3);
+          const rising = sample();
+          testGraphics.advanceAnimations(0.36);
+          const expired = sample();
+          const another = {x: 80, y: 160, type: "small", damage: 1, targetX: 100, targetY: 80};
+          testGraphics.observeProjectiles([another], 1000);
+          const beforeReset = sample();
+          testGraphics.clearAnimations();
+          return {
+            initial, rising, expired, beforeReset, afterReset: sample(),
+            enemies: sim.state.enemies.map(enemy => ({id: enemy.id, hp: enemy.hp})),
+            kills: sim.state.kills, damages: shots.map(shot => shot.damage),
+          };
+        }""")
+        self.assertEqual(result["damages"], [3, 1, 1])
+        self.assertEqual(result["enemies"], [{"id": "0", "hp": 3}, {"id": "1", "hp": 3}])
+        self.assertEqual(result["kills"], 1)
+        self.assertEqual([item["value"] for item in result["initial"]], ["-3", "-1", "-1"])
+        self.assertEqual([item["x"] for item in result["initial"]], [100, 58, 28])
+        for start, later in zip(result["initial"], result["rising"]):
+            self.assertLess(later["y"], start["y"])
+            self.assertLess(later["alpha"], start["alpha"])
+        self.assertEqual(result["expired"], [])
+        self.assertEqual(len(result["beforeReset"]), 1)
+        self.assertEqual(result["afterReset"], [])
+
     def test_tower_reactions_aim_at_actual_projectile_targets(self):
         results = self.page.evaluate("""() => {
           const context = graphicsContext;
@@ -142,8 +247,8 @@ class GraphicsTest(unittest.TestCase):
           for (const type of ["small", "fast", "tall", "wide"]) {
             testGraphics.clearAnimations();
             const tower = {x: 400, y: 200, type, cooldown: 0};
-            const projectiles = [{x: 400, y: 200, type, targetX: 400, targetY: 100}];
-            if (type === "wide") projectiles.push({x: 400, y: 200, type, targetX: 300, targetY: 200});
+            const projectiles = [{x: 400, y: 200, type, damage: 1, targetX: 400, targetY: 100}];
+            if (type === "wide") projectiles.push({x: 400, y: 200, type, damage: 1, targetX: 300, targetY: 200});
             drawScene([tower], [], 1000);
             const before = pixels(375, 175, 50, 50);
             drawScene([tower], [], 1600);

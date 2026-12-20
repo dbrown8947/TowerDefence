@@ -243,6 +243,7 @@
     simulationAccumulator += delta * game.simulationSpeed;
     while (simulationAccumulator >= simulationStep) {
       simulation.update(simulationStep);
+      graphics.advanceAnimations(simulationStep);
       // Capture shots that may expire before the next rendered frame.
       graphics.observeProjectiles(game.projectiles, timestamp);
       playSimulationEvents();

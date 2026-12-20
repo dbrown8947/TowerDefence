@@ -143,7 +143,7 @@
         enemy.hp -= definition.damage;
         game.projectiles.push({
           x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
-          color: definition.color, type: tower.type, life: 0.16, maxLife: 0.16,
+          color: definition.color, type: tower.type, damage: definition.damage, life: 0.16, maxLife: 0.16,
         });
       });
       this.events.push({ name: "towerFire", towerType: tower.type });
