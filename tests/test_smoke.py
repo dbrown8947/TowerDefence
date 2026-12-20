@@ -31,6 +31,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         self.assertEqual(page.locator(".tower-card").evaluate_all(
                             "cards => cards.map(card => card.dataset.tower)"),
                             ["wide", "fast", "ember", "tall", "small"])
@@ -78,6 +79,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         self.assertEqual(page.locator(".tower-card").count(), 5)
                         page.evaluate("window.testSimulation.state.coins = 110")
                         page.locator('[data-tower="ember"]').click()
@@ -112,6 +114,7 @@ class GameSmokeTest(unittest.TestCase):
                         page.evaluate("window.testSimulation.state.gameState = 'over'")
                         page.wait_for_function("() => document.querySelector('#sell-button').disabled")
                         self.assertTrue(page.locator('[data-priority="first"]').is_disabled())
+                        page.locator("#cutscene-skip").click()
                         page.once("dialog", lambda dialog: dialog.accept())
                         page.locator("#reset-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "100")
@@ -141,6 +144,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.evaluate("window.testSimulation.state.coins = 200")
                         page.locator('[data-tower="wide"]').click()
                         board = page.locator("#board")
@@ -193,6 +197,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.locator('[data-tower="tall"]').click()
                         board = page.locator("#board")
                         box = board.bounding_box()
@@ -245,6 +250,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.locator('[data-tower="fast"]').click()
                         board = page.locator("#board")
                         box = board.bounding_box()
@@ -303,6 +309,7 @@ class GameSmokeTest(unittest.TestCase):
                   });
                 })();""")
                 page.goto((ROOT / "index.html").as_uri())
+                page.evaluate("document.querySelector('#cutscene-skip').click()")
                 page.locator('[data-tower="fast"]').click()
                 board = page.locator("#board")
                 box = board.bounding_box()
@@ -343,6 +350,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.evaluate("window.testSimulation.state.coins = 1000")
                         board = page.locator("#board")
                         def click_board(x, y):
@@ -382,6 +390,7 @@ class GameSmokeTest(unittest.TestCase):
                     with self.subTest(width=width, branch=branch):
                         page = browser.new_page(viewport={"width": width, "height": 900})
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         board = page.locator("#board")
                         def click_board(x, y):
                             box = board.bounding_box()
@@ -450,6 +459,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         board = page.locator("#board")
                         def click_board(x, y):
                             box = board.bounding_box()
@@ -509,6 +519,7 @@ class GameSmokeTest(unittest.TestCase):
                   });
                 })();""")
                 page.goto((ROOT / "index.html").as_uri())
+                page.evaluate("document.querySelector('#cutscene-skip').click()")
                 page.evaluate("window.testSimulation.state.coins = 200")
                 page.locator('[data-tower="wide"]').click()
                 board = page.locator("#board")
@@ -553,6 +564,7 @@ class GameSmokeTest(unittest.TestCase):
                           });
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         board = page.locator("#board")
                         size = board.bounding_box()
                         self.assertGreaterEqual(size["width"], minimum_board_width)
@@ -608,6 +620,7 @@ class GameSmokeTest(unittest.TestCase):
                           };
                         })();""")
                         page.goto((ROOT / "index.html").as_uri())
+                        page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.wait_for_function("() => window.terrainDraw !== undefined")
                         board = page.locator("#board")
                         size = board.bounding_box()
@@ -645,6 +658,7 @@ class GameSmokeTest(unittest.TestCase):
             try:
                 page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
                 page.goto((ROOT / "index.html").as_uri())
+                page.evaluate("document.querySelector('#cutscene-skip').click()")
                 board = page.locator("#board")
                 box = board.bounding_box()
                 point = {"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560}
@@ -671,6 +685,7 @@ class GameSmokeTest(unittest.TestCase):
                 page = browser.new_page(viewport={"width": 390, "height": 844})
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto((ROOT / "index.html").as_uri())
+                page.evaluate("document.querySelector('#cutscene-skip').click()")
                 page.locator('[data-tower="fast"]').click()
                 self.assertEqual(page.locator('[data-tower="fast"]').get_attribute("aria-pressed"), "true")
                 self.assertIn("Gearshot", page.locator("#selection-note").inner_text())
@@ -697,6 +712,7 @@ class GameSmokeTest(unittest.TestCase):
             try:
                 page = browser.new_page()
                 page.goto((ROOT / "index.html").as_uri())
+                page.evaluate("document.querySelector('#cutscene-skip').click()")
                 self.assertEqual(page.locator(".tower-card").evaluate_all(
                     "cards => cards.map(card => card.dataset.tower)"),
                     ["small", "fast", "tall", "ember", "wide"])
@@ -727,6 +743,7 @@ class GameSmokeTest(unittest.TestCase):
                 page = browser.new_page(viewport={"width": 1440, "height": 900})
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto((ROOT / "index.html").as_uri())
+                page.evaluate("document.querySelector('#cutscene-skip').click()")
                 self.assertEqual(page.title(), "Tower Defence")
                 self.assertEqual(page.locator("#lives").inner_text(), "20")
                 self.assertEqual(page.locator("#coins").inner_text(), "100")

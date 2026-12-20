@@ -30,6 +30,17 @@
   const targetButtons = [...document.querySelectorAll("[data-priority]")];
   const sellButton = document.querySelector("#sell-button");
   const speedButtons = [...document.querySelectorAll(".speed-button")];
+  const cutscene = document.querySelector("#cutscene");
+  const cutsceneTitle = document.querySelector("#cutscene-title");
+  const cutsceneSetting = document.querySelector("#cutscene-setting");
+  const cutsceneSpeaker = document.querySelector("#cutscene-speaker");
+  const cutsceneText = document.querySelector("#cutscene-text");
+  const cutsceneProgress = document.querySelector("#cutscene-progress");
+  const cutsceneAudioStatus = document.querySelector("#cutscene-audio-status");
+  const cutsceneAudioRetry = document.querySelector("#cutscene-audio-retry");
+  const cutsceneSound = document.querySelector("#cutscene-sound");
+  const cutsceneNext = document.querySelector("#cutscene-next");
+  const cutsceneSkip = document.querySelector("#cutscene-skip");
 
   const {
     balance: {
@@ -98,9 +109,125 @@
   let lastMessage = null;
   let announcementTimer;
   let announcementExitSoundTimer;
+  let pendingAnnouncement = null;
   const audio = new window.TowerDefenceAudio();
+  let activeScene = null;
+  let sceneIndex = 0;
+  let sceneComplete = null;
+  let voiceClip = null;
+  let voiceGeneration = 0;
+  let finalVictorySeen = false;
+  let defeatSeen = false;
 
-  function resetGame() {
+  function showScene(name, onComplete = null) {
+    if (activeScene) return;
+    activeScene = window.TowerDefenceCutscenes[name];
+    sceneIndex = 0;
+    sceneComplete = onComplete;
+    simulationAccumulator = 0;
+    cutscene.dataset.scene = name;
+    cutsceneTitle.textContent = activeScene.title;
+    cutsceneSetting.textContent = activeScene.setting;
+    updateScene();
+    cutscene.showModal();
+    cutsceneNext.focus();
+  }
+
+  function updateScene() {
+    const [speaker, text, voiceId] = activeScene.beats[sceneIndex];
+    cutsceneSpeaker.textContent = speaker || "The road";
+    cutsceneText.textContent = text;
+    cutsceneText.classList.toggle("stage-direction", !speaker);
+    cutscene.dataset.beat = String(sceneIndex);
+    cutscene.dataset.speaker = speaker || "";
+    cutsceneProgress.textContent = `${sceneIndex + 1} / ${activeScene.beats.length}`;
+    cutsceneNext.textContent = sceneIndex === activeScene.beats.length - 1 ? "Continue" : "Next";
+    playSceneVoice(voiceId, Boolean(speaker));
+  }
+
+  function stopSceneVoice() {
+    voiceGeneration += 1;
+    if (voiceClip) voiceClip.pause();
+    voiceClip = null;
+  }
+
+  function playSceneVoice(voiceId, spoken) {
+    stopSceneVoice();
+    cutsceneAudioStatus.textContent = "";
+    cutsceneAudioRetry.hidden = true;
+    if (!voiceId) return;
+    if (!Object.hasOwn(window.TowerDefenceVoices, voiceId)) {
+      console.error(`Missing cutscene voice mapping: ${voiceId}`);
+      cutsceneAudioStatus.textContent = "Voice mapping missing; captions are available.";
+      return;
+    }
+    const url = window.TowerDefenceVoices[voiceId];
+    if (!url) {
+      if (spoken) cutsceneAudioStatus.textContent = "Voice recording not available; captions are shown.";
+      return;
+    }
+    if (audio.level === 0) {
+      cutsceneAudioStatus.textContent = "Voice audio muted.";
+      return;
+    }
+    const generation = voiceGeneration;
+    const clip = new Audio(url);
+    voiceClip = clip;
+    clip.volume = audio.level;
+    let reported = false;
+    function reportFailure(error) {
+      if (reported || generation !== voiceGeneration) return;
+      reported = true;
+      console.warn(`Cutscene voice unavailable (${voiceId}):`, error);
+      if (error?.name === "NotAllowedError") {
+        cutsceneAudioStatus.textContent = "The browser blocked audio until you interact.";
+        cutsceneAudioRetry.hidden = false;
+      } else {
+        cutsceneAudioStatus.textContent = "Voice audio unavailable; captions are shown.";
+      }
+    }
+    clip.addEventListener("error", () => reportFailure(clip.error));
+    clip.play().catch(reportFailure);
+  }
+
+  function finishScene(event) {
+    if (!activeScene) return;
+    if (event) audio.unlock(event);
+    const onComplete = sceneComplete;
+    activeScene = null;
+    sceneComplete = null;
+    stopSceneVoice();
+    cutscene.close();
+    simulationAccumulator = 0;
+    lastFrame = 0;
+    if (onComplete) onComplete();
+    if (pendingAnnouncement) {
+      const [title, subtitle] = pendingAnnouncement;
+      pendingAnnouncement = null;
+      showAnnouncement(title, subtitle);
+    }
+  }
+
+  cutsceneNext.addEventListener("click", (event) => {
+    audio.unlock(event);
+    if (sceneIndex + 1 === activeScene.beats.length) finishScene();
+    else {
+      sceneIndex += 1;
+      updateScene();
+    }
+  });
+  cutsceneSkip.addEventListener("click", finishScene);
+  cutsceneAudioRetry.addEventListener("click", (event) => {
+    audio.unlock(event);
+    const [speaker, , voiceId] = activeScene.beats[sceneIndex];
+    playSceneVoice(voiceId, Boolean(speaker));
+  });
+  cutscene.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    finishScene(event);
+  });
+
+  function resetGame({ showOpening = false } = {}) {
     graphics.clearAnimations();
     simulation.reset();
     game = simulation.state;
@@ -110,10 +237,13 @@
     pointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
+    finalVictorySeen = false;
+    defeatSeen = false;
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
     setSelectedTower("small");
     setGameSpeed(1);
     render();
+    if (showOpening) showScene("opening");
     updateInterface();
   }
 
@@ -152,6 +282,10 @@
   }
 
   function showAnnouncement(title, subtitle = "") {
+    if (activeScene) {
+      pendingAnnouncement = [title, subtitle];
+      return;
+    }
     clearTimeout(announcementTimer);
     clearTimeout(announcementExitSoundTimer);
     const duration = subtitle ? 3000 : title.length > 18 ? 2700 : 2300;
@@ -306,19 +440,34 @@
       waveButton.textContent = "Defence lost";
       waveButton.disabled = true;
     }
+
+    if (!activeScene && game.gameState === "over" && !defeatSeen) {
+      defeatSeen = true;
+      playSimulationEvents();
+      showScene("defeat");
+    } else if (!activeScene && mapIndex === 2 && game.gameState === "between"
+               && game.wave === 20 && !finalVictorySeen) {
+      finalVictorySeen = true;
+      playSimulationEvents();
+      showScene("victory");
+    }
   }
 
   function frame(timestamp) {
     const delta = lastFrame === 0 ? 0 : Math.max(0, Math.min((timestamp - lastFrame) / 1000, 0.05));
     lastFrame = timestamp;
-    simulationAccumulator += delta * game.simulationSpeed;
-    while (simulationAccumulator >= simulationStep) {
+    if (!activeScene) simulationAccumulator += delta * game.simulationSpeed;
+    while (!activeScene && simulationAccumulator >= simulationStep) {
       simulation.update(simulationStep);
       graphics.advanceAnimations(simulationStep);
       // Capture shots that may expire before the next rendered frame.
       graphics.observeProjectiles(game.projectiles, timestamp);
       playSimulationEvents();
       simulationAccumulator -= simulationStep;
+      if ((game.gameState === "over" && !defeatSeen) ||
+          (mapIndex === 2 && game.gameState === "between" && game.wave === 20 && !finalVictorySeen)) {
+        break;
+      }
     }
     render(timestamp);
     updateInterface();
@@ -339,39 +488,46 @@
 
   towerCards.forEach((card) => {
     card.addEventListener("click", (event) => {
+      if (activeScene) return;
       audio.unlock(event);
       setSelectedTower(card.dataset.tower);
     });
   });
   speedButtons.forEach((button) => {
     button.addEventListener("click", (event) => {
+      if (activeScene) return;
       audio.unlock(event);
       setGameSpeed(Number(button.dataset.speed));
     });
   });
   waveButton.addEventListener("click", (event) => {
+    if (activeScene) return;
     audio.unlock(event);
     simulation.startWave();
     playSimulationEvents();
     updateInterface();
   });
   moveOnButton.addEventListener("click", (event) => {
-    if (game.gameState !== "between" || game.wave < 20 || mapIndex + 1 >= maps.length) return;
+    if (activeScene || game.gameState !== "between" || game.wave < 20 || mapIndex + 1 >= maps.length) return;
     audio.unlock(event);
-    mapIndex += 1;
-    currentMap = maps[mapIndex];
-    ({ width, height, grid } = currentMap);
-    simulation = new window.TowerDefenceSimulation(currentMap);
-    graphics = createGraphics();
-    resetGame();
+    showScene(mapIndex === 0 ? "stonehold" : "forge", () => {
+      mapIndex += 1;
+      currentMap = maps[mapIndex];
+      ({ width, height, grid } = currentMap);
+      simulation = new window.TowerDefenceSimulation(currentMap);
+      graphics = createGraphics();
+      resetGame();
+    });
   });
   resetButton.addEventListener("click", (event) => {
+    if (activeScene) return;
     if (window.confirm("Reset the game? All current progress will be lost.")) {
       audio.unlock(event);
       resetGame();
     }
   });
   sellButton.addEventListener("click", (event) => {
+    if (activeScene) return;
     audio.unlock(event);
     if (selectedPlacedTower && simulation.sellTower(selectedPlacedTower)) {
       graphics.forgetTower(selectedPlacedTower);
@@ -381,6 +537,7 @@
     updateInterface();
   });
   upgradeOptions.addEventListener("click", (event) => {
+    if (activeScene) return;
     const button = event.target.closest("[data-upgrade]");
     if (!button || !upgradeOptions.contains(button)) return;
     audio.unlock(event);
@@ -390,12 +547,14 @@
   });
   targetButtons.forEach((button) => {
     button.addEventListener("click", (event) => {
+      if (activeScene) return;
       audio.unlock(event);
       if (selectedPlacedTower) simulation.setTargetPriority(selectedPlacedTower, button.dataset.priority);
       updateInterface();
     });
   });
-  soundToggle.addEventListener("click", (event) => {
+  function changeSound(event) {
+    const previousLevel = audio.level;
     const level = audio.level === 1 ? 0.5 : audio.level === 0.5 ? 0 : 1;
     audio.setLevel(level);
     if (level === 0) clearTimeout(announcementExitSoundTimer);
@@ -404,7 +563,26 @@
     soundToggle.querySelector(".sound-level").textContent = percentage;
     soundToggle.setAttribute("aria-label", `Sound: ${percentage}`);
     soundToggle.dataset.level = level;
+    cutsceneSound.textContent = `Sound ${percentage}`;
+    cutsceneSound.setAttribute("aria-label", `Sound: ${percentage}`);
+    if (activeScene) {
+      if (level === 0) {
+        if (voiceClip) voiceClip.volume = 0;
+        cutsceneAudioRetry.hidden = true;
+        cutsceneAudioStatus.textContent = "Voice audio muted.";
+      } else if (previousLevel === 0 && (!voiceClip || voiceClip.paused || voiceClip.ended)) {
+        const [speaker, , voiceId] = activeScene.beats[sceneIndex];
+        playSceneVoice(voiceId, Boolean(speaker));
+      } else if (voiceClip) {
+        voiceClip.volume = level;
+        if (cutsceneAudioRetry.hidden) cutsceneAudioStatus.textContent = "";
+      }
+    }
+  }
+  soundToggle.addEventListener("click", (event) => {
+    if (!activeScene) changeSound(event);
   });
+  cutsceneSound.addEventListener("click", changeSound);
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
   window.addEventListener("resize", () => {
@@ -415,6 +593,7 @@
     new ResizeObserver(() => graphics.resize()).observe(canvas);
   }
   canvas.addEventListener("click", (event) => {
+    if (activeScene) return;
     audio.unlock(event);
     const point = canvasPoint(event);
     const tower = towerAt(point);
@@ -427,6 +606,6 @@
     updateInterface();
   });
 
-  resetGame();
+  resetGame({ showOpening: mapIndex === 0 });
   requestAnimationFrame(frame);
 })();

@@ -1,0 +1,506 @@
+import functools
+import http.server
+import os
+import tempfile
+import threading
+import unittest
+import wave
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+class CutsceneTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def open_game(self, url, width=1366, height=768, reduced_motion="no-preference"):
+        page = self.browser.new_page(
+            viewport={"width": width, "height": height}, reduced_motion=reduced_motion)
+        page.add_init_script("""(() => {
+          let Simulation;
+          Object.defineProperty(window, "TowerDefenceSimulation", {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; },
+            get() { return Simulation; },
+          });
+        })();""")
+        page.goto(url)
+        self.addCleanup(page.close)
+        return page
+
+    def scene(self, page, name):
+        page.wait_for_function(
+            "name => document.querySelector('#cutscene').open && "
+            "document.querySelector('#cutscene').dataset.scene === name", arg=name)
+        self.assertTrue(page.locator("#cutscene-next").is_visible())
+        self.assertTrue(page.locator("#cutscene-skip").is_visible())
+
+    def clear_wave(self, page, wave=20):
+        page.evaluate("""wave => {
+          const sim = window.testSimulation;
+          Object.assign(sim.state, {wave, gameState: 'playing', spawnRemaining: 0, enemies: []});
+          sim.update(1 / 60);
+        }""", wave)
+        page.wait_for_function("document.querySelector('#wave').textContent === '20'")
+
+    def advance_all(self, page, expected):
+        actual = []
+        while page.locator("#cutscene").evaluate("element => element.open"):
+            actual.append((page.locator("#cutscene-speaker").inner_text(),
+                           page.locator("#cutscene-text").inner_text()))
+            page.locator("#cutscene-next").click()
+        self.assertEqual(actual, expected)
+
+    def screenshot(self, page, name):
+        directory = os.environ.get("CUTSCENE_SCREENSHOTS")
+        if directory:
+            page.screenshot(path=str(Path(directory) / name))
+
+    def assert_motion(self, page, selector):
+        element = page.locator(selector)
+        transform = element.evaluate("node => getComputedStyle(node).transform")
+        page.wait_for_timeout(300)
+        self.assertNotEqual(transform, element.evaluate("node => getComputedStyle(node).transform"))
+
+    def test_story_order_transition_continue_victory_and_defeat(self):
+        page = self.open_game((ROOT / "index.html").as_uri())
+        self.scene(page, "opening")
+        self.screenshot(page, "cutscene-opening-desktop.png")
+        self.advance_all(page, [
+            ("THE ROAD", "A horn sounds over the grasslands. Goblins gather beyond the distant gate."),
+            ("SCOUT", "Captain! Goblins on the road!"),
+            ("CAPTAIN", "Again? What's got them marching this time?"),
+            ("SCOUT", "They're heading for Cinderforge."),
+            ("SMITH", "If they reach the forge, they'll turn its fires against every hold in the valley."),
+            ("CAPTAIN", "Then we stop them here. Dwarves, hold the road!"),
+        ])
+        page.locator("#sound-toggle").click()
+        self.clear_wave(page)
+        page.locator("#wave-button").click()
+        self.assertEqual(page.locator("#wave").inner_text(), "21")
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        page.evaluate("""() => {
+          const sim = window.testSimulation;
+          Object.assign(sim.state, {gameState: 'playing', spawnRemaining: 0, enemies: []});
+          sim.update(1 / 60);
+        }""")
+        page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+        page.locator(".move-on-button").click()
+        self.scene(page, "stonehold")
+        self.screenshot(page, "cutscene-stonehold-desktop.png")
+        self.assertIn("MAP 1", page.locator("#map-name").inner_text())
+        page.evaluate("""() => {
+          document.querySelector('.move-on-button').click();
+          document.querySelector('#wave-button').click();
+        }""")
+        self.assertEqual(page.locator("#wave").inner_text(), "21")
+        self.advance_all(page, [
+            ("THE ROAD", "The last goblin flees. A second horn echoes from the mountains."),
+            ("SCOUT", "More of them! They've taken the road through Stonehold."),
+            ("SMITH", "That road leads straight to Cinderforge."),
+            ("CAPTAIN", "Then we'd best get there first. Pack the tools, bring the hammers, and leave the grass to the sheep!"),
+            ("THE ROAD", "The dwarves march toward the stone gates."),
+        ])
+        self.assertIn("MAP 2", page.locator("#map-name").inner_text())
+        self.assertEqual(page.evaluate("""() => {
+          const s = window.testSimulation.state;
+          return [s.wave, s.coins, s.lives, s.towers.length];
+        }"""), [0, 100, 20, 0])
+        self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "forge")
+        self.screenshot(page, "cutscene-forge-desktop.png")
+        self.advance_all(page, [
+            ("THE ROAD", "Stonehold's gates shut behind the retreating goblins. A red glow flickers beyond the mountain pass."),
+            ("SCOUT", "Cinderforge is just ahead. The goblins are already at its gates."),
+            ("SMITH", "Those fires are burning far too high."),
+            ("CAPTAIN", "Then let's cool their enthusiasm. To the forge!"),
+            ("THE ROAD", "The dwarves enter the smoke-filled pass."),
+        ])
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+        self.clear_wave(page)
+        self.scene(page, "victory")
+        self.screenshot(page, "cutscene-victory-desktop.png")
+        self.advance_all(page, [
+            ("THE ROAD", "The last goblin runs. The dwarves seal the forge gates, and the flames settle to a steady glow."),
+            ("SCOUT", "The road is clear, Captain."),
+            ("SMITH", "And the forge is ours. It'll be making good steel again by morning."),
+            ("CAPTAIN", "Splendid. Tonight we celebrate!"),
+            ("SMITH", "After we put the tools away."),
+            ("CAPTAIN", "...After we put the tools away."),
+            ("THE ROAD", "The dwarves cheer as the gates close."),
+        ])
+        page.locator("#wave-button").click()
+        self.assertEqual(page.locator("#wave").inner_text(), "21")
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        page.evaluate("""() => {
+          const sim = window.testSimulation;
+          Object.assign(sim.state, {lives: 1, gameState: 'playing', spawnRemaining: 0,
+            enemies: [{distance: sim.totalPathLength, hp: 1, maxHp: 1, level: 1,
+              radius: 12, speed: 0, burnEffects: []}]});
+          sim.update(1 / 60);
+        }""")
+        self.scene(page, "defeat")
+        self.screenshot(page, "cutscene-defeat-desktop.png")
+        self.advance_all(page, [
+            ("THE ROAD", "The gate gives way. The dwarves retreat as goblins pour down the road."),
+            ("SCOUT", "We can't hold them, Captain!"),
+            ("CAPTAIN", "Fall back! Every dwarf out, now!"),
+            ("THE ROAD", "The dwarves regroup at a safe distance."),
+            ("SMITH", "We've lost the road."),
+            ("CAPTAIN", "Aye. But we're still here. We'll rebuild, and next time we'll be ready."),
+            ("THE ROAD", "A hammer rings against an anvil. The screen fades to the retry option."),
+        ])
+        self.assertEqual(page.locator("#wave-title").inner_text(), "Game over")
+        page.wait_for_timeout(100)
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#reset-button").click()
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+        self.assertEqual(page.locator("#wave").inner_text(), "0")
+        self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+
+    def test_pause_skip_keyboard_animation_and_responsive_layout(self):
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            for width, height in ((1366, 768), (390, 844), (320, 568)):
+                with self.subTest(url=url, width=width):
+                    page = self.open_game(url, width, height, "reduce")
+                    self.scene(page, "opening")
+                    if width == 390 and url.startswith("file:"):
+                        self.screenshot(page, "cutscene-opening-mobile.png")
+                    for selector in ("#cutscene-next", "#cutscene-skip", "#cutscene-text", "#cutscene-sound"):
+                        bounds = page.locator(selector).bounding_box()
+                        self.assertGreaterEqual(bounds["x"], 0)
+                        self.assertGreaterEqual(bounds["y"], 0)
+                        self.assertLessEqual(bounds["x"] + bounds["width"], width)
+                        self.assertLessEqual(bounds["y"] + bounds["height"], height)
+                    self.assertEqual(page.evaluate("document.activeElement.id"), "cutscene-next")
+                    page.evaluate("window.testSimulation.startWave()")
+                    before = page.evaluate("JSON.stringify(window.testSimulation.state)")
+                    transform = page.locator(".scene-goblins").evaluate(
+                        "element => getComputedStyle(element).transform")
+                    page.wait_for_timeout(250)
+                    self.assertNotEqual(transform, page.locator(".scene-goblins").evaluate(
+                        "element => getComputedStyle(element).transform"))
+                    self.assertEqual(before, page.evaluate("JSON.stringify(window.testSimulation.state)"))
+                    page.keyboard.press("Escape")
+                    self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+                    page.wait_for_function("window.testSimulation.state.enemies.length > 0")
+                    page.close()
+
+    def test_shortcut_and_skipping_each_outcome(self):
+        page = self.open_game((ROOT / "index.html").as_uri() + "?map=2")
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        page.locator("#sound-toggle").click()
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "forge")
+        page.locator("#cutscene-skip").click()
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+        self.clear_wave(page)
+        self.scene(page, "victory")
+        page.locator("#cutscene-skip").click()
+        page.wait_for_timeout(100)
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'between', wave: 20})")
+        page.wait_for_timeout(100)
+        self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        page.locator("#cutscene-skip").click()
+        self.assertEqual(page.locator("#wave-title").inner_text(), "Game over")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#reset-button").click()
+        self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+        self.clear_wave(page)
+        self.scene(page, "victory")
+        page.locator("#cutscene-skip").click()
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        page.locator("#cutscene-skip").click()
+
+    def test_mobile_all_scenes_move_and_skip(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 390, 844, "reduce")
+        self.scene(page, "opening")
+        self.assert_motion(page, ".scene-goblins")
+        page.locator("#cutscene-skip").click()
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "stonehold")
+        self.assert_motion(page, ".scene-party")
+        self.screenshot(page, "cutscene-stonehold-mobile.png")
+        page.locator("#cutscene-skip").click()
+        self.assertIn("MAP 2", page.locator("#map-name").inner_text())
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "forge")
+        self.assert_motion(page, ".scene-fire")
+        self.screenshot(page, "cutscene-forge-mobile.png")
+        page.locator("#cutscene-skip").click()
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+        self.clear_wave(page)
+        self.scene(page, "victory")
+        self.assert_motion(page, ".scene-dwarf-two")
+        self.screenshot(page, "cutscene-victory-mobile.png")
+        page.locator("#cutscene-skip").click()
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        self.assert_motion(page, ".scene-party")
+        self.screenshot(page, "cutscene-defeat-mobile.png")
+        page.locator("#cutscene-skip").click()
+        self.assertEqual(page.locator("#wave-title").inner_text(), "Game over")
+
+    def test_replaceable_voices_stop_and_respect_sound(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          let Simulation, voices;
+          window.testClips = [];
+          Object.defineProperty(window, 'TowerDefenceSimulation', {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; },
+            get() { return Simulation; },
+          });
+          Object.defineProperty(window, 'TowerDefenceVoices', {
+            configurable: true,
+            set(value) { voices = {...value,
+              'stonehold.scout-road': 'scout.ogg',
+              'stonehold.smith-forge': 'smith.ogg',
+              'forge.scout-gates': 'muted.ogg',
+              'opening.scout-warning': 'missing.ogg'};
+            },
+            get() { return voices; },
+          });
+          window.Audio = class {
+            constructor(url) { this.url = url; this.paused = false; window.testClips.push(this); }
+            addEventListener() {}
+            play() { return this.url === 'missing.ogg'
+              ? Promise.reject(new Error('missing recording')) : Promise.resolve(); }
+            pause() { this.paused = true; }
+          };
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        page.locator("#cutscene-next").click()
+        page.wait_for_function(
+            "document.querySelector('#cutscene-audio-status').textContent.includes('unavailable')")
+        self.assertIn("Captain! Goblins", page.locator("#cutscene-text").inner_text())
+        page.locator("#cutscene-skip").click()
+        page.locator("#sound-toggle").click()
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        page.locator("#cutscene-next").click()
+        self.assertEqual(page.evaluate("window.testClips.at(-1).volume"), 0.5)
+        page.locator("#cutscene-next").click()
+        self.assertEqual(page.evaluate("window.testClips.at(-2).paused"), True)
+        self.assertEqual(page.evaluate("window.testClips.at(-1).url"), "smith.ogg")
+        page.locator("#cutscene-skip").click()
+        self.assertEqual(page.evaluate("window.testClips.at(-1).paused"), True)
+        page.locator("#sound-toggle").click()
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        page.locator("#cutscene-next").click()
+        self.assertEqual(page.locator("#cutscene-audio-status").inner_text(), "Voice audio muted.")
+        self.assertEqual(page.evaluate("window.testClips.at(-1).url"), "smith.ogg")
+
+    def test_real_voice_files_work_over_file_and_http(self):
+        with tempfile.NamedTemporaryFile(dir=ROOT, suffix=".wav", delete=False) as temporary:
+            path = Path(temporary.name)
+        self.addCleanup(path.unlink, missing_ok=True)
+        with wave.open(str(path), "wb") as recording:
+            recording.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+            recording.writeframes(b"\x00\x01" * 8000)
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            with self.subTest(url=url):
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.add_init_script("""(() => {
+                  let voices;
+                  Object.defineProperty(window, 'TowerDefenceVoices', {
+                    configurable: true,
+                    set(value) { voices = {...value,
+                      'opening.scout-warning': '%s',
+                      'opening.captain-question': 'missing-cutscene-voice.wav'};
+                    },
+                    get() { return voices; },
+                  });
+                  const NativeAudio = window.Audio;
+                  window.Audio = function(url) {
+                    const clip = new NativeAudio(url);
+                    window.lastTestClip = clip;
+                    return clip;
+                  };
+                })();""" % path.name)
+                page.goto(url)
+                page.locator("#cutscene-next").click()
+                page.wait_for_function("window.lastTestClip && !window.lastTestClip.paused")
+                self.assertEqual(page.locator("#cutscene-audio-status").inner_text(), "")
+                page.locator("#cutscene-next").click()
+                page.wait_for_function(
+                    "document.querySelector('#cutscene-audio-status').textContent.includes('unavailable')")
+                self.assertIn("Again?", page.locator("#cutscene-text").inner_text())
+                page.locator("#cutscene-skip").click()
+                self.assertTrue(page.evaluate("window.lastTestClip.paused"))
+                page.close()
+
+    def test_all_recordings_load_over_file_and_http(self):
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            with self.subTest(url=url):
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.goto(url)
+                results = page.evaluate("""async () => {
+                  const ids = Object.values(window.TowerDefenceCutscenes)
+                    .flatMap(scene => scene.beats.map(beat => beat[2]).filter(Boolean));
+                  if (new Set(ids).size !== ids.length) throw new Error('Duplicate scene voice ID');
+                  const entries = ids.map(id => [id, window.TowerDefenceVoices[id]]);
+                  return await Promise.all(entries.map(([id, path]) => new Promise(resolve => {
+                    if (!path) { resolve([id, null]); return; }
+                    const clip = new Audio(path);
+                    clip.addEventListener('loadedmetadata', () => resolve([id, clip.duration]), {once: true});
+                    clip.addEventListener('error', () => resolve([id, null]), {once: true});
+                    clip.load();
+                  })));
+                }""")
+                self.assertEqual(len(results), 25)
+                for line_id, duration in results:
+                    self.assertIsNotNone(duration, line_id)
+                    self.assertGreater(duration, 0)
+                    if url.startswith("file:"):
+                        self.assertLess(duration, 15)
+                for _ in range(4):
+                    page.locator("#cutscene-next").click()
+                self.assertEqual(page.locator("#cutscene-speaker").inner_text(), "SMITH")
+                self.assertEqual(page.locator("#cutscene-audio-status").inner_text(), "")
+                page.locator("#cutscene-skip").click()
+                page.close()
+
+    def test_blocked_autoplay_can_be_enabled(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          window.testClips = [];
+          window.Audio = class {
+            constructor(url) { this.url = url; this.paused = false; window.testClips.push(this); }
+            addEventListener() {}
+            play() { return window.testClips.length === 1
+              ? Promise.reject(new DOMException('blocked', 'NotAllowedError')) : Promise.resolve(); }
+            pause() { this.paused = true; }
+          };
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        page.wait_for_function("!document.querySelector('#cutscene-audio-retry').hidden")
+        self.assertIn("blocked", page.locator("#cutscene-audio-status").inner_text())
+        page.locator("#cutscene-audio-retry").click()
+        self.assertTrue(page.locator("#cutscene-audio-retry").is_hidden())
+        self.assertTrue(page.evaluate("window.testClips[0].paused"))
+        self.assertEqual(page.evaluate("window.testClips.length"), 2)
+        page.locator("#cutscene-sound").click()
+        self.assertEqual(page.evaluate("window.testClips[1].volume"), 0.5)
+        self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+        page.locator("#cutscene-sound").click()
+        self.assertEqual(page.evaluate("window.testClips[1].volume"), 0)
+        self.assertIn("muted", page.locator("#cutscene-audio-status").inner_text())
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(page.evaluate("window.testClips[1].paused"))
+
+    def test_welcome_waits_for_opening_and_plays_once(self):
+        for action in ("complete", "skip", "shortcut"):
+            with self.subTest(action=action):
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.add_init_script("""(() => {
+                  let AudioClass;
+                  window.testCues = [];
+                  Object.defineProperty(window, 'TowerDefenceAudio', {
+                    configurable: true,
+                    set(Base) { AudioClass = class extends Base {
+                      play(name, delay) {
+                        window.testCues.push(name);
+                        return super.play(name, delay);
+                      }
+                    }; },
+                    get() { return AudioClass; },
+                  });
+                })();""")
+                suffix = "?map=2" if action == "shortcut" else ""
+                page.goto((ROOT / "index.html").as_uri() + suffix)
+                announcement = page.locator("#board-announcement")
+                if action != "shortcut":
+                    self.scene(page, "opening")
+                    self.assertTrue(announcement.is_hidden())
+                    self.assertNotIn("announcementSpin", page.evaluate("window.testCues"))
+                    if action == "skip":
+                        page.wait_for_timeout(3100)
+                        self.assertTrue(announcement.is_hidden())
+                        page.locator("#cutscene-skip").click()
+                    else:
+                        while page.locator("#cutscene").evaluate("element => element.open"):
+                            page.locator("#cutscene-next").click()
+                self.assertTrue(announcement.is_visible())
+                self.assertEqual(page.locator("#announcement-title").inner_text(),
+                                 "Map 2: Stonehold" if action == "shortcut" else "Welcome to Tower Defence")
+                self.assertEqual(page.evaluate("window.testCues.filter(name => name === 'announcementSpin').length"), 1)
+                remaining = announcement.evaluate("""element => {
+                  const animation = element.getAnimations()[0];
+                  return animation.effect.getTiming().duration - animation.currentTime;
+                }""")
+                self.assertGreater(remaining, 2000)
+                page.close()
+
+    def test_all_dialogue_and_controls_fit_small_screen(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 320, 480)
+
+        def finish_scene(name):
+            self.scene(page, name)
+            while page.locator("#cutscene").evaluate("element => element.open"):
+                for selector in ("#cutscene-text", "#cutscene-skip", "#cutscene-next", "#cutscene-sound"):
+                    bounds = page.locator(selector).bounding_box()
+                    self.assertGreaterEqual(bounds["x"], 0, (name, selector))
+                    self.assertGreaterEqual(bounds["y"], 0, (name, selector))
+                    self.assertLessEqual(bounds["x"] + bounds["width"], 320, (name, selector))
+                    self.assertLessEqual(bounds["y"] + bounds["height"], 480, (name, selector))
+                page.locator("#cutscene-next").click()
+
+        finish_scene("opening")
+        for scene in ("stonehold", "forge"):
+            self.clear_wave(page)
+            page.locator(".move-on-button").click()
+            finish_scene(scene)
+        self.clear_wave(page)
+        finish_scene("victory")
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        finish_scene("defeat")

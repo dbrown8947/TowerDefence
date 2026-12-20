@@ -83,6 +83,7 @@ class AnnouncementTest(unittest.TestCase):
           });
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.evaluate("document.querySelector('#cutscene-skip').click()")
         self.addCleanup(page.close)
         return page
 
@@ -176,6 +177,7 @@ class AnnouncementTest(unittest.TestCase):
         page.wait_for_function("window.testCues.some(cue => cue.name === 'gameOver')")
         self.assertNotIn("waveEnd", [cue["name"] for cue in page.evaluate("window.testCues")])
         self.assertTrue(page.locator("#wave-button").is_disabled())
+        page.locator("#cutscene-skip").click()
         page.locator("#reset-button").click()
         self.assert_announcement(page, "Welcome to Tower Defence")
         self.assertEqual(page.locator("#wave").inner_text(), "0")

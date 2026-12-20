@@ -64,6 +64,7 @@ class MapsTest(unittest.TestCase):
           });
         })();""")
         page.goto(url)
+        page.evaluate("document.querySelector('#cutscene-skip').click()")
         self.addCleanup(page.close)
         return page
 
@@ -275,6 +276,7 @@ class MapsTest(unittest.TestCase):
                         damage: 1, life: 0.1, maxLife: 0.1}]
                     })""")
                     page.locator(".move-on-button").click()
+                    page.locator("#cutscene-skip").click()
                     self.assertEqual(page.locator("#map-name").inner_text(), "MAP 2 · STONEHOLD")
                     self.assertEqual((page.locator("#lives").inner_text(), page.locator("#coins").inner_text(),
                                       page.locator("#wave").inner_text()), ("20", "100", "0"))
@@ -371,6 +373,7 @@ class MapsTest(unittest.TestCase):
                         damage: 1, life: 0.1, maxLife: 0.1}]
                     })""")
                     page.locator(".move-on-button").click()
+                    page.locator("#cutscene-skip").click()
                     self.assertEqual(page.locator("#map-name").inner_text(), "MAP 3 · CINDERFORGE")
                     self.assertEqual(page.evaluate("""() => {
                       const state = window.testSimulation.state;

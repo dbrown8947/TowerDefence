@@ -21,6 +21,7 @@ class LayoutTest(unittest.TestCase):
           });
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.evaluate("document.querySelector('#cutscene-skip').click()")
         return page
 
     def test_layout_is_stable_and_content_fits(self):
