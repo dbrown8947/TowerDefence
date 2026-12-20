@@ -71,7 +71,6 @@
     grid,
     roadWidth,
     roadInnerWidth,
-    attackInterval: baseAttackInterval,
     towers,
     towerCards,
     goblinPalette,
@@ -89,6 +88,7 @@
   const audio = new window.TowerDefenceAudio();
 
   function resetGame() {
+    graphics.clearAnimations();
     simulation.reset();
     game = simulation.state;
     simulationAccumulator = 0;
@@ -170,13 +170,14 @@
     };
   }
 
-  function render() {
+  function render(time = performance.now()) {
     graphics.render({
       towers: game.towers,
       enemies: game.enemies,
       projectiles: game.projectiles,
       placementPreview: getPlacementPreview(),
       enemyPosition: (enemy) => simulation.enemyPosition(enemy),
+      time,
     });
   }
 
@@ -242,10 +243,12 @@
     simulationAccumulator += delta * game.simulationSpeed;
     while (simulationAccumulator >= simulationStep) {
       simulation.update(simulationStep);
+      // Capture shots that may expire before the next rendered frame.
+      graphics.observeProjectiles(game.projectiles, timestamp);
       playSimulationEvents();
       simulationAccumulator -= simulationStep;
     }
-    render();
+    render(timestamp);
     updateInterface();
     requestAnimationFrame(frame);
   }

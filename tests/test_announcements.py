@@ -18,8 +18,10 @@ class AnnouncementTest(unittest.TestCase):
         cls.browser.close()
         cls.playwright.stop()
 
-    def open_game(self, **options):
+    def open_game(self, manual_frames=False, **options):
         page = self.browser.new_page(**options)
+        if manual_frames:
+            page.add_init_script("window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };")
         page.add_init_script("""(() => {
           let Simulation;
           Object.defineProperty(window, "TowerDefenceSimulation", {
@@ -53,6 +55,30 @@ class AnnouncementTest(unittest.TestCase):
               };
             },
             get() { return Audio; },
+          });
+          let Graphics;
+          window.testShots = [];
+          Object.defineProperty(window, "TowerDefenceGraphics", {
+            configurable: true,
+            set(Base) {
+              Graphics = class extends Base {
+                constructor(...args) {
+                  super(...args);
+                  const observe = this.observeProjectiles;
+                  const seen = new WeakSet();
+                  this.observeProjectiles = (projectiles, time) => {
+                    for (const shot of projectiles) {
+                      if (!seen.has(shot)) {
+                        seen.add(shot);
+                        window.testShots.push({type: shot.type, targetX: shot.targetX, targetY: shot.targetY});
+                      }
+                    }
+                    observe(projectiles, time);
+                  };
+                }
+              };
+            },
+            get() { return Graphics; },
           });
         })();""")
         page.goto((ROOT / "index.html").as_uri())
@@ -180,6 +206,49 @@ class AnnouncementTest(unittest.TestCase):
           .every(name => window.testCues.some(cue => cue.name === name))""")
         self.assertFalse(page.evaluate("window.testAudio.unavailable"))
         self.assertEqual(errors, [])
+
+    def test_attacks_reach_animation_at_every_game_speed(self):
+        for speed in (1, 2.5, 5):
+            with self.subTest(speed=speed):
+                page = self.open_game()
+                page.locator(f'[data-speed="{speed}"]').click()
+                page.evaluate("""() => {
+                  const sim = window.testSimulation;
+                  Object.assign(sim.state, {
+                    gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+                    towers: ["small", "fast", "tall", "wide"]
+                      .map(type => ({type, x: 160, y: 200, cooldown: 0})),
+                    enemies: [180, 190].map((distance, i) => ({
+                      id: String(i), level: 1, hp: 100, maxHp: 100,
+                      speed: 0, radius: 12, distance,
+                    })),
+                  });
+                }""")
+                page.wait_for_function("""() => ["small", "fast", "tall", "wide"]
+                  .every(type => window.testShots.some(shot => shot.type === type))""")
+                wide_shots = [shot for shot in page.evaluate("window.testShots") if shot["type"] == "wide"]
+                self.assertGreaterEqual(len(wide_shots), 2)
+                self.assertNotEqual(wide_shots[0]["targetX"], wide_shots[1]["targetX"])
+                self.assertFalse(page.evaluate("window.testAudio.unavailable"))
+
+    def test_goblin_distance_advances_with_game_speed(self):
+        advances = []
+        for speed in (1, 2.5, 5):
+            page = self.open_game(manual_frames=True)
+            distance = page.evaluate("""speed => {
+              const sim = window.testSimulation;
+              Object.assign(sim.state, {
+                gameState: "playing", spawnRemaining: 1, spawnTimer: 100, simulationSpeed: speed,
+                enemies: [{id: "walker", level: 1, hp: 4, maxHp: 4, speed: 48, radius: 12, distance: 100}],
+              });
+              window.nextFrame(1000);
+              window.nextFrame(1050);
+              return sim.state.enemies[0].distance - 100;
+            }""", speed)
+            self.assertAlmostEqual(distance, 48 * 0.05 * speed, delta=0.81)
+            advances.append(distance)
+        self.assertLess(advances[0], advances[1])
+        self.assertLess(advances[1], advances[2])
 
     def test_mobile_reduced_motion_and_nonblocking_board(self):
         page = self.open_game(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
