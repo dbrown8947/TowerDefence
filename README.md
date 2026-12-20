@@ -6,4 +6,6 @@ Choose a defence, place it off the road, and start each wave. Controls include t
 
 Goblin colors change for each level through level 11, the highest level reached by Wave 20; levels beyond that cycle the palette.
 
+Canvas rendering and synthesized audio cues are separated into `graphics.js` and `audio.js`.
+
 The [balance simulator proof of concept](experiments/balance-simulator/) is an AI experiment for comparing repeatable build strategies and checking late-wave difficulty.

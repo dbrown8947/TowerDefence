@@ -125,98 +125,7 @@
   let simulationAccumulator = 0;
   let pointer = null;
   let selectedTower = "small";
-  let audioContext = null;
-  let audioUnavailable = false;
-  let lastTowerFireSoundAt = -Infinity;
-
-  const audioSequences = {
-    towerFire: [{ frequency: 760, offset: 0, duration: 0.035, volume: 0.008, type: "triangle" }],
-    waveStart: [
-      { frequency: 440, offset: 0, duration: 0.1, volume: 0.035, type: "sine" },
-      { frequency: 660, offset: 0.1, duration: 0.13, volume: 0.035, type: "sine" },
-    ],
-    waveEnd: [
-      { frequency: 587, offset: 0, duration: 0.12, volume: 0.035, type: "sine" },
-      { frequency: 440, offset: 0.11, duration: 0.16, volume: 0.035, type: "sine" },
-    ],
-    milestone: [
-      { frequency: 523, offset: 0, duration: 0.12, volume: 0.04, type: "triangle" },
-      { frequency: 659, offset: 0.1, duration: 0.12, volume: 0.04, type: "triangle" },
-      { frequency: 784, offset: 0.2, duration: 0.12, volume: 0.04, type: "triangle" },
-      { frequency: 1047, offset: 0.3, duration: 0.22, volume: 0.04, type: "triangle" },
-    ],
-  };
-
-  function getAudioContext() {
-    if (audioContext || audioUnavailable) return audioContext;
-    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-    if (typeof AudioContextConstructor !== "function") {
-      audioUnavailable = true;
-      return null;
-    }
-    try {
-      audioContext = new AudioContextConstructor();
-    } catch {
-      audioUnavailable = true;
-    }
-    return audioContext;
-  }
-
-  function unlockAudio(event) {
-    if (!event.isTrusted) return;
-    const context = getAudioContext();
-    if (!context || context.state !== "suspended") return;
-    try {
-      context.resume()?.catch(() => {});
-    } catch {
-      audioUnavailable = true;
-    }
-  }
-
-  function playAudioCue(name, delay = 0) {
-    const sequence = audioSequences[name];
-    if (!sequence || audioUnavailable) return;
-    if (name === "towerFire") {
-      const now = performance.now();
-      if (now - lastTowerFireSoundAt < 110) return;
-      lastTowerFireSoundAt = now;
-    }
-    const context = audioContext;
-    if (!context) return;
-
-    const schedule = () => {
-      if (context.state !== "running") return;
-      try {
-        const baseTime = context.currentTime + delay;
-        sequence.forEach((note) => {
-          const oscillator = context.createOscillator();
-          const gain = context.createGain();
-          const startTime = baseTime + note.offset;
-          oscillator.type = note.type;
-          oscillator.frequency.setValueAtTime(note.frequency, startTime);
-          gain.gain.setValueAtTime(0.0001, startTime);
-          gain.gain.exponentialRampToValueAtTime(note.volume, startTime + 0.01);
-          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.duration);
-          oscillator.connect(gain);
-          gain.connect(context.destination);
-          oscillator.start(startTime);
-          oscillator.stop(startTime + note.duration + 0.01);
-        });
-      } catch {
-        audioUnavailable = true;
-      }
-    };
-
-    if (context.state === "running") {
-      schedule();
-      return;
-    }
-    try {
-      context.resume()?.then(schedule, () => {});
-    } catch {
-      audioUnavailable = true;
-    }
-  }
+  const audio = new window.TowerDefenceAudio();
 
   function resetGame() {
     game = {
@@ -270,7 +179,7 @@
     game.spawnTimer = initialEnemySpawnDelay;
     game.gameState = "playing";
     game.message = `Wave ${game.wave} incoming — keep the trail clear!`;
-    playAudioCue("waveStart");
+    audio.play("waveStart");
     updateInterface();
   }
 
@@ -381,7 +290,7 @@
         maxLife: 0.16,
       });
     });
-    playAudioCue("towerFire");
+    audio.play("towerFire");
     return true;
   }
 
@@ -426,15 +335,15 @@
       game.lives = 0;
       game.gameState = "over";
       game.message = "The gate has fallen. Reset to build a new defence.";
-      playAudioCue("waveEnd");
+      audio.play("waveEnd");
     } else if (game.spawnRemaining === 0 && game.enemies.length === 0) {
       game.gameState = "between";
       const milestone = game.wave % 5 === 0;
       game.message = milestone
         ? `Congratulations! Wave ${game.wave} cleared!`
         : `Wave ${game.wave} cleared! Take a breath, then start wave ${game.wave + 1}.`;
-      playAudioCue("waveEnd");
-      if (milestone) playAudioCue("milestone", 0.24);
+      audio.play("waveEnd");
+      if (milestone) audio.play("milestone", 0.24);
     }
   }
 
@@ -517,28 +426,28 @@
 
   towerCards.forEach((card) => {
     card.addEventListener("click", (event) => {
-      unlockAudio(event);
+      audio.unlock(event);
       setSelectedTower(card.dataset.tower);
     });
   });
   speedButtons.forEach((button) => {
     button.addEventListener("click", (event) => {
-      unlockAudio(event);
+      audio.unlock(event);
       setGameSpeed(Number(button.dataset.speed));
     });
   });
   waveButton.addEventListener("click", (event) => {
-    unlockAudio(event);
+    audio.unlock(event);
     startWave();
   });
   resetButton.addEventListener("click", (event) => {
-    unlockAudio(event);
+    audio.unlock(event);
     resetGame();
   });
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
   canvas.addEventListener("click", (event) => {
-    unlockAudio(event);
+    audio.unlock(event);
     const point = canvasPoint(event);
     addTower(point.x, point.y);
   });
