@@ -8,6 +8,45 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_tower_specific_upgrade_definitions_drive_controls(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.add_init_script("""(() => {
+                  let definitions;
+                  Object.defineProperty(window, "TowerDefenceDefinitions", {
+                    configurable: true,
+                    set(value) {
+                      value.towerUpgrades.fast.rivet = {
+                        name: "Test Gearshot", price: 15, description: "Test-only upgrade.",
+                      };
+                      definitions = value;
+                    },
+                    get() { return definitions; },
+                  });
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator('[data-tower="fast"]').click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+                self.assertEqual(page.locator('[data-upgrade]').count(), 1)
+                self.assertEqual(page.locator('[data-upgrade="rivet"] strong').inner_text(), "Test Gearshot · 15 coins")
+                page.locator('[data-priority="last"]').click()
+                page.locator('[data-upgrade="rivet"]').click()
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Test Gearshot")
+                self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
+                self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 75 coins")
+                page.locator("#sell-button").click()
+                page.locator('[data-tower="small"]').click()
+                board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+                self.assertEqual(page.locator('[data-upgrade]').count(), 2)
+                self.assertEqual(page.locator('[data-upgrade="rivet"]').count(), 0)
+                self.assertTrue(page.locator('[data-upgrade="captain"]').is_enabled())
+            finally:
+                browser.close()
+
     def test_target_priority_controls_are_per_tower_and_survive_upgrade(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

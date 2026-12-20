@@ -23,7 +23,6 @@
   const selectedStats = document.querySelector("#selected-stats");
   const selectedEffect = document.querySelector("#selected-effect");
   const upgradeOptions = document.querySelector("#upgrade-options");
-  const upgradeButtons = [...upgradeOptions.querySelectorAll("[data-upgrade]")];
   const targetButtons = [...document.querySelectorAll("[data-priority]")];
   const sellButton = document.querySelector("#sell-button");
   const speedButtons = [...document.querySelectorAll(".speed-button")];
@@ -33,7 +32,7 @@
       startingCoins, startingLives, initialEnemySpawnDelay, baseAttackInterval,
       simulationStep,
     },
-    towers, trailUpgrades, map, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
+    towers, towerUpgrades, map, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
     enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
   } = window.TowerDefenceDefinitions;
   const { width, height, path, grid, roadWidth, roadInnerWidth } = map;
@@ -57,11 +56,6 @@
     towerList.append(card);
   }
   const towerCards = [...towerList.querySelectorAll(".tower-card")];
-  upgradeButtons.forEach((button) => {
-    const upgrade = trailUpgrades[button.dataset.upgrade];
-    button.querySelector("strong").textContent = `${upgrade.name} · ${upgrade.price} coins`;
-    button.querySelector("span").textContent = upgrade.description;
-  });
   const simulation = new window.TowerDefenceSimulation(map);
 
   window.TowerDefenceRules = Object.freeze({
@@ -95,6 +89,7 @@
   let pointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
+  let displayedUpgradeType = null;
   let lastAnnouncedState = null;
   let lastMessage = null;
   let announcementTimer;
@@ -198,6 +193,25 @@
     });
   }
 
+  function updateUpgradeOptions(type, options) {
+    if (displayedUpgradeType === type) return;
+    upgradeOptions.replaceChildren();
+    Object.entries(options).forEach(([branch, upgrade]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "upgrade-button";
+      button.dataset.towerType = type;
+      button.dataset.upgrade = branch;
+      const title = document.createElement("strong");
+      title.textContent = `${upgrade.name} · ${upgrade.price} coins`;
+      const description = document.createElement("span");
+      description.textContent = upgrade.description;
+      button.append(title, description);
+      upgradeOptions.append(button);
+    });
+    displayedUpgradeType = type;
+  }
+
   function updateInterface() {
     const stateKey = `${game.gameState}:${game.wave}`;
     if (stateKey !== lastAnnouncedState) {
@@ -231,18 +245,20 @@
     selectedPanel.hidden = !selectedPlacedTower;
     if (selectedPlacedTower) {
       const definition = towers[selectedPlacedTower.type];
-      const upgrade = trailUpgrades[selectedPlacedTower.upgrade];
+      const options = towerUpgrades[selectedPlacedTower.type] ?? {};
+      const upgrade = Object.hasOwn(options, selectedPlacedTower.upgrade) ? options[selectedPlacedTower.upgrade] : null;
       selectedTitle.textContent = upgrade ? upgrade.name : definition.name;
       selectedStats.textContent = `Damage ${definition.damage} · Targets ${definition.targets} · Speed ${definition.speed} · Range ${definition.range}`;
       const bonus = Math.round((simulation.attackSpeedMultiplier(selectedPlacedTower) - 1) * 100);
       selectedEffect.textContent = [
         upgrade?.description,
         bonus ? `Attack speed bonus: +${bonus}%.` : null,
-        selectedPlacedTower.type !== "small" ? "No upgrades available yet." : null,
+        Object.keys(options).length === 0 ? "No upgrades available yet." : null,
       ].filter(Boolean).join(" ");
-      upgradeOptions.hidden = selectedPlacedTower.type !== "small" || Boolean(upgrade);
-      upgradeButtons.forEach((button) => {
-        button.disabled = game.gameState === "over" || game.coins < trailUpgrades[button.dataset.upgrade].price;
+      updateUpgradeOptions(selectedPlacedTower.type, options);
+      upgradeOptions.hidden = Object.keys(options).length === 0 || Boolean(selectedPlacedTower.upgrade);
+      upgradeOptions.querySelectorAll("[data-upgrade]").forEach((button) => {
+        button.disabled = game.gameState === "over" || game.coins < options[button.dataset.upgrade].price;
       });
       targetButtons.forEach((button) => {
         const selected = button.dataset.priority === (selectedPlacedTower.targetPriority ?? "first");
@@ -339,19 +355,19 @@
     render();
     updateInterface();
   });
-  upgradeButtons.forEach((button) => {
+  upgradeOptions.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-upgrade]");
+    if (!button || !upgradeOptions.contains(button)) return;
+    audio.unlock(event);
+    if (selectedPlacedTower) simulation.upgradeTower(selectedPlacedTower, button.dataset.upgrade);
+    render();
+    updateInterface();
+  });
+  targetButtons.forEach((button) => {
     button.addEventListener("click", (event) => {
       audio.unlock(event);
-      if (selectedPlacedTower) simulation.upgradeTower(selectedPlacedTower, button.dataset.upgrade);
-      render();
+      if (selectedPlacedTower) simulation.setTargetPriority(selectedPlacedTower, button.dataset.priority);
       updateInterface();
-    });
-    targetButtons.forEach((button) => {
-      button.addEventListener("click", (event) => {
-        audio.unlock(event);
-        if (selectedPlacedTower) simulation.setTargetPriority(selectedPlacedTower, button.dataset.priority);
-        updateInterface();
-      });
     });
   });
   soundToggle.addEventListener("click", (event) => {

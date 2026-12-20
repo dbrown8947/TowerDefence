@@ -212,6 +212,38 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual(result, {"otherType": False, "unplaced": False, "coins": 915})
 
+    def test_tower_specific_definitions_control_upgrade_transactions(self):
+        result = self.page.evaluate("""() => {
+          const upgrades = TowerDefenceDefinitions.towerUpgrades;
+          upgrades.fast.captain = {name: "Test Gearshot", price: 20};
+          upgrades.fast.trapper = {name: "Test Trapper", price: 30};
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const fast = sim.addTower(160, 200, "fast");
+          const small = sim.addTower(240, 200, "small");
+          sim.setTargetPriority(fast, "last");
+          const unavailable = sim.upgradeTower(small, "toString");
+          const purchased = sim.upgradeTower(fast, "captain");
+          const speed = sim.attackSpeedMultiplier(small);
+          const priority = fast.targetPriority;
+          const spent = fast.spent;
+          sim.sellTower(fast);
+          const coins = sim.state.coins;
+          const second = sim.addTower(160, 200, "fast");
+          sim.upgradeTower(second, "trapper");
+          const enemy = {distance: 160, hp: 100, speed: 0};
+          sim.state.enemies = [enemy];
+          sim.fireTower(second, TowerDefenceDefinitions.towers.fast);
+          return {unavailable, purchased, speed, priority, spent, coins, slowed: !!enemy.slowEffects};
+        }""")
+        self.assertFalse(result["unavailable"])
+        self.assertTrue(result["purchased"])
+        self.assertEqual(result["speed"], 1)
+        self.assertEqual(result["priority"], "last")
+        self.assertEqual(result["spent"], 105)
+        self.assertEqual(result["coins"], 1000 - 85 - 30 - 20 + 78)
+        self.assertFalse(result["slowed"])
+
     def test_captain_bonuses_stack_additively_and_exclude_self(self):
         result = self.page.evaluate("""() => {
             const sim = makeSimulation();

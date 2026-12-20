@@ -16,6 +16,8 @@ Goblin colors change for each level through level 11, the highest level reached 
 
 Game definitions live in `definitions.js`; `simulation.js` runs the deterministic gameplay independently of the interface. `game.js` connects the simulation to the controls, `graphics.js` renders the board, and `audio.js` supplies synthesized cues. The game itself requires no build step or dependencies.
 
+Upgrade choices are defined in `towerUpgrades` by tower type and branch, including each choice's name, price and description. The interface and purchase/refund handling use these definitions; branch-specific combat effects and artwork belong in `simulation.js` and `graphics.js`.
+
 ## Tests
 
 With Python installed, set up the browser-test dependencies once:

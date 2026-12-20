@@ -2,7 +2,7 @@
 
 (() => {
   const {
-    balance, towers, trailUpgrades, enemyCountForWave, enemyStatsForWave,
+    balance, towers, towerUpgrades, enemyCountForWave, enemyStatsForWave,
     enemySpawnIntervalForWave, killRewardForLevel,
   } = globalThis.TowerDefenceDefinitions;
 
@@ -117,9 +117,10 @@
 
     upgradeTower(tower, branch) {
       const game = this.state;
-      const upgrade = trailUpgrades[branch];
+      const options = towerUpgrades[tower.type];
+      const upgrade = options && Object.hasOwn(options, branch) ? options[branch] : null;
       if (game.gameState === "over" || !game.towers.includes(tower) ||
-          tower.type !== "small" || !upgrade || tower.upgrade) {
+          !upgrade || tower.upgrade) {
         game.message = "That upgrade is not available.";
         return false;
       }
@@ -143,9 +144,9 @@
 
     attackSpeedMultiplier(tower) {
       return 1 + this.state.towers.reduce((bonus, captain) => {
-        if (captain === tower || captain.upgrade !== "captain") return bonus;
+        if (captain === tower || captain.type !== "small" || captain.upgrade !== "captain") return bonus;
         return Math.hypot(captain.x - tower.x, captain.y - tower.y) <= towers[captain.type].range
-          ? bonus + trailUpgrades.captain.speedBonus : bonus;
+          ? bonus + towerUpgrades.small.captain.speedBonus : bonus;
       }, 0);
     }
 
@@ -211,8 +212,8 @@
       if (targets.length === 0) return false;
       targets.forEach(({ enemy, position }) => {
         enemy.hp -= definition.damage;
-        if (tower.upgrade === "trapper") {
-          this.applySlow(enemy, trailUpgrades.trapper.slow, trailUpgrades.trapper.duration);
+        if (tower.type === "small" && tower.upgrade === "trapper") {
+          this.applySlow(enemy, towerUpgrades.small.trapper.slow, towerUpgrades.small.trapper.duration);
         }
         game.projectiles.push({
           x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,

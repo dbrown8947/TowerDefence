@@ -291,7 +291,7 @@
           [x - 10, y + 7], [x - 8, y - 2], [x - 6, y - 8], [x, y - 12],
           [x + 7, y - 8], [x + 9, y - 1], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
         ], tower.upgrade === "trapper" ? "#396c5d" : "#50683d");
-        if (tower.upgrade) {
+        if (tower.upgrade === "captain" || tower.upgrade === "trapper") {
           ctx.fillStyle = tower.upgrade === "captain" ? "#e5bd63" : "#8ed9c1";
           ctx.fillRect(x - 8, y + 2, 16, 2);
           if (tower.upgrade === "captain") {

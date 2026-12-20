@@ -271,7 +271,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 }
 .upgrade-button strong { font-size: 11px; }
 .upgrade-button span { color: #d1bea2; font-size: 10px; line-height: 1.4; }
-.upgrade-button.trapper-upgrade { border-color: #5b9f8c; background: #243d35; }
+.upgrade-button[data-tower-type="small"][data-upgrade="trapper"] { border-color: #5b9f8c; background: #243d35; }
 .upgrade-button:hover:not(:disabled) { filter: brightness(1.2); }
 .upgrade-button:disabled { opacity: .55; cursor: not-allowed; }
 .sell-button {
