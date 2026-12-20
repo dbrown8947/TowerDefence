@@ -1,0 +1,183 @@
+"use strict";
+
+(() => {
+  const balance = {
+    startingCoins: 100,
+    startingLives: 20,
+    midgameHpStartWave: 12,
+    midgameHpEndWave: 20,
+    midgameHpMultiplier: 1.05,
+    escalatingHpStartWave: 21,
+    escalatingHpMultiplier: 1.24,
+    enemySpeedIncreasePerLateWave: 0.015,
+    enemySpawnIntervalDecreasePerLateWave: 0.01,
+    minimumEnemySpawnInterval: 0.32,
+    initialEnemySpawnDelay: 0.1,
+    killRewardsByLevel: [4, 5, 6],
+    baseAttackInterval: 1.24,
+    simulationStep: 1 / 60,
+    minimumTowerSpacing: 32,
+  };
+  const towers = {
+    small: { name: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
+    fast: { name: "Gearshot", price: 75, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
+    tall: { name: "Anvil Spire", price: 90, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
+    wide: { name: "Twin-Furnace", price: 135, damage: 1, targets: 2, speed: 2, range: 137, color: "#84d9d2" },
+    ember: { name: "Ember Brewer", price: 110, damage: 1, targets: 1, speed: 1, range: 129, color: "#f5a45f",
+      burnDamage: 1, burnDuration: 2, description: "Hits burn for 1 damage per game second for 2 game seconds." },
+  };
+  const upgradePrice = (type) => Math.ceil(towers[type].price * 1.5);
+  const towerUpgrades = {
+    small: {
+      captain: {
+        name: "Trail Captain", price: upgradePrice("small"), speedBonus: 0.2, color: "#e5bd63",
+        description: "Other towers in range gain 20% attack speed. Captains stack additively.",
+      },
+      trapper: {
+        name: "Trail Trapper", price: upgradePrice("small"), slow: 0.5, duration: 3, color: "#8ed9c1",
+        description: "Hits slow goblins by 50% for 3 game seconds, refreshing on each hit.",
+      },
+    },
+    fast: {
+      overclock: {
+        name: "Gearshot Overclock", price: upgradePrice("fast"), speedBonus: 0.5, color: "#f0ac62",
+        description: "Fires 50% faster. Speed bonuses stack additively.",
+      },
+      ricochet: {
+        name: "Gearshot Ricochet", price: upgradePrice("fast"), targets: 2, color: "#bca4eb",
+        description: "Each shot hits up to 2 goblins in range for 1 damage each.",
+      },
+    },
+    tall: {
+      crusher: {
+        name: "Anvil Crusher", price: upgradePrice("tall"), damage: 6, color: "#e5aa66",
+        description: "Deals 6 damage to one goblin per strike.",
+      },
+      shockwave: {
+        name: "Anvil Shockwave", price: upgradePrice("tall"),
+        splashDamage: 1, splashRadius: 40, color: "#83c6e5",
+        description: "Deals 3 damage to the target and 1 to other goblins within 40 board units.",
+      },
+    },
+    wide: {
+      fourfold: {
+        name: "Fourfold Forge", price: upgradePrice("wide"), targets: 4, color: "#81d8cb",
+        description: "Hits up to 4 goblins in range for 1 damage each per volley.",
+      },
+      explosive: {
+        name: "Explosive Furnace", price: upgradePrice("wide"),
+        splashRadius: 40, color: "#f08c62",
+        description: "Fires at up to 2 goblins; each blast deals 1 damage within 40 board units. Each goblin is hit once per volley.",
+      },
+    },
+    ember: {
+      forgefire: {
+        name: "Forgefire Brewer", price: upgradePrice("ember"), burnDamage: 2, color: "#f6ca63",
+        description: "Hits deal 1 damage and burn the target for 2 damage per game second for 2 seconds.",
+      },
+      wildfire: {
+        name: "Wildfire Brewer", price: upgradePrice("ember"), burnRadius: 40, color: "#d8a2df",
+        description: "Hits deal 1 damage to the target and burn living goblins within 40 board units for 1 damage per game second for 2 seconds.",
+      },
+    },
+  };
+  const map = {
+    name: "Grassland",
+    width: 900,
+    height: 560,
+    grid: 40,
+    roadWidth: 63,
+    roadInnerWidth: 53,
+    path: [
+      { x: -18, y: 92 },
+      { x: 218, y: 92 },
+      { x: 218, y: 236 },
+      { x: 454, y: 236 },
+      { x: 454, y: 112 },
+      { x: 704, y: 112 },
+      { x: 704, y: 408 },
+      { x: 520, y: 408 },
+      { x: 520, y: 500 },
+      { x: 920, y: 500 },
+    ],
+  };
+  const maps = [
+    map,
+    {
+      ...map,
+      name: "Stonehold",
+      terrain: "stone",
+      path: [
+        { x: -18, y: 180 },
+        { x: 160, y: 180 },
+        { x: 160, y: 400 },
+        { x: 360, y: 400 },
+        { x: 360, y: 120 },
+        { x: 560, y: 120 },
+        { x: 560, y: 320 },
+        { x: 760, y: 320 },
+        { x: 760, y: 420 },
+        { x: 920, y: 420 },
+      ],
+    },
+    {
+      ...map,
+      name: "Cinderforge",
+      terrain: "lava",
+      path: [
+        { x: -18, y: 200 },
+        { x: 240, y: 200 },
+        { x: 240, y: 360 },
+        { x: 480, y: 360 },
+        { x: 480, y: 200 },
+        { x: 680, y: 200 },
+        { x: 680, y: 320 },
+        { x: 920, y: 320 },
+      ],
+    },
+  ];
+  const goblinPalette = [
+    { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
+    { body: "#77b9f1", armor: "#496b84", helmet: "#547991" },
+    { body: "#f07d72", armor: "#853f37", helmet: "#743a34" },
+    { body: "#bd94da", armor: "#705187", helmet: "#614373" },
+    { body: "#66c1ab", armor: "#376b61", helmet: "#2d594f" },
+    { body: "#e1a15d", armor: "#83582f", helmet: "#704725" },
+    { body: "#d17fae", armor: "#794861", helmet: "#63384f" },
+    { body: "#b4c86f", armor: "#63723b", helmet: "#505e30" },
+    { body: "#70a9ca", armor: "#416b81", helmet: "#35566a" },
+    { body: "#c97a62", armor: "#7a493d", helmet: "#653b32" },
+    { body: "#87c8bb", armor: "#4c776e", helmet: "#3d625a" },
+  ];
+  const killRewardForLevel = (level) => balance.killRewardsByLevel[Math.min(Math.max(Math.floor(level), 1), balance.killRewardsByLevel.length) - 1];
+  const enemyCountForWave = (wave) => 5 + wave * 2;
+  function enemyHpMultiplierForWave(wave) {
+    const midgameWaveCount = Math.max(0, Math.min(
+      wave - balance.midgameHpStartWave + 1,
+      balance.midgameHpEndWave - balance.midgameHpStartWave + 1,
+    ));
+    const lateWaveCount = Math.max(0, wave - balance.escalatingHpStartWave + 1);
+    return Math.pow(balance.midgameHpMultiplier, midgameWaveCount) * Math.pow(balance.escalatingHpMultiplier, lateWaveCount);
+  }
+  const enemyWaveMilestoneMultiplier = (wave) => 1 + 0.1 * Math.floor(wave / 5);
+  function enemyStatsForWave(wave, spawnRemaining) {
+    const level = 1 + Math.floor((wave - 1) / 2) + (wave >= 3 && spawnRemaining % 4 === 1 ? 1 : 0);
+    const lateWaveCount = Math.max(0, wave - 20);
+    return {
+      level,
+      hp: Math.ceil((level + 3) * enemyHpMultiplierForWave(wave) * enemyWaveMilestoneMultiplier(wave)),
+      speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * balance.enemySpeedIncreasePerLateWave),
+    };
+  }
+  function enemySpawnIntervalForWave(wave) {
+    const existingInterval = Math.max(0.46, 0.92 - wave * 0.045);
+    const lateWaveCount = Math.max(0, wave - 20);
+    return Math.max(balance.minimumEnemySpawnInterval, existingInterval - lateWaveCount * balance.enemySpawnIntervalDecreasePerLateWave);
+  }
+
+  globalThis.TowerDefenceDefinitions = {
+    balance, towers, towerUpgrades, map, maps, goblinPalette,
+    enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
+    enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
+  };
+})();

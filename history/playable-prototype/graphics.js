@@ -1,0 +1,206 @@
+"use strict";
+
+(() => {
+  const maxBackingScale = 2;
+  const resolutionSteps = 4;
+
+  class TowerDefenceGraphics {
+    constructor({ canvas, path, grid, roadWidth, roadInnerWidth, terrain, towers, towerCards, goblinPalette }) {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not create the game canvas context.");
+
+      const width = canvas.width;
+      const height = canvas.height;
+      const { drawBackground, setResolution } = createMapGraphics({ ctx, path, grid, roadWidth, roadInnerWidth, width, height, terrain });
+      const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
+      const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
+      const { drawProjectiles } = createProjectileGraphics(ctx);
+      const observedProjectiles = new WeakSet();
+      const towerAttacks = new Map();
+      const attackDuration = 260;
+      const damageDuration = 0.65;
+      const damageOffsets = [0, -1, 1, -2, 2];
+      let damageEffects = [];
+      let backingScale = 0;
+
+      this.resize = () => {
+        const displayWidth = canvas.getBoundingClientRect().width || width;
+        const requiredScale = displayWidth * (window.devicePixelRatio || 1) / width;
+        const scale = Math.min(maxBackingScale, Math.max(1, Math.ceil(requiredScale * resolutionSteps) / resolutionSteps));
+        if (backingScale === scale) return;
+        backingScale = scale;
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        setResolution(scale);
+      };
+
+      function towerKey(tower) {
+        return `${tower.type}:${tower.x}:${tower.y}`;
+      }
+
+      function canvasScale() {
+        return canvas.getBoundingClientRect().width / width || 1;
+      }
+
+      this.observeProjectiles = (projectiles, time) => {
+        const shots = new Map();
+        let spacing;
+        let rise;
+        projectiles.forEach((projectile) => {
+          if (observedProjectiles.has(projectile)) return;
+          observedProjectiles.add(projectile);
+          if (!projectile.splash) {
+            const key = towerKey(projectile);
+            if (!shots.has(key)) shots.set(key, []);
+            shots.get(key).push(Math.atan2(projectile.targetY - projectile.y, projectile.targetX - projectile.x));
+          }
+          if (spacing === undefined) {
+            const scale = canvasScale();
+            spacing = Math.max(22, 18 / scale);
+            rise = Math.max(18, 12 / scale);
+          }
+          const positions = damageOffsets.map((offset) =>
+            Math.max(spacing / 2, Math.min(width - spacing / 2, projectile.targetX + offset * spacing)));
+          const y = projectile.targetY - 25;
+          const x = positions.find((candidate) => damageEffects.every((effect) =>
+            Math.abs(effect.x - candidate) >= spacing ||
+            Math.abs(effect.y - effect.age / damageDuration * rise - y) >= spacing
+          )) ?? positions[positions.length - 1];
+          damageEffects.push({
+            x,
+            y,
+            damage: projectile.damage,
+            age: 0,
+          });
+        });
+        shots.forEach((angles, key) => towerAttacks.set(key, { angles, time }));
+      };
+
+      this.advanceAnimations = (delta) => {
+        damageEffects.forEach((effect) => { effect.age += delta; });
+        damageEffects = damageEffects.filter((effect) => effect.age < damageDuration);
+      };
+
+      this.clearAnimations = () => {
+        towerAttacks.clear();
+        damageEffects = [];
+      };
+
+      this.forgetTower = (tower) => {
+        towerAttacks.delete(towerKey(tower));
+      };
+
+      function towerPose(tower, time) {
+        const attack = towerAttacks.get(towerKey(tower));
+        const age = attack ? time - attack.time : attackDuration;
+        const progress = Math.max(0, Math.min(1, age / attackDuration));
+        return {
+          angles: attack?.angles ?? [0],
+          facing: attack ? attack.angles[0] : null,
+          recoil: attack && age >= 0 && age < attackDuration ? Math.sin(progress * Math.PI) : 0,
+          idle: Math.sin(time / 650 + tower.x * 0.03 + tower.y * 0.04) * 0.6,
+        };
+      }
+
+      function drawTower(tower, time) {
+        const definition = towers[tower.type];
+        const pose = towerPose(tower, time);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(tower.x, tower.y, definition.range, 0, Math.PI * 2);
+        ctx.fillStyle = `${definition.color}0c`;
+        ctx.fill();
+        ctx.strokeStyle = `${definition.color}30`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        drawTowerShadow(tower.x, tower.y, tower.type === "wide" ? 14 : tower.type === "tall" ? 11 : 12);
+        ctx.translate(0, pose.idle + pose.recoil * 0.8);
+        drawTowerArt(tower.type, tower, pose);
+        ctx.restore();
+      }
+
+      function drawTowerIcons() {
+        towerCards.forEach((card) => {
+          const icon = card.querySelector("[data-tower-icon]");
+          if (!icon) throw new Error(`Missing tower portrait for ${card.dataset.tower}.`);
+          const iconContext = icon.getContext("2d");
+          if (!iconContext) throw new Error(`Could not create tower portrait for ${card.dataset.tower}.`);
+          iconContext.clearRect(0, 0, icon.width, icon.height);
+          iconContext.imageSmoothingEnabled = false;
+          const { drawTowerShadow, drawTowerArt } = createTowerGraphics(iconContext);
+          const tower = { x: 20, y: 20 };
+          drawTowerShadow(20, 20, card.dataset.tower === "wide" ? 14 : card.dataset.tower === "tall" ? 11 : 12);
+          drawTowerArt(card.dataset.tower, tower, { angles: [0], recoil: 0, idle: 0 });
+        });
+      }
+
+      function drawDamageEffects() {
+        if (damageEffects.length === 0) return;
+        const scale = canvasScale();
+        const fontSize = Math.max(14, 11 / scale);
+        const rise = Math.max(18, 12 / scale);
+        ctx.save();
+        ctx.font = `bold ${fontSize}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = Math.max(3, 2 / scale);
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#302419";
+        ctx.fillStyle = "#ffe4a0";
+        damageEffects.forEach((effect) => {
+          const progress = effect.age / damageDuration;
+          const y = effect.y - Math.max(0, fontSize - 14) * 0.55 - progress * rise;
+          ctx.globalAlpha = 1 - progress;
+          ctx.strokeText(`-${effect.damage}`, effect.x, y);
+          ctx.fillText(`-${effect.damage}`, effect.x, y);
+        });
+        ctx.restore();
+      }
+
+      function drawPlacementPreview(preview) {
+        const definition = towers[preview.towerType];
+        ctx.beginPath();
+        ctx.arc(preview.x, preview.y, definition.range, 0, Math.PI * 2);
+        ctx.fillStyle = preview.valid ? "rgba(184, 237, 189, .08)" : "rgba(240, 125, 114, .08)";
+        ctx.fill();
+        ctx.strokeStyle = preview.valid ? "rgba(184, 237, 189, .4)" : "rgba(240, 125, 114, .42)";
+        ctx.setLineDash([5, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(preview.x, preview.y, 11, 0, Math.PI * 2);
+        ctx.fillStyle = preview.valid ? `${definition.color}b0` : "rgba(240, 125, 114, .65)";
+        ctx.fill();
+      }
+
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
+        drawBackground();
+        placedTowers.forEach((tower) => drawTower(tower, time));
+        if (selectedTower) {
+          ctx.beginPath();
+          ctx.arc(selectedTower.x, selectedTower.y, towers[selectedTower.type].range, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(255, 224, 138, .8)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 5]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(selectedTower.x, selectedTower.y, 20, 0, Math.PI * 2);
+          ctx.strokeStyle = "#ffe08a";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
+        drawProjectiles(projectiles);
+        drawDamageEffects();
+        if (placementPreview) drawPlacementPreview(placementPreview);
+      };
+
+      this.resize();
+      drawTowerIcons();
+    }
+  }
+
+  window.TowerDefenceGraphics = TowerDefenceGraphics;
+})();

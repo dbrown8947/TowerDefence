@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a22">
+    <title>Tower Defence</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="definitions.js" defer></script>
+    <script src="simulation.js" defer></script>
+    <script src="graphics-map.js" defer></script>
+    <script src="graphics-towers.js" defer></script>
+    <script src="graphics-goblins.js" defer></script>
+    <script src="graphics-projectiles.js" defer></script>
+    <script src="graphics.js" defer></script>
+    <script src="audio.js" defer></script>
+    <script src="cutscenes.js" defer></script>
+    <script src="cutscene-voices.js" defer></script>
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="map-name">Map 1 · Grassland</p>
+          <h1>Tower Defence</h1>
+        </div>
+        <div class="topbar-tools">
+          <div class="status-strip" aria-label="Game status">
+            <div class="stat"><span class="stat-label">Lives</span><strong id="lives">20</strong></div>
+            <div class="stat"><span class="stat-label">Coins</span><strong id="coins">100</strong></div>
+            <div class="stat"><span class="stat-label">Wave</span><strong id="wave">0</strong></div>
+          </div>
+          <button class="sound-toggle" id="sound-toggle" type="button" aria-label="Sound: 100%" data-level="1"><span>Sound</span><span class="sound-level">100%</span></button>
+        </div>
+      </header>
+
+      <section class="game-layout" aria-label="Tower defence game">
+        <div class="board-wrap">
+          <canvas id="board" width="900" height="560" aria-label="Game board. Click a placed tower to inspect it, or click empty ground to build the selected tower.">
+            Your browser does not support canvas.
+          </canvas>
+          <div class="board-announcement" id="board-announcement" aria-hidden="true" hidden>
+            <div class="announcement-plaque">
+              <span class="announcement-title" id="announcement-title"></span>
+              <span class="announcement-subtitle" id="announcement-subtitle" hidden></span>
+            </div>
+          </div>
+          <div class="board-message" id="board-message">
+            Choose a tower, place your defences, then start the first wave.
+          </div>
+          <div class="screen-reader-only" id="game-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+        </div>
+
+        <aside class="sidebar">
+          <section class="panel tower-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Build your line</p>
+                <h2>Defences</h2>
+              </div>
+              <span class="build-hint">Pick, then place</span>
+            </div>
+            <div class="tower-list" role="group" aria-label="Choose a tower"></div>
+            <template id="tower-card-template">
+              <button class="tower-card" type="button" aria-pressed="false">
+                <canvas class="tower-icon" width="40" height="40" aria-hidden="true"></canvas>
+                <span class="tower-copy">
+                  <strong class="tower-name"></strong>
+                  <span class="tower-metrics">
+                    <span><span class="metric-label">Damage</span><strong class="metric-value" data-stat="damage"></strong></span>
+                    <span><span class="metric-label">Targets</span><strong class="metric-value" data-stat="targets"></strong></span>
+                    <span><span class="metric-label">Speed</span><strong class="metric-value" data-stat="speed"></strong></span>
+                    <span><span class="metric-label">Range</span><strong class="metric-value" data-stat="range"></strong></span>
+                  </span>
+                </span>
+                <span class="tower-price"><span class="price-value"></span> <span>¢</span></span>
+              </button>
+            </template>
+            <p class="selection-note" id="selection-note">Trail Warden tower selected. Click the field to place it.</p>
+          </section>
+
+          <div class="selected-slot">
+            <section class="panel selected-empty" id="selected-empty">
+              <p class="eyebrow">Selected defence</p>
+              <h2>No defence selected</h2>
+              <p>Select a placed defence to inspect, upgrade or sell it.</p>
+            </section>
+            <section class="panel selected-panel" id="selected-panel" aria-labelledby="selected-title" hidden>
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Selected defence</p>
+                  <h2 id="selected-title"></h2>
+                </div>
+              </div>
+              <p class="selected-stats" id="selected-stats"></p>
+              <p class="selected-effect" id="selected-effect"></p>
+              <div class="target-control">
+                <span class="target-label" id="target-label">Target priority</span>
+                <div class="target-options" role="group" aria-labelledby="target-label">
+                  <button class="target-button" type="button" data-priority="first" aria-pressed="true">First</button>
+                  <button class="target-button" type="button" data-priority="last" aria-pressed="false">Last</button>
+                </div>
+              </div>
+              <div class="upgrade-options" id="upgrade-options" role="group" aria-label="Choose an upgrade"></div>
+              <button class="sell-button" id="sell-button" type="button"></button>
+            </section>
+          </div>
+        </aside>
+
+        <section class="panel wave-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Hold the road</p>
+              <h2 id="wave-title">Ready?</h2>
+            </div>
+            <span class="wave-mark" aria-hidden="true">✦</span>
+          </div>
+          <p class="wave-copy" id="wave-copy">Enemies follow the winding trail. Hold the gate as each wave grows tougher.</p>
+          <div class="speed-control">
+            <span class="speed-label" id="speed-label">Game speed</span>
+            <div class="speed-options" role="group" aria-labelledby="speed-label">
+              <button class="speed-button selected" type="button" data-speed="1" aria-pressed="true">Slow <span>1×</span></button>
+              <button class="speed-button" type="button" data-speed="2.5" aria-pressed="false">Medium <span>2.5×</span></button>
+              <button class="speed-button" type="button" data-speed="5" aria-pressed="false">Fast <span>5×</span></button>
+            </div>
+          </div>
+          <button class="primary-button" id="wave-button" type="button">Start first wave</button>
+          <div class="move-on-option" id="move-on-option" hidden>
+            <button class="move-on-button" type="button" aria-describedby="move-on-note">Move on</button>
+            <p class="move-on-note" id="move-on-note">Start Map 2 with fresh defences and resources.</p>
+          </div>
+          <button class="reset-button" id="reset-button" type="button">Reset game</button>
+        </section>
+      </section>
+    </main>
+    <dialog class="cutscene" id="cutscene" aria-labelledby="cutscene-title" aria-describedby="cutscene-text">
+      <div class="cutscene-frame">
+        <div class="cutscene-heading">
+          <div>
+            <p class="eyebrow" id="cutscene-setting"></p>
+            <h2 id="cutscene-title"></h2>
+          </div>
+          <span class="cutscene-emblem" aria-hidden="true">◆</span>
+        </div>
+        <div class="cutscene-art" aria-hidden="true">
+          <svg viewBox="0 0 640 180" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="scene-sky-gradient" x2="0" y2="1">
+                <stop offset="0" stop-color="#243b39"/>
+                <stop offset="1" stop-color="#b39a69"/>
+              </linearGradient>
+              <linearGradient id="scene-stone-gradient" x2="1" y2="1">
+                <stop offset="0" stop-color="#99998c"/>
+                <stop offset=".48" stop-color="#5a605b"/>
+                <stop offset="1" stop-color="#343936"/>
+              </linearGradient>
+              <linearGradient id="scene-ground-gradient" x2="0" y2="1">
+                <stop offset="0" stop-color="#b3966a"/>
+                <stop offset="1" stop-color="#4f392e"/>
+              </linearGradient>
+            </defs>
+            <path class="scene-sky" d="M0 0h640v180H0z"/>
+            <circle class="scene-glow" cx="492" cy="50" r="70"/>
+            <g class="scene-clouds">
+              <path d="M-50 37q35-18 77-8 22-13 57-5 32-2 57 13z"/>
+              <path d="M232 25q26-15 58-8 29-10 57 3 28 0 42 10z"/>
+              <path d="M435 47q26-17 55-9 24-11 60-2 28-2 55 11z"/>
+            </g>
+            <path class="scene-mountains" d="M0 140 95 39l62 66 66-84 93 118 72-85 71 67 62-93 119 117v35H0z"/>
+            <path class="scene-ridges" d="m51 87 44-48 21 22-21-9-13 13zm127-8 45-58 34 43-34-22-17 19zm300 3 43-54 44 57-43-34-16 20z"/>
+            <path class="scene-hills" d="M0 145q135-41 260 0 126-35 380 0v35H0z"/>
+            <g class="scene-pines">
+              <path d="m19 143 9-30 9 30zm21-5 8-27 8 27zm262 4 9-31 9 31zm27-1 7-25 7 25z"/>
+            </g>
+            <path class="scene-lava" d="M22 150q39-8 64 1t55 1q-26 13-65 10t-54-12zm250 8q28-8 57-3l-13 8z"/>
+            <g class="scene-smoke">
+              <circle cx="451" cy="92" r="13"/><circle cx="463" cy="76" r="17"/><circle cx="518" cy="86" r="16"/>
+            </g>
+            <g class="scene-gateway">
+              <path class="scene-gate" d="M373 153V62l23-18h40l16 16h58l16-16h40l23 18v91h-40V96l-15-13h-98l-15 13v57z"/>
+              <path class="scene-gate-detail" d="M384 70h38m-38 15h38m-38 15h30m-30 15h30m124-45h38m-38 15h38m-30 15h30m-30 15h30M462 61v18m18-18v18m18-18v18M381 137h42m123 0h34M397 70v15m17-30v15m-18 30v15m155-45v15m16 0v15m-15 0v15"/>
+              <path class="scene-runes" d="m401 52 5 5-5 5-5-5zm155 0 5 5-5 5-5-5zm-77 11 5 5-5 5-5-5z"/>
+              <path class="scene-banner" d="M388 88h15v35l-7-5-8 5zm170 0h15v35l-7-5-8 5z"/>
+              <path class="scene-banner-mark" d="m392 96 4-4 4 4-4 4zm170 0 4-4 4 4-4 4z"/>
+              <path class="scene-doors" d="M440 152v-48l10-12h29v60zm42 0V92h29l10 12v48z"/>
+            </g>
+            <g class="scene-fire">
+              <path d="M433 150q-12-18 2-36 1 11 8 13-1-18 12-29-3 19 9 29 7 11 0 23z"/>
+              <path d="M504 150q-12-18 2-36 1 11 8 13-1-18 12-29-3 19 9 29 7 11 0 23z"/>
+            </g>
+            <path class="scene-road" d="M0 180q203-49 434-35h112q46 7 94 35z"/>
+            <path class="scene-road-detail" d="M6 174q124-26 247-25m89 4 40-3m79 5 24-1m52 8 37 5M49 172l8-2m24-2 9-1m244-4 12-1m144 7 13 1"/>
+            <g class="scene-embers"><circle cx="471" cy="119" r="2"/><circle cx="514" cy="102" r="2"/><circle cx="446" cy="114" r="1.5"/><circle cx="545" cy="88" r="1.5"/></g>
+            <g class="scene-debris"><path d="m387 157 12-7 11 8-4 9h-17zm150 4 8-9 13 6 1 9h-18z"/></g>
+            <g class="scene-confetti"><path d="m166 58 6 5m29-14 3 8m25 1 5 5m-88 12 6 3m124-4 6 3m-75-31 4 5"/></g>
+            <g class="scene-party">
+              <g class="scene-dwarf scene-dwarf-one">
+                <ellipse class="scene-shadow" cx="145" cy="171" rx="29" ry="4"/>
+                <path class="scene-body" d="m127 145-8 6 4 18h43l4-18-9-6z"/>
+                <path class="scene-boots" d="M124 165h16v6h-18zm25 0h16l2 6h-18z"/>
+                <path class="scene-face" d="M130 131v17l7 10h17l7-10v-17z"/>
+                <path class="scene-beard" d="M130 144q8 6 15 0 7 6 16 0l-4 13-12 8-12-8z"/>
+                <path class="scene-helmet" d="m127 130 7-11h23l7 11-2 5h-33zm11-11 7-6 7 6"/>
+                <path class="scene-face-detail" d="M136 139h3m12 0h3m-10 4h3"/>
+                <path class="scene-tools" d="M116 143l-9-24m-5 0 11-4"/>
+              </g>
+              <g class="scene-dwarf scene-dwarf-two">
+                <ellipse class="scene-shadow" cx="198" cy="173" rx="31" ry="4"/>
+                <path class="scene-body" d="m178 142-10 9 5 20h50l5-20-10-9z"/>
+                <path class="scene-boots" d="M174 167h18v6h-20zm30 0h18l2 6h-20z"/>
+                <path class="scene-face" d="M181 125v19l8 11h19l8-11v-19z"/>
+                <path class="scene-beard" d="M181 140q8 7 17 0 9 7 18 0l-5 17-13 10-13-10z"/>
+                <path class="scene-helmet" d="m178 124 8-12h24l8 12-2 5h-36zm12-12 8-7 8 7"/>
+                <path class="scene-face-detail" d="M188 133h3m14 0h3m-11 4h3"/>
+                <path class="scene-crest" d="m191 117 7-6 7 6-7 7z"/>
+              </g>
+              <g class="scene-dwarf scene-dwarf-three">
+                <ellipse class="scene-shadow" cx="256" cy="171" rx="29" ry="4"/>
+                <path class="scene-body" d="m238 145-8 6 4 18h43l4-18-9-6z"/>
+                <path class="scene-boots" d="M235 165h16v6h-18zm25 0h16l2 6h-18z"/>
+                <path class="scene-face" d="M241 131v17l7 10h17l7-10v-17z"/>
+                <path class="scene-beard" d="M241 144q8 6 15 0 7 6 16 0l-4 13-12 8-12-8z"/>
+                <path class="scene-helmet" d="m238 130 7-11h23l7 11-2 5h-33zm11-11 7-6 7 6"/>
+                <path class="scene-face-detail" d="M247 139h3m12 0h3m-10 4h3"/>
+                <path class="scene-tools" d="M282 142l9-27m-6-4 13 5"/>
+              </g>
+            </g>
+            <g class="scene-goblins">
+              <path d="M350 153l-6-10 8 2q6-10 14 0l8-2-6 10v10h-18z M391 153l-6-10 8 2q6-10 14 0l8-2-6 10v10h-18z M432 153l-6-10 8 2q6-10 14 0l8-2-6 10v10h-18z"/>
+              <path class="scene-goblin-eyes" d="M355 150h2m5 0h2m32 0h2m5 0h2m32 0h2m5 0h2"/>
+              <path class="scene-goblin-legs" d="m351 163-4 7m18-7 4 7m23-7-4 7m18-7 4 7m23-7-4 7m18-7 4 7"/>
+            </g>
+          </svg>
+        </div>
+        <div class="cutscene-dialogue" aria-live="polite" aria-atomic="true">
+          <p class="cutscene-speaker" id="cutscene-speaker"></p>
+          <p class="cutscene-text" id="cutscene-text"></p>
+        </div>
+        <div class="cutscene-audio-controls">
+          <button type="button" class="cutscene-sound" id="cutscene-sound" aria-label="Sound: 100%">Sound 100%</button>
+          <label class="cutscene-voice-toggle"><input type="checkbox" id="cutscene-voice-enabled" autocomplete="off"> Enable voice acting</label>
+          <p class="cutscene-audio-status" id="cutscene-audio-status" aria-live="polite"></p>
+          <button type="button" class="cutscene-audio-retry" id="cutscene-audio-retry" hidden>Enable scene audio</button>
+        </div>
+        <div class="cutscene-actions">
+          <button type="button" class="cutscene-skip" id="cutscene-skip">Skip scene</button>
+          <span class="cutscene-progress" id="cutscene-progress" aria-hidden="true"></span>
+          <button type="button" class="primary-button cutscene-next" id="cutscene-next">Next</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

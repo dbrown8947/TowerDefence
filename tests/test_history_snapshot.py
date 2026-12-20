@@ -11,6 +11,8 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "history" / "first"
+PROTOTYPE = ROOT / "history" / "playable-prototype"
+PROTOTYPE_DIGEST = "71c4cc5f2c0954ed058508a6c29c80bd7155a27d98e62aee52d3cd2476850ae4"
 ORIGINAL_FILES = {
     "README.md": "07e4ff7795f407439f8e78f6a9f410b5f7c42ac5a95a10964fb15b811bfb4af7",
     "balance-sim.css": "b435d3eb46c5f4b58357a3c71a8d7bcba107e5f21a9d085f63b97a6f1b052866",
@@ -34,6 +36,16 @@ class HistorySnapshotTest(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertEqual(hashlib.sha256((SNAPSHOT / name).read_bytes()).hexdigest(), digest)
 
+    def test_playable_prototype_matches_source_commit(self):
+        digest = hashlib.sha256()
+        files = sorted(path for path in PROTOTYPE.rglob("*") if path.is_file())
+        self.assertEqual(len(files), 38)
+        for path in files:
+            data = path.read_bytes()
+            name = path.relative_to(PROTOTYPE).as_posix()
+            digest.update(name.encode() + b"\0" + len(data).to_bytes(8, "big") + data)
+        self.assertEqual(digest.hexdigest(), PROTOTYPE_DIGEST)
+
     def test_root_and_snapshot_play_under_pages_subpath(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "TowerDefence").symlink_to(ROOT, target_is_directory=True)
@@ -46,7 +58,7 @@ class HistorySnapshotTest(unittest.TestCase):
                     browser = playwright.chromium.launch()
                     try:
                         base = f"http://127.0.0.1:{server.server_port}/TowerDefence/"
-                        for path in ("", "history/first/"):
+                        for path in ("", "history/first/", "history/playable-prototype/"):
                             with self.subTest(path=path):
                                 page = browser.new_page(viewport={"width": 1366, "height": 768})
                                 errors = []
@@ -54,7 +66,7 @@ class HistorySnapshotTest(unittest.TestCase):
                                 page.on("response", lambda response: errors.append(
                                     f"{response.status} {response.url}") if response.status >= 400 else None)
                                 page.goto(base + path)
-                                if not path:
+                                if path != "history/first/":
                                     page.locator("#cutscene-skip").click()
                                 self.assertEqual(page.locator("#coins").inner_text(), "100")
                                 board = page.locator("#board")
@@ -71,6 +83,60 @@ class HistorySnapshotTest(unittest.TestCase):
                                 }"""))
                                 self.assertEqual(errors, [])
                                 page.close()
+                        page = browser.new_page(viewport={"width": 1366, "height": 768})
+                        page.add_init_script("""(() => {
+                          const NativeAudio = window.Audio;
+                          window.testClips = [];
+                          window.Audio = function(...args) {
+                            const clip = new NativeAudio(...args);
+                            window.testClips.push(clip);
+                            return clip;
+                          };
+                          let Simulation;
+                          Object.defineProperty(window, 'TowerDefenceSimulation', {
+                            configurable: true,
+                            set(Base) { Simulation = class extends Base {
+                              constructor(...args) { super(...args); window.testSimulation = this; }
+                            }; },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.on("response", lambda response: errors.append(
+                            f"{response.status} {response.url}") if response.status >= 400 else None)
+                        page.goto(base + "history/playable-prototype/")
+                        self.assertEqual(page.locator("#cutscene").get_attribute("data-scene"), "opening")
+                        self.assertFalse(page.locator("#cutscene-voice-enabled").is_checked())
+                        page.locator("#cutscene-voice-enabled").check()
+                        page.wait_for_function(
+                            "window.testClips.length && window.testClips[0].currentTime > 0")
+                        self.assertTrue(page.evaluate(
+                            "window.testClips[0].currentSrc.includes('/history/playable-prototype/audio/')"))
+                        assets = page.evaluate("""async () => Promise.all(
+                          Object.values(window.TowerDefenceVoices).map(async url => {
+                            const response = await fetch(url);
+                            return [url, response.status, (await response.arrayBuffer()).byteLength];
+                          }))""")
+                        self.assertEqual(len(assets), 25)
+                        self.assertTrue(all(status == 200 and size > 0 for _, status, size in assets), assets)
+                        page.locator("#cutscene-skip").click()
+                        for map_number, scene in ((2, "stonehold"), (3, "forge")):
+                            page.evaluate("""() => {
+                              const sim = window.testSimulation;
+                              Object.assign(sim.state, {wave: 20, gameState: 'playing',
+                                spawnRemaining: 0, enemies: []});
+                              sim.update(1 / 60);
+                            }""")
+                            page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                            page.locator(".move-on-button").click()
+                            self.assertEqual(page.locator("#cutscene").get_attribute("data-scene"), scene)
+                            page.locator("#cutscene-skip").click()
+                            self.assertIn(f"MAP {map_number}", page.locator("#map-name").inner_text())
+                            page.locator("#wave-button").click()
+                            self.assertEqual(page.locator("#wave").inner_text(), "1")
+                        self.assertEqual(errors, [])
+                        page.close()
                         page = browser.new_page()
                         page.goto(base + "history/first/balance-sim.html")
                         page.wait_for_function(
