@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  globalThis.createTowerGraphics = (ctx) => {
+  globalThis.createTowerGraphics = (ctx, { grassland = false } = {}) => {
     function withTowerHead(pose, draw) {
       const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
       const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
@@ -41,6 +41,176 @@
       ctx.ellipse(x, y + 9, shadowWidth, 4, 0, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(31, 42, 27, .42)";
       ctx.fill();
+    }
+
+    function drawGrasslandCrossbow(pose) {
+      ctx.save();
+      ctx.translate(0, 1);
+      ctx.rotate(pose.angles[0]);
+      ctx.translate(-pose.recoil * 5, 0);
+      drawTowerPolygon([[-2, -4], [18, -4], [24, 0], [18, 4], [-2, 4], [-7, 0]], "#684633", "#262a2b", 2);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(13, -15);
+      ctx.quadraticCurveTo(24, -9, 23, 0);
+      ctx.quadraticCurveTo(24, 9, 13, 15);
+      ctx.strokeStyle = "#262a2b";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = "#a97942";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(13, -15); ctx.lineTo(18, 0); ctx.lineTo(13, 15);
+      ctx.strokeStyle = "#e0cf9f";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(7, 0); ctx.lineTo(24, 0);
+      ctx.strokeStyle = "#f3dfaa";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGrasslandWarden(tower, pose) {
+      const { x, y } = tower;
+      const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
+      const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
+      const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+      const rear = !side && dy < 0;
+      const captain = tower.upgrade === "captain";
+      const trapper = tower.upgrade === "trapper";
+      const accent = captain ? "#e0b96e" : trapper ? "#8ed9c1" : "#a97942";
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(0.48, 0.48);
+      if (rear) drawGrasslandCrossbow(pose);
+      drawTowerPolygon([[-21, 7], [-24, 23], [-14, 26], [-4, 24], [1, 10]], "#47352a", "#262a2b", 2.5);
+      drawTowerPolygon([[5, 10], [7, 24], [19, 26], [26, 21], [21, 4]], "#47352a", "#262a2b", 2.5);
+      drawTowerPolygon([[-23, 20], [-10, 21], [-8, 25], [-23, 26]], "#684633", "#262a2b", 1.5);
+      drawTowerPolygon([[7, 21], [20, 20], [23, 24], [8, 26]], "#684633", "#262a2b", 1.5);
+      ctx.save();
+      ctx.translate(0, 9);
+      ctx.scale(1 + (pose.idle ?? 0) * 0.025, 1 - (pose.idle ?? 0) * 0.012 - pose.recoil * 0.025);
+      ctx.translate(0, -9);
+      drawTowerPolygon([[-18, -17], [-28, -12], [-32, 4], [-24, 11], [-16, 5]], "#596563", "#262a2b", 2.5);
+      drawTowerPolygon([[18, -17], [28, -12], [32, 3], [25, 10], [16, 5]], "#596563", "#262a2b", 2.5);
+      drawTowerPolygon([[-27, -12], [-19, -17], [-15, -12], [-17, -5], [-28, -6]], "#83908a", "#262a2b", 1.5);
+      drawTowerPolygon([[18, -12], [22, -17], [30, -12], [31, -6], [20, -5]], "#83908a", "#262a2b", 1.5);
+      drawTowerPolygon([[-19, -18], [-12, -24], [12, -24], [19, -18], [23, 2], [16, 17], [0, 22], [-16, 17], [-23, 2]], trapper ? "#315f50" : "#43594b", "#262a2b", 2.5);
+      drawTowerPolygon([[-18, -13], [-9, -19], [9, -19], [18, -13], [16, 2], [0, 8], [-16, 2]], captain ? "#716d5a" : "#596563", "#262a2b", 1.5);
+      ctx.strokeStyle = "#b9c1aa";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-14, -10); ctx.lineTo(-3, -15);
+      ctx.moveTo(4, -16); ctx.lineTo(13, -13);
+      ctx.moveTo(-14, -3); ctx.lineTo(-10, -1);
+      ctx.moveTo(8, -7); ctx.lineTo(13, -6);
+      ctx.stroke();
+      if (rear) {
+        drawTowerPolygon([[-15, -12], [-8, -17], [9, -17], [16, -12], [14, 3], [0, 9], [-14, 3]],
+          "#40554b", "#262a2b", 1.5);
+        drawTowerPolygon([[-14, -12], [-10, -15], [12, 4], [8, 7]], "#684633", "#262a2b", 1);
+        ctx.fillStyle = accent;
+        ctx.fillRect(-2, -4, 4, 4);
+      } else if (side) {
+        drawTowerPolygon([[side * -5, -17], [side * 12, -13], [side * 16, -4],
+          [side * 10, 4], [side * -5, 6], [side * 1, -3]], "#465d52", "#262a2b", 1.5);
+        ctx.strokeStyle = "#9eac9a";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(side * 4, -11); ctx.lineTo(side * 12, -9);
+        ctx.stroke();
+      }
+      drawTowerPolygon([[-19, 4], [19, 3], [20, 9], [-20, 10]], "#684633", "#262a2b", 1.5);
+      ctx.fillStyle = accent;
+      ctx.fillRect(-3, 3, 7, 7);
+      if (tower.upgrade) {
+        ctx.fillRect(-18, 12, 36, 3);
+      }
+      if (captain) {
+        drawTowerPolygon([[-27, -13], [-20, -17], [-16, -12], [-18, -9], [-27, -10]], "#a97942", "#262a2b", 1);
+        drawTowerPolygon([[18, -12], [22, -17], [29, -13], [29, -10], [19, -9]], "#a97942", "#262a2b", 1);
+      } else if (trapper) {
+        ctx.strokeStyle = "#8ed9c1";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-17, -10); ctx.lineTo(-8, -4); ctx.lineTo(-2, 1);
+        ctx.moveTo(-16, -5); ctx.lineTo(-10, -9);
+        ctx.moveTo(-11, -1); ctx.lineTo(-5, -5);
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(side * 4, rear ? -1 : 0);
+      if (side) {
+        drawTowerPolygon([[-13, -24], [9, -24], [14, -19], [14, -17], [22, -15], [19, -12],
+          [15, -12], [13, -5], [2, 1], [-10, -5], [-13, -12]].map(([px, py]) => [px * side, py]),
+        "#c49b78", "#262a2b", 2);
+        drawTowerPolygon([[-13, -16], [-7, -14], [-1, -16], [6, -13], [16, -12],
+          [17, -6], [10, 2], [1, 8], [-11, 1], [-14, -8]].map(([px, py]) => [px * side, py]),
+        "#765541", "#262a2b", 1.5);
+        ctx.strokeStyle = "#b28b66";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(side * -7, -7); ctx.lineTo(side * -5, 1);
+        ctx.moveTo(side * 1, -7); ctx.lineTo(side * 3, 3);
+        ctx.stroke();
+      } else if (!rear) {
+        drawTowerPolygon([[-13, -24], [13, -24], [13, -12], [8, -4], [0, 0], [-8, -4], [-13, -12]],
+          "#c49b78", "#262a2b", 2);
+        drawTowerPolygon([[-13, -16], [-8, -14], [-4, -16], [0, -13], [4, -16], [9, -14], [13, -17],
+          [14, -8], [9, 1], [0, 8], [-9, 1], [-14, -8]], "#765541", "#262a2b", 1.5);
+        ctx.strokeStyle = "#b28b66";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-8, -7); ctx.lineTo(-7, 0); ctx.lineTo(-4, 3);
+        ctx.moveTo(0, -7); ctx.lineTo(0, 5);
+        ctx.moveTo(5, -7); ctx.lineTo(4, 2);
+        ctx.stroke();
+      } else {
+        drawTowerPolygon([[-13, -24], [13, -24], [13, -10], [8, -4], [-8, -4], [-13, -10]],
+          "#43594b", "#262a2b", 2);
+        ctx.fillStyle = "#684633";
+        ctx.fillRect(-4, -17, 8, 12);
+        ctx.fillStyle = accent;
+        ctx.fillRect(-4, -9, 8, 2);
+      }
+      drawTowerPolygon([[-16, -22], [-13, -31], [-6, -35], [7, -35], [14, -31], [17, -22],
+        [14, -18], [-14, -17]], rear ? "#465450" : "#596563", "#262a2b", 2.5);
+      drawTowerPolygon([[-13, -23], [14, -24], [15, -20], [-14, -19]], accent, "#45382a", 1);
+      drawTowerPolygon([[-2, -34], [1, -36], [4, -34], [3, -24], [-1, -23]], accent, "#473a2a", 1);
+      if (captain) {
+        drawTowerPolygon([[-6, -32], [-4, -35], [0, -36], [4, -35], [7, -32], [4, -29], [-4, -29]],
+          "#e0b96e", "#473a2a", 1.5);
+      } else if (trapper) {
+        ctx.fillStyle = "#8ed9c1";
+        ctx.fillRect(-12, -27, 24, 2.5);
+      }
+      ctx.strokeStyle = "#d2d3bb";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-10, -29); ctx.lineTo(-5, -32);
+      ctx.moveTo(5, -31); ctx.lineTo(9, -29);
+      ctx.stroke();
+      if (!rear) {
+        ctx.strokeStyle = "#ead5ad";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (side <= 0) { ctx.moveTo(-9, -16); ctx.lineTo(-5, -15); }
+        if (side >= 0) { ctx.moveTo(5, -15); ctx.lineTo(9, -16); }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawTowerPolygon([[-26, 0], [-30, 5], [-26, 9], [-19, 7], [-17, 3]], "#9b907b", "#262a2b", 1.5);
+      drawTowerPolygon([[24, 0], [29, 5], [25, 9], [18, 7], [16, 3]], "#9b907b", "#262a2b", 1.5);
+      ctx.restore();
+      if (!rear) drawGrasslandCrossbow(pose);
+      ctx.restore();
     }
 
     function drawTrailWarden(tower, pose) {
@@ -397,7 +567,7 @@
     }
 
     function drawTowerArt(type, tower, pose) {
-      if (type === "small") drawTrailWarden(tower, pose);
+      if (type === "small") (grassland ? drawGrasslandWarden : drawTrailWarden)(tower, pose);
       else if (type === "fast") drawGearshot(tower, pose);
       else if (type === "tall") drawAnvilSpire(tower, pose);
       else if (type === "wide") drawTwinFurnace(tower, pose);

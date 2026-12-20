@@ -8,6 +8,46 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_grassland_warden_places_and_fires_on_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, upgrade in ((1440, "captain"), (390, "trapper")):
+                    with self.subTest(width=width, upgrade=upgrade):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation;
+                          Object.defineProperty(window, 'TowerDefenceSimulation', {
+                            configurable: true,
+                            set(Base) { Simulation = class extends Base {
+                              constructor(...args) { super(...args); window.testSimulation = this; }
+                            }; },
+                            get() { return Simulation; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#cutscene-skip").click()
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900,
+                                              "y": box["height"] * 200 / 560})
+                        self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                        self.assertEqual(page.locator("#coins").inner_text(), "70")
+                        page.locator(f'[data-upgrade="{upgrade}"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(),
+                                         "Trail Captain" if upgrade == "captain" else "Trail Trapper")
+                        self.assertEqual(page.locator("#coins").inner_text(), "25")
+                        page.locator('[data-speed="5"]').click()
+                        page.locator("#wave-button").click()
+                        page.wait_for_function("""window.testSimulation.state.enemies.some(
+                          enemy => enemy.hp < enemy.maxHp)""", timeout=15000)
+                        self.assertEqual(page.locator("#wave").inner_text(), "1")
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 1)
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                        page.close()
+            finally:
+                browser.close()
+
     def test_tower_list_is_stably_sorted_by_price(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

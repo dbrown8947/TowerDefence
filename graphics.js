@@ -12,7 +12,7 @@
       const width = canvas.width;
       const height = canvas.height;
       const { drawBackground, setResolution } = createMapGraphics({ ctx, path, grid, roadWidth, roadInnerWidth, width, height, terrain });
-      const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
+      const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx, { grassland: !terrain });
       const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
       const { drawProjectiles } = createProjectileGraphics(ctx);
       const observedProjectiles = new WeakSet();
@@ -128,7 +128,7 @@
           if (!iconContext) throw new Error(`Could not create tower portrait for ${card.dataset.tower}.`);
           iconContext.clearRect(0, 0, icon.width, icon.height);
           iconContext.imageSmoothingEnabled = false;
-          const { drawTowerShadow, drawTowerArt } = createTowerGraphics(iconContext);
+          const { drawTowerShadow, drawTowerArt } = createTowerGraphics(iconContext, { grassland: !terrain });
           const tower = { x: 20, y: 20 };
           drawTowerShadow(20, 20, card.dataset.tower === "wide" ? 14 : card.dataset.tower === "tall" ? 11 : 12);
           drawTowerArt(card.dataset.tower, tower, { angles: [0], recoil: 0, idle: 0 });

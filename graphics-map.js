@@ -209,6 +209,166 @@
       mapCtx.globalAlpha = 1;
     }
 
+    function drawGrassGround(random) {
+      const grass = mapCtx.createLinearGradient(0, 0, width, height);
+      grass.addColorStop(0, "#70965a");
+      grass.addColorStop(0.55, "#5a7d4d");
+      grass.addColorStop(1, "#395c43");
+      mapCtx.fillStyle = grass;
+      mapCtx.fillRect(0, 0, width, height);
+
+      mapCtx.fillStyle = "rgba(48, 79, 56, .13)";
+      mapCtx.beginPath();
+      mapCtx.moveTo(0, 60);
+      mapCtx.bezierCurveTo(150, 25, 205, 110, 340, 75);
+      mapCtx.bezierCurveTo(500, 35, 620, 108, width, 45);
+      mapCtx.lineTo(width, 0);
+      mapCtx.lineTo(0, 0);
+      mapCtx.fill();
+      mapCtx.beginPath();
+      mapCtx.moveTo(0, 455);
+      mapCtx.bezierCurveTo(145, 420, 230, 475, 390, 448);
+      mapCtx.bezierCurveTo(560, 415, 700, 485, width, 444);
+      mapCtx.lineTo(width, height);
+      mapCtx.lineTo(0, height);
+      mapCtx.fill();
+
+      for (let i = 0; i < 1050; i += 1) {
+        const x = random() * width;
+        const y = random() * height;
+        const size = 1.5 + random() * 2;
+        mapCtx.strokeStyle = i % 4 === 0 ? "rgba(177, 190, 129, .42)" : "rgba(48, 79, 56, .38)";
+        mapCtx.lineWidth = 0.8;
+        mapCtx.beginPath();
+        mapCtx.moveTo(x, y);
+        mapCtx.lineTo(x - size * 0.5, y - size);
+        mapCtx.moveTo(x, y);
+        mapCtx.lineTo(x + size * 0.65, y - size * 1.25);
+        mapCtx.stroke();
+      }
+
+      for (let i = 0; i < 105; i += 1) {
+        const x = random() * width;
+        const y = random() * height;
+        const size = 4 + random() * 3;
+        mapCtx.lineCap = "round";
+        mapCtx.lineWidth = 1.5;
+        mapCtx.strokeStyle = "#304f38";
+        mapCtx.beginPath();
+        mapCtx.moveTo(x, y);
+        mapCtx.lineTo(x - size * 0.65, y - size * 0.8);
+        mapCtx.moveTo(x, y);
+        mapCtx.lineTo(x - size * 0.1, y - size * 1.4);
+        mapCtx.moveTo(x, y);
+        mapCtx.lineTo(x + size * 0.8, y - size);
+        mapCtx.stroke();
+        mapCtx.strokeStyle = "rgba(179, 189, 128, .7)";
+        mapCtx.lineWidth = 0.7;
+        mapCtx.beginPath();
+        mapCtx.moveTo(x + 0.5, y - 1);
+        mapCtx.lineTo(x + size * 0.35, y - size * 0.8);
+        mapCtx.stroke();
+      }
+
+      for (let i = 0; i < 35; i += 1) {
+        const x = random() * width;
+        const y = random() * height;
+        const size = 4 + random() * 3.5;
+        mapCtx.save();
+        mapCtx.translate(x, y);
+        mapCtx.scale(size / 8, size / 8);
+        mapCtx.beginPath();
+        mapCtx.ellipse(2, 3, 10, 4, 0, 0, Math.PI * 2);
+        mapCtx.fillStyle = "rgba(36, 54, 39, .45)";
+        mapCtx.fill();
+        mapCtx.beginPath();
+        mapCtx.moveTo(-8, 1);
+        mapCtx.lineTo(-5, -4);
+        mapCtx.lineTo(0, -6);
+        mapCtx.lineTo(7, -4);
+        mapCtx.lineTo(9, 1);
+        mapCtx.lineTo(4, 3);
+        mapCtx.lineTo(-5, 3);
+        mapCtx.closePath();
+        mapCtx.fillStyle = "#9b907b";
+        mapCtx.fill();
+        mapCtx.strokeStyle = "#4d554c";
+        mapCtx.lineWidth = 1.5;
+        mapCtx.stroke();
+        mapCtx.beginPath();
+        mapCtx.moveTo(-4, -3);
+        mapCtx.lineTo(0, -5);
+        mapCtx.lineTo(5, -3);
+        mapCtx.strokeStyle = "#d4c8a9";
+        mapCtx.lineWidth = 0.8;
+        mapCtx.stroke();
+        mapCtx.restore();
+      }
+      for (let i = 0; i < 16; i += 1) {
+        const x = random() * width;
+        const y = random() * height;
+        const size = 0.65 + random() * 0.35;
+        mapCtx.save();
+        mapCtx.translate(x, y);
+        mapCtx.scale(size, size);
+        mapCtx.beginPath();
+        mapCtx.ellipse(0, 7, 19, 5, 0, 0, Math.PI * 2);
+        mapCtx.fillStyle = "rgba(36, 63, 48, .5)";
+        mapCtx.fill();
+        mapCtx.beginPath();
+        mapCtx.moveTo(-17, 4);
+        mapCtx.bezierCurveTo(-22, -3, -18, -11, -11, -12);
+        mapCtx.bezierCurveTo(-7, -21, 1, -22, 7, -18);
+        mapCtx.bezierCurveTo(16, -19, 21, -11, 19, -6);
+        mapCtx.bezierCurveTo(25, 2, 18, 8, 8, 6);
+        mapCtx.bezierCurveTo(0, 10, -11, 9, -17, 4);
+        mapCtx.closePath();
+        mapCtx.fillStyle = "#365b3e";
+        mapCtx.fill();
+        mapCtx.strokeStyle = "#2b4833";
+        mapCtx.lineWidth = 2;
+        mapCtx.stroke();
+        mapCtx.strokeStyle = "rgba(138, 170, 111, .7)";
+        mapCtx.lineWidth = 1.5;
+        mapCtx.beginPath();
+        mapCtx.moveTo(-14, -8);
+        mapCtx.quadraticCurveTo(-9, -14, -4, -12);
+        mapCtx.moveTo(2, -15);
+        mapCtx.quadraticCurveTo(9, -17, 13, -11);
+        mapCtx.moveTo(-7, 1);
+        mapCtx.quadraticCurveTo(0, -4, 8, -3);
+        mapCtx.stroke();
+        mapCtx.restore();
+      }
+      for (const [x, y, direction] of [[78, 340, 1], [800, 230, -1]]) {
+        mapCtx.save();
+        mapCtx.translate(x, y);
+        mapCtx.scale(direction, 1);
+        mapCtx.strokeStyle = "rgba(36, 54, 39, .45)";
+        mapCtx.lineWidth = 4;
+        mapCtx.beginPath();
+        mapCtx.moveTo(-14, 5);
+        mapCtx.lineTo(17, 7);
+        mapCtx.stroke();
+        mapCtx.strokeStyle = "#493a2d";
+        mapCtx.lineWidth = 3;
+        mapCtx.beginPath();
+        mapCtx.moveTo(-10, 4); mapCtx.lineTo(-8, -8);
+        mapCtx.moveTo(11, 5); mapCtx.lineTo(12, -6);
+        mapCtx.moveTo(-12, -3); mapCtx.lineTo(1, -3); mapCtx.lineTo(4, -1);
+        mapCtx.moveTo(8, -2); mapCtx.lineTo(16, -1);
+        mapCtx.stroke();
+        mapCtx.strokeStyle = "#a68761";
+        mapCtx.lineWidth = 1;
+        mapCtx.beginPath();
+        mapCtx.moveTo(-10, -4); mapCtx.lineTo(0, -4);
+        mapCtx.moveTo(9, -3); mapCtx.lineTo(15, -2);
+        mapCtx.stroke();
+        mapCtx.restore();
+      }
+      mapCtx.lineCap = "butt";
+    }
+
     function createMapArtwork() {
       let seed = 2005;
       const random = () => {
@@ -220,100 +380,18 @@
       } else if (terrain === "stone") {
         drawStoneGround(random);
       } else {
-        const grass = mapCtx.createLinearGradient(0, 0, width, height);
-        grass.addColorStop(0, "#70694a");
-        grass.addColorStop(0.52, "#625c42");
-        grass.addColorStop(1, "#514b38");
-        mapCtx.fillStyle = grass;
-        mapCtx.fillRect(0, 0, width, height);
-
-        const grassTones = ["#817958", "#6e6749", "#514c3b", "#8b805e"];
-        for (let i = 0; i < 760; i += 1) {
-          const x = Math.floor(random() * width / 4) * 4;
-          const y = Math.floor(random() * height / 4) * 4;
-          const size = 3 + Math.floor(random() * 5);
-          mapCtx.globalAlpha = 0.08 + random() * 0.13;
-          mapCtx.fillStyle = grassTones[Math.floor(random() * grassTones.length)];
-          mapCtx.fillRect(x, y, size, size);
-        }
-
-        for (let i = 0; i < 90; i += 1) {
-          const x = Math.floor(random() * width / 4) * 4;
-          const y = Math.floor(random() * height / 4) * 4;
-          mapCtx.globalAlpha = 0.2;
-          mapCtx.fillStyle = random() > 0.5 ? "#484432" : "#8a8058";
-          mapCtx.fillRect(x, y, 4, 3);
-          mapCtx.fillRect(x + 4, y - 3, 4, 3);
-          mapCtx.fillRect(x + 8, y, 4, 3);
-        }
-        for (let i = 0; i < 1700; i += 1) {
-          const x = random() * width;
-          const y = random() * height;
-          const size = 1 + random() * 2;
-          mapCtx.globalAlpha = 0.12 + random() * 0.16;
-          mapCtx.strokeStyle = random() > 0.5 ? "#a39c70" : "#404f35";
-          mapCtx.lineWidth = 0.6;
-          mapCtx.beginPath();
-          mapCtx.moveTo(x, y);
-          mapCtx.lineTo(x + size * 0.4, y - size);
-          mapCtx.stroke();
-        }
-        for (let i = 0; i < 280; i += 1) {
-          const x = random() * width;
-          const y = random() * height;
-          const bladeHeight = 2.5 + random() * 2.5;
-          mapCtx.globalAlpha = 0.18 + random() * 0.16;
-          mapCtx.strokeStyle = i % 2 ? "#9aa376" : "#34442e";
-          mapCtx.lineWidth = 0.7;
-          mapCtx.beginPath();
-          mapCtx.moveTo(x, y);
-          mapCtx.lineTo(x - 1.8, y - bladeHeight * 0.65);
-          mapCtx.moveTo(x, y);
-          mapCtx.lineTo(x + 0.2, y - bladeHeight);
-          mapCtx.moveTo(x, y);
-          mapCtx.lineTo(x + 1.8, y - bladeHeight * 0.7);
-          mapCtx.stroke();
-        }
-        for (let i = 0; i < 100; i += 1) {
-          const x = random() * width;
-          const y = random() * height;
-          mapCtx.globalAlpha = 0.18 + random() * 0.12;
-          mapCtx.fillStyle = random() > 0.5 ? "#a19a7d" : "#393c30";
-          mapCtx.beginPath();
-          mapCtx.ellipse(x, y, 1 + random() * 1.8, 0.6 + random() * 0.7, 0, 0, Math.PI * 2);
-          mapCtx.fill();
-        }
-        for (let i = 0; i < 65; i += 1) {
-          const x = random() * width;
-          const y = random() * height;
-          mapCtx.globalAlpha = 0.13;
-          mapCtx.fillStyle = i % 2 ? "#80905a" : "#374d33";
-          mapCtx.beginPath();
-          mapCtx.ellipse(x, y, 2 + random() * 3, 1 + random() * 2, 0, 0, Math.PI * 2);
-          mapCtx.fill();
-        }
-        for (let i = 0; i < 32; i += 1) {
-          const x = random() * width;
-          const y = random() * height;
-          mapCtx.globalAlpha = 0.5;
-          mapCtx.fillStyle = "#52623d";
-          mapCtx.fillRect(x, y, 0.8, 3);
-          mapCtx.fillStyle = i % 2 ? "#d8c99a" : "#b8b2bc";
-          mapCtx.fillRect(x - 1, y - 0.5, 3, 1);
-          mapCtx.fillRect(x, y - 1.5, 1, 3);
-        }
-        mapCtx.globalAlpha = 1;
+        drawGrassGround(random);
       }
 
       const shade = mapCtx.createRadialGradient(width * 0.42, height * 0.34, 20, width * 0.48, height * 0.5, width * 0.8);
       shade.addColorStop(0, terrain === "lava" ? "rgba(161, 67, 37, .08)"
-        : terrain === "stone" ? "rgba(130, 144, 143, .04)" : "rgba(116, 104, 78, .04)");
+        : terrain === "stone" ? "rgba(130, 144, 143, .04)" : "rgba(112, 150, 90, .04)");
       shade.addColorStop(0.62, "rgba(44, 40, 31, .12)");
       shade.addColorStop(1, "rgba(24, 24, 21, .3)");
       mapCtx.fillStyle = shade;
       mapCtx.fillRect(0, 0, width, height);
 
-      mapCtx.strokeStyle = "rgba(39, 35, 27, .12)";
+      mapCtx.strokeStyle = terrain ? "rgba(39, 35, 27, .12)" : "rgba(39, 53, 38, .055)";
       mapCtx.lineWidth = 1;
       for (let x = 0; x <= width; x += grid) {
         mapCtx.beginPath();
@@ -331,23 +409,23 @@
       mapCtx.lineCap = "round";
       mapCtx.lineJoin = "round";
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = "rgba(43, 34, 25, .62)";
+      mapCtx.strokeStyle = terrain ? "rgba(43, 34, 25, .62)" : "rgba(48, 79, 56, .65)";
       mapCtx.lineWidth = roadWidth + 8;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#211a1b" : terrain === "stone" ? "#3d3b36" : "#55412e";
+      mapCtx.strokeStyle = terrain === "lava" ? "#211a1b" : terrain === "stone" ? "#3d3b36" : "#6d6047";
       mapCtx.lineWidth = roadWidth + 2;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : terrain === "stone" ? "#62594b" : "#705337";
+      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : terrain === "stone" ? "#62594b" : "#8d704f";
       mapCtx.lineWidth = roadWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : terrain === "stone" ? "#827461" : "#896744";
+      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : terrain === "stone" ? "#827461" : "#a68761";
       mapCtx.lineWidth = roadInnerWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : terrain === "stone" ? "#92836c" : "#96724b";
+      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : terrain === "stone" ? "#92836c" : "#b39a76";
       mapCtx.lineWidth = roadInnerWidth - 10;
       mapCtx.stroke();
 
@@ -355,7 +433,7 @@
         ? ["#b2a497", "#6e625d", "#554c49", "#938478"]
         : terrain === "stone"
         ? ["#a39882", "#6f675b", "#514e46", "#867d6d"]
-        : ["#a17a50", "#71553a", "#5d4935", "#8b6947"];
+        : ["#c4ac87", "#715b45", "#80684d", "#a68761"];
       mapCtx.lineCap = "butt";
       for (let i = 1; i < path.length; i += 1) {
         const start = path[i - 1];
@@ -373,7 +451,16 @@
           const size = 2 + Math.floor(random() * 3);
           mapCtx.globalAlpha = 0.22 + random() * 0.24;
           mapCtx.fillStyle = dirtTones[Math.floor(random() * dirtTones.length)];
-          mapCtx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, size, size);
+          if (terrain) {
+            mapCtx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, size, size);
+          } else {
+            mapCtx.strokeStyle = mapCtx.fillStyle;
+            mapCtx.lineWidth = 0.9;
+            mapCtx.beginPath();
+            mapCtx.moveTo(x, y);
+            mapCtx.lineTo(x + dx * size / length, y + dy * size / length);
+            mapCtx.stroke();
+          }
         }
         for (let distance = 5; distance < length - 5; distance += 7) {
           const along = distance + (random() - 0.5) * 4;
@@ -392,6 +479,23 @@
           mapCtx.globalAlpha = 0.24;
           mapCtx.fillStyle = random() > 0.5 ? "#8f7955" : "#4e4934";
           mapCtx.fillRect(x - 1.5, y - 1, 3, 2);
+        }
+        if (!terrain) {
+          mapCtx.globalAlpha = 1;
+          mapCtx.lineWidth = 1;
+          mapCtx.strokeStyle = "rgba(105, 80, 57, .22)";
+          for (const side of [-1, 1]) {
+            for (let distance = 18; distance < length - 18; distance += 42) {
+              const endDistance = Math.min(distance + 27, length - 10);
+              const offset = side * 11;
+              mapCtx.beginPath();
+              mapCtx.moveTo(start.x + dx * distance / length + normalX * offset,
+                start.y + dy * distance / length + normalY * offset);
+              mapCtx.lineTo(start.x + dx * endDistance / length + normalX * offset,
+                start.y + dy * endDistance / length + normalY * offset);
+              mapCtx.stroke();
+            }
+          }
         }
       }
       mapCtx.globalAlpha = 1;

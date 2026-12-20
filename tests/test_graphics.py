@@ -56,6 +56,127 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_grassland_warden_art_does_not_change_other_towers(self):
+        result = self.page.evaluate("""() => {
+          function portrait(type, grassland, upgrade = null) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const {drawTowerArt} = createTowerGraphics(canvas.getContext('2d'), {grassland});
+            drawTowerArt(type, {x: 32, y: 32, upgrade},
+              {angles: [0], facing: null, recoil: 0, idle: 0});
+            return canvas.toDataURL();
+          }
+          return {
+            changed: portrait('small', true) !== portrait('small', false),
+            otherTowers: ['fast', 'tall', 'wide', 'ember'].map(
+              type => portrait(type, true) === portrait(type, false)),
+            variants: [null, 'captain', 'trapper'].map(upgrade => portrait('small', true, upgrade)),
+          };
+        }""")
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["otherTowers"], [True] * 4)
+        self.assertEqual(len(set(result["variants"])), 3)
+
+    def test_grassland_keeps_road_distinct_from_ground(self):
+        colors = self.page.evaluate("""() => {
+          drawScene([], [], 1000);
+          return [[50, 300], [100, 92]].map(([x, y]) =>
+            Array.from(graphicsContext.getImageData(x, y, 1, 1).data));
+        }""")
+        ground, road = colors
+        self.assertGreater(ground[1], ground[0])
+        self.assertGreater(road[0], road[1])
+        self.assertGreater(road[1], road[2])
+
+    def test_warden_variants_do_not_overlap_at_minimum_spacing(self):
+        overlap = self.page.evaluate("""() => {
+          const shapes = [];
+          for (const upgrade of [null, 'captain', 'trapper']) {
+            for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+              for (const recoil of [0, 1]) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 96;
+                const ctx = canvas.getContext('2d');
+                createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+                  {x: 48, y: 48, upgrade}, {angles: [angle], facing: angle, recoil});
+                const pixels = ctx.getImageData(0, 0, 96, 96).data;
+                const points = [];
+                for (let y = 0; y < 96; y++) {
+                  for (let x = 0; x < 96; x++) {
+                    if (pixels[(y * 96 + x) * 4 + 3] > 16) points.push([x - 48, y - 48]);
+                  }
+                }
+                shapes.push(points);
+              }
+            }
+          }
+          let worst = 0;
+          for (const first of shapes) {
+            const occupied = new Set(first.map(([x, y]) => `${x},${y}`));
+            for (const second of shapes) {
+              for (const [dx, dy] of [[32, 0], [0, 32]]) {
+                const count = second.filter(([x, y]) => occupied.has(`${x + dx},${y + dy}`)).length;
+                worst = Math.max(worst, count);
+              }
+            }
+          }
+          return worst;
+        }""")
+        self.assertEqual(overlap, 0)
+
+    def test_all_warden_variants_face_the_target_not_just_the_weapon(self):
+        results = self.page.evaluate("""() => [null, 'captain', 'trapper'].map(upgrade => {
+          const images = [], eyeStrokes = [];
+          for (const facing of [0, Math.PI, Math.PI / 2, -Math.PI / 2]) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            let eyes = 0;
+            const stroke = ctx.stroke.bind(ctx);
+            ctx.stroke = () => { if (ctx.strokeStyle === '#ead5ad') eyes++; stroke(); };
+            ctx.rotate = () => {};
+            createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+              {x: 32, y: 32, upgrade}, {angles: [facing], facing, recoil: 0});
+            images.push(canvas.toDataURL());
+            eyeStrokes.push(eyes);
+          }
+          return {distinct: new Set(images).size, eyeStrokes};
+        })""")
+        for result in results:
+            self.assertEqual(result["distinct"], 4)
+            self.assertEqual(result["eyeStrokes"], [1, 1, 1, 0])
+
+    def test_rear_facing_warden_is_drawn_in_front_of_crossbow(self):
+        order = self.page.evaluate("""() => [null, 'captain', 'trapper'].map(upgrade =>
+          [-Math.PI / 2, Math.PI / 2].map(facing => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const events = [];
+            const fill = ctx.fill.bind(ctx), stroke = ctx.stroke.bind(ctx);
+            ctx.fill = () => { if (ctx.fillStyle === '#47352a') events.push('body'); fill(); };
+            ctx.stroke = () => { if (ctx.strokeStyle === '#f3dfaa') events.push('weapon'); stroke(); };
+            createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+              {x: 32, y: 32, upgrade}, {angles: [facing], facing, recoil: 0});
+            return events.includes('weapon') && events.includes('body')
+              ? events.indexOf('weapon') < events.indexOf('body') : null;
+          }))""")
+        self.assertEqual(order, [[True, False]] * 3)
+
+    def test_warden_variants_breathe_and_react_to_recoil(self):
+        changes = self.page.evaluate("""() => [null, 'captain', 'trapper'].map(upgrade => {
+          function frame(idle, recoil) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+              {x: 32, y: 32, upgrade}, {angles: [-Math.PI / 2], facing: -Math.PI / 2, idle, recoil});
+            return canvas.toDataURL();
+          }
+          return [frame(-0.6, 0) !== frame(0.6, 0), frame(0, 0) !== frame(0, 1)];
+        })""")
+        self.assertEqual(changes, [[True, True]] * 3)
+
     def test_map_gates_mark_route_edges_and_leave_road_open(self):
         result = self.page.evaluate("""() => {
           const canvas = document.createElement("canvas");
