@@ -70,9 +70,11 @@
           ctx.fillStyle = "#f0c16d";
           ctx.fillRect(-1, -1, 2, 2);
         } else if (projectile.type === "ember") {
-          ctx.fillStyle = "#f08038";
+          ctx.fillStyle = projectile.upgrade === "forgefire" ? "#36a9dc"
+            : projectile.upgrade === "wildfire" ? "#b777bc" : "#f08038";
           ctx.fillRect(-3, -3, 7, 6);
-          ctx.fillStyle = "#ffd16b";
+          ctx.fillStyle = projectile.upgrade === "forgefire" ? "#e5ffff"
+            : projectile.upgrade === "wildfire" ? "#f4d0e9" : "#ffd16b";
           ctx.fillRect(-2, -2, 4, 4);
           ctx.fillStyle = "#593c2b";
           ctx.fillRect(4, -2, 2, 4);

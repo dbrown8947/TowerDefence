@@ -8,9 +8,13 @@ This is a future design consideration, not a planned change.
 
 ## Ember Brewer animation
 
-When implementing the approved Ember Brewer concept, give him a pronounced,
-unsteady, drunken sway. The concept itself should remain unchanged.
+Preserve Ember Brewer's pronounced, unsteady, drunken sway in future visual
+revisions. The approved concept itself should remain unchanged.
 
 ## Gearshot appearance
 
 Revisit Gearshot's visuals later; they may need adjustment.
+
+## Trail Warden size
+
+Revisit Trail Warden's visual size relative to the other dwarves later.

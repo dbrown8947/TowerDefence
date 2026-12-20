@@ -12,7 +12,7 @@
       const width = canvas.width;
       const height = canvas.height;
       const { drawBackground, setResolution } = createMapGraphics({ ctx, path, grid, roadWidth, roadInnerWidth, width, height, terrain });
-      const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx, { grassland: !terrain });
+      const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
       const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
       const { drawProjectiles } = createProjectileGraphics(ctx);
       const observedProjectiles = new WeakSet();
@@ -100,6 +100,10 @@
           facing: attack ? attack.angles[0] : null,
           recoil: attack && age >= 0 && age < attackDuration ? Math.sin(progress * Math.PI) : 0,
           idle: Math.sin(time / 650 + tower.x * 0.03 + tower.y * 0.04) * 0.6,
+          sway: tower.type === "ember"
+            ? Math.sin(time / 800 + tower.x * 0.03 + tower.y * 0.04) * 0.65
+              + Math.sin(time / 430 + tower.x * 0.02) * 0.35
+            : 0,
         };
       }
 
@@ -115,7 +119,7 @@
         ctx.lineWidth = 1;
         ctx.stroke();
         drawTowerShadow(tower.x, tower.y, tower.type === "wide" ? 14 : tower.type === "tall" ? 11 : 12);
-        const bodyBob = tower.type === "fast" || tower.type === "tall" ? pose.idle * 0.25 + pose.recoil * 0.15
+        const bodyBob = ["fast", "tall", "ember"].includes(tower.type) ? pose.idle * 0.25 + pose.recoil * 0.15
           : pose.idle + pose.recoil * 0.8;
         ctx.translate(0, bodyBob);
         drawTowerArt(tower.type, tower, pose);
@@ -130,7 +134,7 @@
           if (!iconContext) throw new Error(`Could not create tower portrait for ${card.dataset.tower}.`);
           iconContext.clearRect(0, 0, icon.width, icon.height);
           iconContext.imageSmoothingEnabled = false;
-          const { drawTowerShadow, drawTowerArt } = createTowerGraphics(iconContext, { grassland: !terrain });
+          const { drawTowerShadow, drawTowerArt } = createTowerGraphics(iconContext);
           const tower = { x: 20, y: 20 };
           drawTowerShadow(20, 20, card.dataset.tower === "wide" ? 14 : card.dataset.tower === "tall" ? 11 : 12);
           drawTowerArt(card.dataset.tower, tower, { angles: [0], recoil: 0, idle: 0 });

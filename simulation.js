@@ -271,6 +271,7 @@
       this.state.projectiles.push({
         x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
         color: definition.color, type: tower.type, damage, life: 0.16, maxLife: 0.16,
+        ...(tower.type === "ember" && tower.upgrade ? { upgrade: tower.upgrade } : {}),
         ...(splash ? { splash: true } : {}),
         ...(blastRadius ? { blastRadius } : {}),
       });

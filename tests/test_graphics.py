@@ -23,6 +23,7 @@ class GraphicsTest(unittest.TestCase):
         self.page.add_script_tag(path=str(ROOT / "definitions.js"))
         self.page.add_script_tag(path=str(ROOT / "simulation.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics-anvil-art.js"))
+        self.page.add_script_tag(path=str(ROOT / "graphics-ember-art.js"))
         for module in ("map", "towers", "goblins", "projectiles"):
             self.page.add_script_tag(path=str(ROOT / f"graphics-{module}.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics.js"))
@@ -57,26 +58,57 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
-    def test_grassland_warden_art_does_not_change_other_towers(self):
+    def test_warden_art_and_portraits_match_across_maps(self):
         result = self.page.evaluate("""() => {
-          function portrait(type, grassland, upgrade = null) {
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = 64;
-            const {drawTowerArt} = createTowerGraphics(canvas.getContext('2d'), {grassland});
-            drawTowerArt(type, {x: 32, y: 32, upgrade},
-              {angles: [0], facing: null, recoil: 0, idle: 0});
-            return canvas.toDataURL();
-          }
-          return {
-            changed: portrait('small', true) !== portrait('small', false),
-            otherTowers: ['fast', 'tall', 'wide', 'ember'].map(
-              type => portrait(type, true) === portrait(type, false)),
-            variants: [null, 'captain', 'trapper'].map(upgrade => portrait('small', true, upgrade)),
+          const original = globalThis.createTowerGraphics;
+          let frames = [];
+          globalThis.createTowerGraphics = (ctx, options) => {
+            const art = original(ctx, options), draw = art.drawTowerArt;
+            art.drawTowerArt = (type, tower, pose) => {
+              if (type === 'small') {
+                const probe = document.createElement('canvas');
+                probe.width = probe.height = 64;
+                original(probe.getContext('2d')).drawTowerArt(type, {...tower, x: 32, y: 32}, pose);
+                frames.push(probe.toDataURL());
+              }
+              draw(type, tower, pose);
+            };
+            return art;
           };
+          try {
+            return TowerDefenceDefinitions.maps.map(map => {
+              const canvas = document.createElement('canvas');
+              canvas.width = map.width; canvas.height = map.height;
+              const card = document.createElement('div');
+              card.dataset.tower = 'small';
+              card.innerHTML = '<canvas width="40" height="40" data-tower-icon></canvas>';
+              frames = [];
+              const graphics = new TowerDefenceGraphics({
+                canvas, ...map, towers: TowerDefenceDefinitions.towers,
+                goblinPalette: TowerDefenceDefinitions.goblinPalette, towerCards: [card],
+              });
+              const portrait = card.querySelector('canvas').toDataURL();
+              frames = [];
+              for (const upgrade of [null, 'captain', 'trapper']) {
+                for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+                  const tower = {x: 400, y: 200, type: 'small', upgrade};
+                  graphics.observeProjectiles([{x: 400, y: 200, type: 'small',
+                    targetX: 400 + Math.cos(angle) * 50, targetY: 200 + Math.sin(angle) * 50}], 1000);
+                  graphics.render({towers: [tower], enemies: [], projectiles: [], placementPreview: null,
+                    enemyPosition: () => ({x: 400, y: 200}), time: 1000});
+                }
+              }
+              return {portrait, frames};
+            });
+          } finally {
+            globalThis.createTowerGraphics = original;
+          }
         }""")
-        self.assertTrue(result["changed"])
-        self.assertEqual(result["otherTowers"], [True] * 4)
-        self.assertEqual(len(set(result["variants"])), 3)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(len(result[0]["frames"]), 12)
+        self.assertEqual(len(set(result[0]["frames"])), 12)
+        self.assertEqual(result[0], result[1])
+        self.assertEqual(result[0], result[2])
 
     def test_grassland_keeps_road_distinct_from_ground(self):
         colors = self.page.evaluate("""() => {
@@ -114,7 +146,7 @@ class GraphicsTest(unittest.TestCase):
                 const canvas = document.createElement('canvas');
                 canvas.width = canvas.height = 96;
                 const ctx = canvas.getContext('2d');
-                createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+                createTowerGraphics(ctx).drawTowerArt('small',
                   {x: 48, y: 48, upgrade}, {angles: [angle], facing: angle, recoil});
                 const pixels = ctx.getImageData(0, 0, 96, 96).data;
                 const points = [];
@@ -152,7 +184,7 @@ class GraphicsTest(unittest.TestCase):
             const stroke = ctx.stroke.bind(ctx);
             ctx.stroke = () => { if (ctx.strokeStyle === '#ead5ad') eyes++; stroke(); };
             ctx.rotate = () => {};
-            createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+            createTowerGraphics(ctx).drawTowerArt('small',
               {x: 32, y: 32, upgrade}, {angles: [facing], facing, recoil: 0});
             images.push(canvas.toDataURL());
             eyeStrokes.push(eyes);
@@ -173,7 +205,7 @@ class GraphicsTest(unittest.TestCase):
             const fill = ctx.fill.bind(ctx), stroke = ctx.stroke.bind(ctx);
             ctx.fill = () => { if (ctx.fillStyle === '#47352a') events.push('body'); fill(); };
             ctx.stroke = () => { if (ctx.strokeStyle === '#f3dfaa') events.push('weapon'); stroke(); };
-            createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+            createTowerGraphics(ctx).drawTowerArt('small',
               {x: 32, y: 32, upgrade}, {angles: [facing], facing, recoil: 0});
             return events.includes('weapon') && events.includes('body')
               ? events.indexOf('weapon') < events.indexOf('body') : null;
@@ -186,7 +218,7 @@ class GraphicsTest(unittest.TestCase):
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 64;
             const ctx = canvas.getContext('2d');
-            createTowerGraphics(ctx, {grassland: true}).drawTowerArt('small',
+            createTowerGraphics(ctx).drawTowerArt('small',
               {x: 32, y: 32, upgrade}, {angles: [-Math.PI / 2], facing: -Math.PI / 2, idle, recoil});
             return canvas.toDataURL();
           }
@@ -252,7 +284,7 @@ class GraphicsTest(unittest.TestCase):
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 96;
             const ctx = canvas.getContext('2d');
-            createTowerGraphics(ctx, {grassland: true}).drawTowerArt(type, {x: 48, y: 48, upgrade},
+            createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48, upgrade},
               {angles: [angle], facing: angle, recoil: 0, idle: 0});
             const pixels = ctx.getImageData(0, 0, 96, 96).data;
             let count = 0;
@@ -280,7 +312,7 @@ class GraphicsTest(unittest.TestCase):
                 canvas.width = canvas.height = 96;
                 const ctx = canvas.getContext('2d');
                 ctx.translate(0, type === 'fast' ? idle * 0.25 + recoil * 0.15 : idle + recoil * 0.8);
-                createTowerGraphics(ctx, {grassland: true}).drawTowerArt(type, {x: 48, y: 48, upgrade},
+                createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48, upgrade},
                   {angles: upgrade === 'ricochet' ? [angle, angle + Math.PI / 2] : [angle],
                     facing: angle, recoil, idle});
                 const pixels = ctx.getImageData(0, 0, 96, 96).data, points = [];
@@ -418,6 +450,131 @@ class GraphicsTest(unittest.TestCase):
         for key in ("forgefire", "wildfire", "branches", "burn"):
             self.assertGreater(result[key], 500)
         self.assertIn("-2", result["texts"])
+
+    def test_ember_views_upgrades_sway_and_aim(self):
+        results = self.page.evaluate("""() => {
+          const ids = new WeakMap(); let nextId = 0;
+          function frame(upgrade, angle, sway, recoil) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext('2d'), marks = [], rotations = [];
+            const drawImage = ctx.drawImage.bind(ctx), rotate = ctx.rotate.bind(ctx);
+            ctx.drawImage = (image, ...args) => {
+              if (!ids.has(image)) ids.set(image, ++nextId);
+              marks.push(ids.get(image));
+              drawImage(image, ...args);
+            };
+            ctx.rotate = value => { rotations.push(value); rotate(value); };
+            createTowerGraphics(ctx).drawTowerArt('ember', {x: 48, y: 48, upgrade},
+              {angles: [angle], facing: angle, sway, idle: 0, recoil});
+            return {marks, rotations, pixels: Array.from(ctx.getImageData(24, 24, 48, 48).data)};
+          }
+          return [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
+            const still = [null, 'forgefire', 'wildfire'].map(upgrade => frame(upgrade, angle, 0, 0));
+            const tilted = [null, 'forgefire', 'wildfire'].map(upgrade => frame(upgrade, angle, 0.9, 1));
+            const opposite = [null, 'forgefire', 'wildfire'].map(upgrade => frame(upgrade, angle, -0.9, 0));
+            return {angle, still: still.map(frame => frame.marks),
+              rotations: tilted.map(frame => frame.rotations),
+              variants: [difference(still[0].pixels, still[1].pixels),
+                difference(still[0].pixels, still[2].pixels), difference(still[1].pixels, still[2].pixels)],
+              motion: tilted.map((frame, i) => difference(frame.pixels, opposite[i].pixels))};
+          });
+        }""")
+        for result in results:
+            with self.subTest(angle=result["angle"]):
+                self.assertTrue(all(value > 100 for value in result["variants"]))
+                self.assertTrue(all(value > 1000 for value in result["motion"]))
+                for rotations in result["rotations"]:
+                    self.assertAlmostEqual(rotations[0], result["angle"])
+                nozzle_index = 0 if result["angle"] < 0 else 1
+                self.assertEqual(len({marks[nozzle_index] for marks in result["still"]}), 3)
+                self.assertEqual(len({marks[1 - nozzle_index] for marks in result["still"]}), 3)
+
+    def test_ember_projectiles_use_upgrade_fire_colors(self):
+        samples = self.page.evaluate("""() => [null, 'forgefire', 'wildfire'].map(upgrade => {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 40;
+          const ctx = canvas.getContext('2d');
+          createProjectileGraphics(ctx).drawProjectiles([{x: 10, y: 20, targetX: 30, targetY: 20,
+            type: 'ember', upgrade, life: 1, maxLife: 1}]);
+          return Array.from(ctx.getImageData(7, 17, 7, 6).data);
+        })""")
+        for i in range(len(samples)):
+            for j in range(i):
+                self.assertNotEqual(samples[i], samples[j])
+
+    def test_ember_body_height_matches_gearshot_and_anvil(self):
+        heights = self.page.evaluate("""() => {
+          function height(type, angle) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+            createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48},
+              {angles: [angle], facing: angle, recoil: 0, idle: 0, sway: 0});
+            const pixels = ctx.getImageData(0, 0, 96, 96).data, ys = [];
+            for (let y = 0; y < 96; y++) for (let x = 45; x <= 51; x++) {
+              if (pixels[(y * 96 + x) * 4 + 3] > 16) ys.push(y);
+            }
+            return Math.max(...ys) - Math.min(...ys) + 1;
+          }
+          return [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => ({
+            gearshot: height('fast', angle), anvil: height('tall', angle), ember: height('ember', angle),
+          }));
+        }""")
+        for result in heights:
+            self.assertLessEqual(abs(result["ember"] - result["gearshot"]), 4, result)
+            self.assertLessEqual(abs(result["ember"] - result["anvil"]), 4, result)
+
+    def test_ember_spacing_with_adjacent_dwarves(self):
+        worst = self.page.evaluate("""() => {
+          const shapes = {ember: [], fast: [], tall: []};
+          for (const [type, upgrades] of [
+            ['ember', [null, 'forgefire', 'wildfire']],
+            ['fast', [null, 'overclock', 'ricochet']],
+            ['tall', [null, 'crusher', 'shockwave']],
+          ]) for (const upgrade of upgrades) for (let direction = 0; direction < 8; direction++) {
+            const angle = direction * Math.PI / 4;
+            for (const recoil of [0, 1]) for (const motion of [-0.9, 0.9]) {
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 96;
+              const ctx = canvas.getContext('2d');
+              const idle = motion * 2 / 3;
+              ctx.translate(0, idle * 0.25 + recoil * 0.15);
+              createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48, upgrade},
+                {angles: upgrade === 'ricochet' ? [angle, angle + Math.PI / 2] : [angle],
+                  facing: angle, recoil, idle, sway: motion});
+              const pixels = ctx.getImageData(0, 0, 96, 96).data;
+              const points = [], occupied = new Uint8Array(96 * 96);
+              for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+                if (pixels[(y * 96 + x) * 4 + 3] > 16) {
+                  points.push([x, y]); occupied[y * 96 + x] = 1;
+                }
+              }
+              shapes[type].push({points, occupied, type, upgrade, direction, recoil, motion});
+            }
+          }
+          function measure(firstShapes, secondShapes) {
+            let worst = {count: 0};
+            for (const first of firstShapes) for (const second of secondShapes) {
+            for (const [dx, dy] of [[32, 0], [23, 23], [0, 32], [-23, 23],
+                                    [-32, 0], [-23, -23], [0, -32], [23, -23]]) {
+              let count = 0;
+              for (const [x, y] of second.points) {
+                const xx = x + dx, yy = y + dy;
+                if (xx >= 0 && xx < 96 && yy >= 0 && yy < 96) count += first.occupied[yy * 96 + xx];
+              }
+              if (count > worst.count) {
+                const describe = ({type, upgrade, direction, recoil, motion}) =>
+                  ({type, upgrade, direction, recoil, motion});
+                worst = {count, first: describe(first), second: describe(second), dx, dy};
+              }
+            }
+            }
+            return worst;
+          }
+          return measure(shapes.ember, [...shapes.ember, ...shapes.fast, ...shapes.tall]);
+        }""")
+        self.assertLessEqual(worst["count"], 20, worst)
 
     def test_goblin_stride_follows_distance_and_preserves_health_bars(self):
         results = self.page.evaluate("""() => {
@@ -930,7 +1087,7 @@ class GraphicsTest(unittest.TestCase):
               canvas.width = canvas.height = 96;
               const ctx = canvas.getContext('2d');
               ctx.translate(0, ['fast', 'tall'].includes(type) ? idle * 0.25 + recoil * 0.15 : idle + recoil * 0.8);
-              createTowerGraphics(ctx, {grassland: true}).drawTowerArt(type, {x: 48, y: 48, upgrade},
+              createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48, upgrade},
                 {angles: upgrade === 'ricochet' ? [angle, angle + Math.PI / 2] : [angle],
                  facing: angle, recoil, idle});
               const pixels = ctx.getImageData(0, 0, 96, 96).data, points = [];

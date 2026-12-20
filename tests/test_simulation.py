@@ -100,6 +100,18 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["reward"], {"coins": 5, "kills": 1, "enemies": 1})
         self.assertEqual(result["sold"], 87)
 
+    def test_ember_shots_carry_upgrade_for_visuals(self):
+        result = self.page.evaluate("""() => [null, 'forgefire', 'wildfire'].map(upgrade => {
+          const sim = makeSimulation(), definition = TowerDefenceDefinitions.towers.ember;
+          const tower = {x: 120, y: 120, type: 'ember', upgrade};
+          sim.state.enemies = [{distance: 80, hp: 100, level: 1}];
+          sim.fireTower(tower, definition);
+          const shot = sim.state.projectiles[0];
+          return {upgrade: shot.upgrade ?? null, damage: shot.damage};
+        })""")
+        self.assertEqual([shot["upgrade"] for shot in result], [None, "forgefire", "wildfire"])
+        self.assertEqual([shot["damage"] for shot in result], [1, 1, 1])
+
     def test_ember_upgrade_transactions_and_priority(self):
         results = self.page.evaluate("""() => ["forgefire", "wildfire"].map(branch => {
           const sim = makeSimulation();

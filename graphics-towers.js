@@ -3,7 +3,9 @@
 (() => {
   const anvilPathCache = new Map();
   const anvilSpriteCache = new Map();
-  globalThis.createTowerGraphics = (ctx, { grassland = false, anvilVector = false } = {}) => {
+  const emberPathCache = new Map();
+  const emberSpriteCache = new Map();
+  globalThis.createTowerGraphics = (ctx, { anvilVector = false, emberVector = false } = {}) => {
     function withTowerHead(pose, draw) {
       const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
       const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
@@ -34,7 +36,7 @@
       ctx.fill();
     }
 
-    function drawGrasslandCrossbow(pose) {
+    function drawWardenCrossbow(pose) {
       ctx.save();
       ctx.translate(0, 1);
       ctx.rotate(pose.angles[0]);
@@ -65,7 +67,7 @@
       ctx.restore();
     }
 
-    function drawGrasslandWarden(tower, pose) {
+    function drawTrailWarden(tower, pose) {
       const { x, y } = tower;
       const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
       const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
@@ -78,7 +80,7 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(0.48, 0.48);
-      if (rear) drawGrasslandCrossbow(pose);
+      if (rear) drawWardenCrossbow(pose);
       drawTowerPolygon([[-21, 7], [-24, 23], [-14, 26], [-4, 24], [1, 10]], "#47352a", "#262a2b", 2.5);
       drawTowerPolygon([[5, 10], [7, 24], [19, 26], [26, 21], [21, 4]], "#47352a", "#262a2b", 2.5);
       drawTowerPolygon([[-23, 20], [-10, 21], [-8, 25], [-23, 26]], "#684633", "#262a2b", 1.5);
@@ -200,83 +202,7 @@
       drawTowerPolygon([[-26, 0], [-30, 5], [-26, 9], [-19, 7], [-17, 3]], "#9b907b", "#262a2b", 1.5);
       drawTowerPolygon([[24, 0], [29, 5], [25, 9], [18, 7], [16, 3]], "#9b907b", "#262a2b", 1.5);
       ctx.restore();
-      if (!rear) drawGrasslandCrossbow(pose);
-      ctx.restore();
-    }
-
-    function drawTrailWarden(tower, pose) {
-      const { x, y } = tower;
-      drawTowerPolygon([
-        [x - 10, y + 7], [x - 8, y - 2], [x - 6, y - 8], [x, y - 12],
-        [x + 7, y - 8], [x + 9, y - 1], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
-      ], tower.upgrade === "trapper" ? "#396c5d" : "#50683d");
-      if (tower.upgrade === "captain" || tower.upgrade === "trapper") {
-        ctx.fillStyle = tower.upgrade === "captain" ? "#e5bd63" : "#8ed9c1";
-        ctx.fillRect(x - 8, y + 2, 16, 2);
-        if (tower.upgrade === "captain") {
-          ctx.fillRect(x - 5, y - 11, 10, 2);
-          ctx.fillRect(x - 1, y - 13, 3, 3);
-        } else {
-          ctx.fillRect(x - 7, y - 8, 3, 4);
-          ctx.fillRect(x + 5, y - 8, 3, 4);
-        }
-      }
-      withTowerHead(pose, (side, rear) => {
-        ctx.fillStyle = "#3e5633";
-        ctx.fillRect(x - 7, y - 8, 14, 3);
-        if (rear) {
-          ctx.fillStyle = "#84643d";
-          ctx.fillRect(x - 4, y - 5, 8, 9);
-          ctx.fillStyle = "#50683d";
-          ctx.fillRect(x - 5, y - 7, 10, 4);
-        } else {
-          ctx.fillStyle = "#d5ad79";
-          ctx.fillRect(x - 3, y - 7, 7, 6);
-          if (side) ctx.fillRect(x + (side > 0 ? 4 : -5), y - 4, 2, 2);
-          drawTowerPolygon([
-            [x - 4, y - 2], [x + 4, y - 2], [x + 5, y + 3], [x + 2, y + 6], [x - 3, y + 5],
-          ], "#c5a36d", "#513c2c", 1);
-          ctx.fillStyle = "#342c24";
-          if (side) ctx.fillRect(x + (side > 0 ? 2 : -2), y - 5, 2, 2);
-          else {
-            ctx.fillRect(x - 1, y - 5, 2, 2);
-            ctx.fillRect(x + 3, y - 5, 2, 2);
-          }
-        }
-      });
-      ctx.fillStyle = "#75502f";
-      ctx.fillRect(x - 9, y + 5, 7, 4);
-      ctx.fillRect(x + 2, y + 5, 7, 4);
-      ctx.save();
-      ctx.translate(x, y + 1);
-      ctx.rotate(pose.angles[0]);
-      ctx.translate(-x - pose.recoil * 2, -y - 1);
-      ctx.fillStyle = "#b58b51";
-      ctx.fillRect(x - 10, y, 20, 3);
-      ctx.beginPath();
-      ctx.moveTo(x - 8, y - 2);
-      ctx.quadraticCurveTo(x - 12, y + 1, x - 8, y + 5);
-      ctx.moveTo(x + 8, y - 2);
-      ctx.quadraticCurveTo(x + 12, y + 1, x + 8, y + 5);
-      ctx.strokeStyle = "#3b3329";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.strokeStyle = "#ddc98e";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x - 8, y + 1);
-      ctx.lineTo(x + 8, y + 1);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(x - 8, y + 2, 2, 0, Math.PI * 2);
-      ctx.strokeStyle = "#d9c894";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.strokeStyle = "#f3dfaa";
-      ctx.beginPath();
-      ctx.moveTo(x, y + 1);
-      ctx.lineTo(x + 14, y + 1);
-      ctx.stroke();
+      if (!rear) drawWardenCrossbow(pose);
       ctx.restore();
     }
 
@@ -759,60 +685,125 @@
       });
     }
 
-    function drawEmberBrewer(tower, pose) {
-      const { x, y } = tower;
-      const forgefire = tower.upgrade === "forgefire";
-      const wildfire = tower.upgrade === "wildfire";
-      const accent = forgefire ? "#f6ca63" : wildfire ? "#d8a2df" : "#edab5f";
-      drawTowerPolygon([
-        [x - 10, y + 7], [x - 8, y - 3], [x - 5, y - 7], [x + 5, y - 7],
-        [x + 9, y - 2], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
-      ], wildfire ? "#714659" : forgefire ? "#81502f" : "#79483b");
-      ctx.fillStyle = accent;
-      ctx.fillRect(x - 8, y + 3, 16, 3);
-      ctx.fillStyle = "#523c2f";
-      ctx.fillRect(x - 8, y + 6, 6, 3);
-      ctx.fillRect(x + 2, y + 6, 6, 3);
-      withTowerHead(pose, (side, rear) => {
-        ctx.fillStyle = rear ? "#78513b" : "#dfb47d";
-        ctx.fillRect(x - 4, y - 10, 8, 7);
-        if (side) ctx.fillRect(x + (side > 0 ? 4 : -6), y - 7, 2, 3);
-        drawTowerPolygon([
-          [x - 6, y - 9], [x - 4, y - 14], [x + 4, y - 14], [x + 6, y - 9],
-        ], "#704338");
-        ctx.fillStyle = accent;
-        ctx.fillRect(x - 4, y - 12, 8, 2);
-        if (!rear) {
-          ctx.fillStyle = "#302a23";
-          if (side) ctx.fillRect(x + (side > 0 ? 2 : -3), y - 8, 2, 2);
-          else {
-            ctx.fillRect(x - 3, y - 8, 2, 2);
-            ctx.fillRect(x + 1, y - 8, 2, 2);
-          }
-          drawTowerPolygon([
-            [x - 4, y - 4], [x + 4, y - 4], [x + 3, y + 2], [x, y + 4], [x - 3, y + 2],
-          ], "#c8894d", "#513c2c", 1);
-        } else {
-          ctx.fillStyle = "#b97e4a";
-          ctx.fillRect(x - 4, y - 4, 8, 4);
+    const emberGradients = new Map();
+    function emberColor(color, bounds) {
+      if (!color.startsWith("url(")) return color;
+      const key = `${color}:${bounds.join(",")}`;
+      if (!emberGradients.has(key)) {
+        const [x, y, w, h] = bounds;
+        const name = color.slice(5, -1);
+        const stops = {
+          steel: [[0, "#7e8580"], [0.46, "#535d59"], [1, "#303a38"]],
+          copper: [[0, "#d29552"], [0.48, "#94532e"], [1, "#503428"]],
+          ember: [[0, "#ffe4a0"], [0.38, "#ff9c3d"], [1, "#b63f21"]],
+        }[name];
+        const gradient = ctx.createLinearGradient(x, y, x + (name === "ember" ? 0 : w * 0.8), y + h);
+        stops.forEach(([position, stop]) => gradient.addColorStop(position, stop));
+        emberGradients.set(key, gradient);
+      }
+      return emberGradients.get(key);
+    }
+
+    function drawEmberPaths(paths, upgrade) {
+      ctx.lineJoin = "round";
+      for (const [d, fill, stroke, width, bounds, cap] of paths) {
+        let path = emberPathCache.get(d);
+        if (!path) {
+          path = new Path2D(d);
+          emberPathCache.set(d, path);
         }
-      });
+        if (fill !== "none") {
+          const color = fill === "#ff9c3d" && upgrade === "forgefire" ? "#36a9dc"
+            : fill === "#ff9c3d" && upgrade === "wildfire" ? "#d39bea" : fill;
+          ctx.fillStyle = emberColor(color, bounds);
+          ctx.fill(path);
+        }
+        if (stroke && stroke !== "none") {
+          const color = stroke === "#f29a4c" && upgrade === "forgefire" ? "#a9efff"
+            : stroke === "#f29a4c" && upgrade === "wildfire" ? "#e5b3fa" : stroke;
+          ctx.strokeStyle = emberColor(color, bounds);
+          ctx.lineWidth = width;
+          ctx.lineCap = cap;
+          ctx.stroke(path);
+        }
+      }
+    }
+
+    function drawEmberBrewer(tower, pose) {
+      const art = globalThis.EmberBrewerArt;
+      const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
+      const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
+      const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+      const rear = !side && dy < 0;
+      const view = side ? "side" : rear ? "rear" : "front";
+
+      if (emberVector) {
+        ctx.save();
+        if (pose.layer === "nozzle") ctx.rotate(-Math.PI / 2);
+        if (side < 0) ctx.scale(-1, 1);
+        ctx.scale(0.05, 0.05);
+        if (pose.layer === "nozzle") {
+          ctx.translate(-(side ? 315 : 410), -440);
+          drawEmberPaths(side ? art.sideNozzle : art.frontNozzle, tower.upgrade);
+        } else {
+          ctx.translate(-220, -390);
+          drawEmberPaths(art[view]);
+          const suffix = view[0].toUpperCase() + view.slice(1);
+          if (tower.upgrade === "forgefire") drawEmberPaths(art[`forge${suffix}`]);
+          if (tower.upgrade === "wildfire") drawEmberPaths(art[`wild${suffix}`]);
+        }
+        ctx.restore();
+        return;
+      }
+
+      function sprite(layer) {
+        const variant = tower.upgrade || "";
+        const direction = side || (rear ? -2 : 2);
+        const key = `${layer}:${variant}:${direction}`;
+        if (!emberSpriteCache.has(key)) {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 192;
+          const spriteContext = canvas.getContext("2d");
+          if (!spriteContext) throw new Error("Could not create Ember Brewer artwork canvas.");
+          spriteContext.setTransform(4, 0, 0, 4, 96, 96);
+          const facing = direction === -2 ? -Math.PI / 2 : direction === 2 ? Math.PI / 2
+            : direction < 0 ? Math.PI : 0;
+          createTowerGraphics(spriteContext, { emberVector: true }).drawTowerArt(
+            "ember", { x: 0, y: 0, upgrade: variant },
+            { angles: [0], facing, recoil: 0, idle: 0, layer });
+          emberSpriteCache.set(key, canvas);
+        }
+        return emberSpriteCache.get(key);
+      }
+
+      const sway = pose.sway ?? pose.idle ?? 0;
+      const tilt = sway * 0.14;
+      const sin = Math.sin(tilt), cos = Math.cos(tilt);
+      const pivotX = rear ? 0 : side ? side * 4.75 : 9.5;
+      const pivotY = 2.5 - 9;
       ctx.save();
-      ctx.translate(x, y + 1);
-      ctx.rotate(pose.angles[0]);
-      ctx.fillStyle = "#d5a277";
-      ctx.fillRect(2, -1, 8 - pose.recoil * 2, 3);
-      ctx.fillStyle = wildfire ? "#b777bc" : "#e87932";
-      ctx.fillRect(8 - pose.recoil * 2, -4, 6, 7);
-      ctx.fillStyle = "#ffd06c";
-      ctx.fillRect(9 - pose.recoil * 2, -3, 3, 4);
-      ctx.fillStyle = "#513c2c";
-      ctx.fillRect(9 - pose.recoil * 2, -6, 4, 2);
+      ctx.translate(tower.x, tower.y);
+      function nozzle() {
+        ctx.save();
+        ctx.translate(sway * 0.7 + cos * pivotX - sin * pivotY, 9 + sin * pivotX + cos * pivotY);
+        ctx.rotate(pose.angles[0]);
+        ctx.translate(-pose.recoil * 1.5, 0);
+        ctx.drawImage(sprite("nozzle"), -24, -24, 48, 48);
+        ctx.restore();
+      }
+      if (rear) nozzle();
+      ctx.save();
+      ctx.translate(0, 9);
+      ctx.transform(cos, sin, -sin, cos, sway * 0.7, 0);
+      ctx.translate(0, -9);
+      ctx.drawImage(sprite("body"), -24, -24, 48, 48);
+      ctx.restore();
+      if (!rear) nozzle();
       ctx.restore();
     }
 
     function drawTowerArt(type, tower, pose) {
-      if (type === "small") (grassland ? drawGrasslandWarden : drawTrailWarden)(tower, pose);
+      if (type === "small") drawTrailWarden(tower, pose);
       else if (type === "fast") drawGearshot(tower, pose);
       else if (type === "tall") drawAnvilSpire(tower, pose);
       else if (type === "wide") drawTwinFurnace(tower, pose);

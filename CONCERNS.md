@@ -31,3 +31,10 @@ about 6.3 ms per frame for 60 Anvil Spires, versus 2.9 ms for the previous
 placeholder; for 30, it took about 3.5 ms versus 1.3 ms. Full-game and
 real-device performance, including mobile, remain unmeasured. The approved
 concept is a separate prototype, so its artwork and the runtime can drift.
+
+## Ember Brewer artwork and rendering
+
+The approved concept and the extracted gameplay artwork are separate and could
+drift; the upgrade colors have intentionally been changed in gameplay for
+clarity. Sprites are cached after first use, but full-game and real-device
+performance, including mobile, have not been measured.
