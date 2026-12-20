@@ -18,7 +18,7 @@ Each tower can target **First** (furthest along the path, the default) or **Last
 
 Use the Sound button to cycle game audio through 100%, 50%, and 0%. Sounds are synthesized locally and begin after a browser-approved interaction; the sound level remains in effect when the game is reset.
 
-After clearing Map 1 Wave 20, choose **Move on** to enter the stony Stonehold map with fresh lives, coins, towers, and waves. You can instead continue Map 1 and move on between any later waves. Reset restarts the current map; sound volume is preserved. After Map 2 Wave 20, you can continue playing, but moving on is unavailable until another map is added.
+After clearing Wave 20 on Map 1 or Map 2, choose **Move on** to enter the next map with fresh lives, coins, towers, and waves. You can instead continue playing and move on between any later waves. Map 3, Cinderforge, has a shorter route through volcanic terrain; lava is scenery and does not damage units or block placement. Reset restarts the current map; sound volume is preserved. After Map 3 Wave 20, you can continue playing, but moving on is unavailable until another map is added.
 
 Goblin colors change for each level through level 11, the highest level reached by Wave 20; levels beyond that cycle the palette.
 

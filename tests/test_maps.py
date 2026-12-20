@@ -162,6 +162,68 @@ class MapsTest(unittest.TestCase):
                     self.assertTrue(page.locator("#move-on-option").is_hidden())
                     page.close()
 
+    def test_map_three_route_is_shortest_and_lava_is_scenery(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        result = page.evaluate("""() => {
+          const maps = TowerDefenceDefinitions.maps;
+          const sims = maps.map(map => new TowerDefenceSimulation(map));
+          const map = maps[2], sim = sims[2];
+          const segments = map.path.slice(1).map((end, i) => {
+            const start = map.path[i];
+            return {start, end, length: Math.hypot(end.x - start.x, end.y - start.y)};
+          });
+          let distance = 0;
+          const corners = segments.map(segment => {
+            distance += segment.length;
+            return sim.enemyPosition({distance});
+          });
+          let buildable = 0;
+          for (let x = 40; x <= 840; x += 40) {
+            for (let y = 40; y <= 520; y += 40) {
+              if (!sim.placementError(x, y, 'small')) buildable++;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = map.width;
+          canvas.height = map.height;
+          const ctx = canvas.getContext('2d');
+          const artwork = createMapGraphics({ctx, ...map});
+          artwork.setResolution(1);
+          artwork.drawBackground();
+          return {
+            lengths: sims.map(item => item.totalPathLength), segments, corners, buildable,
+            road: sim.placementError(240, 200, 'small'),
+            lava: sim.placementError(80, 440, 'small'),
+            lavaPixel: [...ctx.getImageData(72, 462, 1, 1).data],
+            roadPixels: segments.map(({start, end}) => [...ctx.getImageData(
+              Math.min(map.width - 1, Math.max(0, Math.round((start.x + end.x) / 2))),
+              Math.round((start.y + end.y) / 2), 1, 1).data]),
+          };
+        }""")
+        self.assertEqual(result["lengths"], [1962, 1738, 1378])
+        self.assertLess(result["lengths"][2], min(result["lengths"][:2]))
+        self.assertGreater(result["buildable"], 100)
+        self.assertIn("road", result["road"])
+        self.assertIsNone(result["lava"])
+        self.assertGreater(result["lavaPixel"][0], result["lavaPixel"][1] + 30)
+        for color in result["roadPixels"]:
+            self.assertGreater(color[0] - color[1], 4)
+        for segment, corner in zip(result["segments"], result["corners"]):
+            self.assertGreater(segment["length"], 0)
+            self.assertTrue(segment["start"]["x"] == segment["end"]["x"] or
+                            segment["start"]["y"] == segment["end"]["y"])
+            self.assertAlmostEqual(corner["x"], segment["end"]["x"])
+            self.assertAlmostEqual(corner["y"], segment["end"]["y"])
+        for index, first in enumerate(result["segments"]):
+            for second in result["segments"][index + 2:]:
+                a, b = first["start"], first["end"]
+                c, d = second["start"], second["end"]
+                overlaps_x = max(min(a["x"], b["x"]), min(c["x"], d["x"])) <= min(
+                    max(a["x"], b["x"]), max(c["x"], d["x"]))
+                overlaps_y = max(min(a["y"], b["y"]), min(c["y"], d["y"])) <= min(
+                    max(a["y"], b["y"]), max(c["y"], d["y"]))
+                self.assertFalse(overlaps_x and overlaps_y)
+
     def test_progression_and_fresh_map_over_file_and_http(self):
         urls = ((ROOT / "index.html").as_uri(),
                 f"http://127.0.0.1:{self.server.server_port}/index.html")
@@ -252,6 +314,98 @@ class MapsTest(unittest.TestCase):
                       const tower = window.testSimulation.state.towers[0];
                       return [tower.x, tower.y];
                     }"""), [80, 80])
+                    page.evaluate("""() => Object.assign(window.testSimulation.state,
+                      {wave: 20, gameState: 'between'})""")
+                    page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                    self.assertTrue(page.locator(".move-on-button").is_enabled())
+                    self.assertIn("Map 3", page.locator("#move-on-note").inner_text())
+                    self.assertEqual(errors, [])
+                    page.close()
+
+    def test_progression_to_map_three(self):
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            for width, height in ((1366, 768), (390, 844)):
+                with self.subTest(url=url, width=width):
+                    page = self.open_game(f"{url}?map=2", width, height)
+                    errors = []
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    board = page.locator("#board")
+
+                    def click_board(x, y):
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * x / 900,
+                                              "y": box["height"] * y / 560})
+
+                    page.locator("#sound-toggle").click()
+                    page.locator('[data-speed="5"]').click()
+                    click_board(80, 80)
+                    page.evaluate("""() => {
+                      const sim = window.testSimulation;
+                      Object.assign(sim.state, {wave: 19, gameState: 'between'});
+                      document.querySelector('.move-on-button').click();
+                    }""")
+                    self.assertIn("MAP 2", page.locator("#map-name").inner_text())
+                    page.evaluate("""() => {
+                      const sim = window.testSimulation;
+                      Object.assign(sim.state, {wave: 20, gameState: 'playing', spawnRemaining: 0, enemies: []});
+                      sim.update(1 / 60);
+                    }""")
+                    page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                    self.assertTrue(page.locator(".move-on-button").is_enabled())
+                    if width == 1366:
+                        page.locator("#wave-button").click()
+                        self.assertEqual(page.locator("#wave").inner_text(), "21")
+                        self.assertIn("MAP 2", page.locator("#map-name").inner_text())
+                        page.evaluate("""() => {
+                          const sim = window.testSimulation;
+                          Object.assign(sim.state, {gameState: 'playing', spawnRemaining: 0, enemies: []});
+                          sim.update(1 / 60);
+                        }""")
+                        page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                    page.evaluate("""() => Object.assign(window.testSimulation.state, {
+                      coins: 345, lives: 3, enemies: [{distance: 100, hp: 3, maxHp: 3, level: 1,
+                        radius: 12, speed: 0, burnEffects: [{strength: 1, remaining: 1}]}],
+                      projectiles: [{x: 80, y: 80, targetX: 100, targetY: 180, type: 'small',
+                        damage: 1, life: 0.1, maxLife: 0.1}]
+                    })""")
+                    page.locator(".move-on-button").click()
+                    self.assertEqual(page.locator("#map-name").inner_text(), "MAP 3 · CINDERFORGE")
+                    self.assertEqual(page.evaluate("""() => {
+                      const state = window.testSimulation.state;
+                      return [state.gameState, state.wave, state.coins, state.lives, state.simulationSpeed,
+                        state.towers.length, state.enemies.length, state.projectiles.length,
+                        window.testScene.selectedTower, window.TowerDefenceRules.pathLength];
+                    }"""), ["ready", 0, 100, 20, 1, 0, 0, 0, None, 1378])
+                    self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+                    self.assertTrue(page.locator("#selected-panel").is_hidden())
+                    self.assertTrue(page.locator("#move-on-option").is_hidden())
+                    self.assertEqual(board.evaluate("e => [e.width, e.height]"),
+                                     [1125, 700] if width == 390 else [900, 560])
+                    click_board(240, 200)
+                    self.assertIn("road", page.locator("#board-message").inner_text())
+                    click_board(80, 120)
+                    self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                    self.assertEqual(page.locator("#coins").inner_text(), "70")
+                    page.evaluate("window.testEvents = []")
+                    page.locator('[data-speed="5"]').click()
+                    page.locator("#wave-button").click()
+                    self.assertEqual(page.locator("#wave").inner_text(), "1")
+                    page.wait_for_function("window.testEvents.some(event => event.name === 'towerFire')")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.locator("#reset-button").click()
+                    self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+                    self.assertEqual(page.evaluate("""() => [window.testSimulation.state.wave,
+                      window.testSimulation.state.towers.length, window.testSimulation.state.coins]"""),
+                                     [0, 0, 100])
+                    self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+                    page.set_viewport_size({"width": 1920 if width == 390 else 1440, "height": 900})
+                    click_board(80, 120)
+                    self.assertEqual(page.evaluate("""() => {
+                      const tower = window.testSimulation.state.towers[0];
+                      return [tower.x, tower.y];
+                    }"""), [80, 120])
                     page.evaluate("""() => Object.assign(window.testSimulation.state,
                       {wave: 20, gameState: 'between'})""")
                     page.wait_for_function("!document.querySelector('#move-on-option').hidden")

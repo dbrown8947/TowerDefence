@@ -120,6 +120,21 @@
         { x: 920, y: 420 },
       ],
     },
+    {
+      ...map,
+      name: "Cinderforge",
+      terrain: "lava",
+      path: [
+        { x: -18, y: 200 },
+        { x: 240, y: 200 },
+        { x: 240, y: 360 },
+        { x: 480, y: 360 },
+        { x: 480, y: 200 },
+        { x: 680, y: 200 },
+        { x: 680, y: 320 },
+        { x: 920, y: 320 },
+      ],
+    },
   ];
   const goblinPalette = [
     { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
