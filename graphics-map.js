@@ -31,142 +31,207 @@
       mapCtx.closePath();
     }
 
-    function drawStoneGround(random) {
-      const stone = mapCtx.createLinearGradient(0, 0, width, height);
-      stone.addColorStop(0, "#858b80");
-      stone.addColorStop(0.5, "#697473");
-      stone.addColorStop(1, "#566363");
-      mapCtx.fillStyle = stone;
-      mapCtx.fillRect(0, 0, width, height);
-
-      const shelves = [
-        ["#a1a292", .28, "M0 49L72 24l83 17 45-18 83 21 24 31-37 34-88 3-46-21-76 16L0 99z"],
-        ["#b3aa91", .17, "M179 210l58-33 62 12 35 32-19 42-49 14-79-20z M385 174l65-19 69 14 21 37-29 34-70 3-56-27z M607 162l82-15 62 27 21 42-55 25-74-11-40-26z"],
-        ["#445b5b", .18, "M1 284l50-30 47 14 30 39-15 48-57 17L0 355z M204 296l66-20 54 25-9 49-41 22-57-14z M406 286l47-33 62 16 24 43-34 40-68-8z M598 386l44-30 59 12 19 41-29 36-63-7z"],
-        ["#a79c83", .18, "M0 445l72-27 53 24 31 44-27 50L0 553z M226 455l67-25 46 28 8 58-43 44H203l-11-51z M396 437l73-29 59 25 9 44-34 46-76 8-46-39z M570 478l61-24 71 17 31 50-26 39H569l-25-37z"],
-        ["#475b59", .9, "M0 0h170l-11 13-28 6-14 14-26 3-11 16-24 3-12 13-25-3L0 78z M691 0h209v80l-14-4-12-13-28-3-13-13-26 2-14-15-26 1-21-17-24 1z M0 560v-58l17 3 16-12 25 7 15-8 25 10 18-3 19 12 21 4 14 16 30 5 13 24z M649 560l19-17 24-2 17-13 23 3 16-14 26 4 20-11 24 6 21-7 18 10 23-3 20 13v31z"],
-        ["#91a095", .55, "M0 0h135l-17 12-26 3-17 14-25 3-13 15L0 55z M729 0h171v55l-21-6-10-12-25-2-15-12-28 3-16-13-26 1z M0 560v-42l26-7 24 6 19-6 25 9 16-2 18 13 27 3 20 26z M698 560l18-14 20 1 18-10 22 4 21-10 20 7 21-7 19 11 25-2 18 9v11z"],
-      ];
-      for (const [color, alpha, shape] of shelves) {
-        mapCtx.fillStyle = color;
-        mapCtx.globalAlpha = alpha;
-        mapCtx.fill(new Path2D(shape));
-      }
-      mapCtx.strokeStyle = "#344b4b";
-      mapCtx.lineWidth = 2;
-      mapCtx.globalAlpha = .45;
-      mapCtx.stroke(new Path2D("M27 120l20 9 9 18 21 1 9 13 M42 128l-13 12-3 14 M244 63l12 15 24 3 9 16 18 2 M257 79l-6 16-14 8 M94 239l-15 15 3 18-14 15 M272 220l-11 13 4 14-18 12 M462 40l-8 17 11 13-9 15 M674 76l15 12 19-2 12 14 M797 211l-16 13 4 17-17 12 M88 465l18 13 19-2 10 16 M283 503l-17 9-4 17-18 9 M472 465l-10 12 7 15-12 12 M660 506l14 9 18-3 12 14 M837 479l15 8 17-4"));
-      mapCtx.lineWidth = 1;
-      mapCtx.strokeStyle = "#d4d0b9";
-      mapCtx.globalAlpha = .25;
-      mapCtx.stroke(new Path2D("M22 116l20 9 9 18 M239 59l12 15 24 3 M457 36l-8 17 11 13 M669 72l15 12 19-2 M278 499l-17 9-4 17 M655 502l14 9 18-3 M2 32l24-4 18-8 24 2 M810 22l16-3 14 10 21 2 M7 527l20-8 22 5 18-5 M784 541l14-5 18 7 20-6"));
-      for (let i = 0; i < 45; i += 1) {
-        const x = random() * width, y = random() * height;
-        mapCtx.fillStyle = i % 2 ? "#c6c3ad" : "#344b4c";
-        mapCtx.globalAlpha = .2;
-        mapCtx.fill(new Path2D(`M${x} ${y}l4 -1 3 2 -4 1z`));
-      }
-      const rocks = [[115, 75, .72], [274, 126, .54], [53, 294, .76], [246, 306, .62],
-        [457, 283, .55], [656, 225, .67], [839, 265, .62], [431, 452, .6], [611, 477, .7]];
-      for (const [x, y, scale] of rocks) {
+    // The approved Stonehold artwork is tied to its 900x560 path in definitions.js.
+    function drawStoneArtwork() {
+      const gradient = (x1, y1, x2, y2, stops) => {
+        const result = mapCtx.createLinearGradient(x1, y1, x2, y2);
+        for (const [offset, color] of stops) result.addColorStop(offset, color);
+        return result;
+      };
+      const pattern = (width, height, marks) => {
+        const tile = document.createElement("canvas");
+        tile.width = width;
+        tile.height = height;
+        const tileCtx = tile.getContext("2d");
+        if (!tileCtx) throw new Error("Could not create the Stonehold texture context.");
+        for (const [path, color, alpha] of marks) {
+          tileCtx.globalAlpha = alpha;
+          tileCtx.fillStyle = color;
+          tileCtx.fill(new Path2D(path));
+        }
+        return mapCtx.createPattern(tile, "repeat");
+      };
+      // The ground gradient reproduces the SVG's non-square bounding-box gradient.
+      const paints = {
+        "url(#ground)": gradient(0, 0, 502.3851904592382, 807.4047703809185,
+          [[0, "#858b80"], [.45, "#697473"], [1, "#566363"]]),
+        "url(#track)": gradient(0, 120, 0, 420,
+          [[0, "#aa9f83"], [.55, "#8f8a77"], [1, "#817c6c"]]),
+        "url(#grit)": pattern(173, 131, [
+          ["M12 14l5 1 1 2-6 1z M109 38l4-2 3 2-2 2z M49 100l6-1 3 2-5 2z", "#c6c3ad", .25],
+          ["M77 21l5-1 2 2-5 1z M144 92l5-1 2 2-4 1z", "#344b4c", .24],
+        ]),
+        "url(#roadGrit)": pattern(161, 101, [
+          ["M7 12l6 1-2 2-6-1z M67 52l5-2 4 1-3 2z M132 82l6-1 2 2-5 1z", "#4d5650", .3],
+          ["M36 77l5-1 2 1-3 2z M116 20l5-1 2 1-3 2z", "#ded4b6", .32],
+        ]),
+      };
+      const shape = (path, {fill, stroke, alpha = 1, width = 1, cap = "butt", join = "miter", dash = []}) => {
         mapCtx.save();
-        mapCtx.translate(x, y);
-        mapCtx.scale(scale, scale);
-        mapCtx.globalAlpha = 1;
-        mapCtx.fillStyle = "#596b69";
-        mapCtx.fill(new Path2D("M-23 8L-24 0-17-12-4-17 13-14 24-5 22 6 13 12-9 13z"));
-        mapCtx.fillStyle = "#9ca79a";
-        mapCtx.fill(new Path2D("M-23 0l16-9 10 5-12 5-14 7z M-17-12l13-5 17 3 11 9-21 1-10-5z"));
-        mapCtx.fillStyle = "#455b5b";
-        mapCtx.fill(new Path2D("M3-4l-2 8 12 8 9-6 2-11z"));
-        mapCtx.strokeStyle = "#394e4e";
-        mapCtx.lineWidth = 1.5;
-        mapCtx.stroke(new Path2D("M-23 8L-24 0-17-12-4-17 13-14 24-5 22 6 13 12-9 13z M-12 7l8-5 5 2 M8-11l4 4 7 1"));
+        mapCtx.globalAlpha = alpha;
+        const outline = new Path2D(path);
+        if (fill !== "none") {
+          mapCtx.fillStyle = paints[fill] || fill;
+          mapCtx.fill(outline);
+        }
+        if (stroke !== "none") {
+          mapCtx.strokeStyle = paints[stroke] || stroke;
+          mapCtx.lineWidth = width;
+          mapCtx.lineCap = cap;
+          mapCtx.lineJoin = join;
+          mapCtx.setLineDash(dash);
+          mapCtx.stroke(outline);
+        }
         mapCtx.restore();
-      }
-      drawStoneFortification(24, 45, 1);
-      drawStoneFortification(785, 52, .8);
-      mapCtx.globalAlpha = 1;
-    }
-
-    function drawStoneFortification(x, y, scale) {
+      };
+      const drawBoulder = () => {
+        mapCtx.save();
+        mapCtx.translate(2, 4);
+        shape("M-23 10L-24 2-17-10-4-15 13-12 24-3 22 8 13 14-9 15z", {fill: "#354a4b", stroke: "none", alpha: 0.35});
+        mapCtx.restore();
+        shape("M-23 8L-24 0-17-12-4-17 13-14 24-5 22 6 13 12-9 13z", {fill: "#596b69", stroke: "#394e4e", width: 1.5});
+        shape("M-23 0l16-9 10 5-12 5-14 7z", {fill: "#8a9385", stroke: "none"});
+        shape("M-17-12l13-5 17 3 11 9-21 1-10-5z", {fill: "#a3a99a", stroke: "none", alpha: 0.7});
+        shape("M3-4l-2 8 12 8 9-6 2-11z", {fill: "#455b5b", stroke: "none"});
+        shape("M-12 7l8-5 5 2 M8-11l4 4 7 1", {fill: "none", stroke: "#c3c4ad", alpha: 0.5, width: 1.0});
+      };
+      shape("M0 0h900v560h-900z", {fill: "url(#ground)", stroke: "none"});
+      shape("M0 49L72 24l83 17 45-18 83 21 24 31-37 34-88 3-46-21-76 16L0 99z", {fill: "#a1a292", stroke: "none", alpha: 0.28});
+      shape("M179 210l58-33 62 12 35 32-19 42-49 14-79-20z M385 174l65-19 69 14 21 37-29 34-70 3-56-27z M607 162l82-15 62 27 21 42-55 25-74-11-40-26z", {fill: "#b3aa91", stroke: "none", alpha: 0.17});
+      shape("M1 284l50-30 47 14 30 39-15 48-57 17L0 355z M204 296l66-20 54 25-9 49-41 22-57-14z M406 286l47-33 62 16 24 43-34 40-68-8z M598 386l44-30 59 12 19 41-29 36-63-7z", {fill: "#445b5b", stroke: "none", alpha: 0.18});
+      shape("M0 445l72-27 53 24 31 44-27 50L0 553z M226 455l67-25 46 28 8 58-43 44H203l-11-51z M396 437l73-29 59 25 9 44-34 46-76 8-46-39z M570 478l61-24 71 17 31 50-26 39H569l-25-37z", {fill: "#a79c83", stroke: "none", alpha: 0.18});
+      shape("M0 0h900v560h-900z", {fill: "url(#grit)", stroke: "none"});
+      shape("M27 120l20 9 9 18 21 1 9 13 M42 128l-13 12-3 14 M244 63l12 15 24 3 9 16 18 2 M257 79l-6 16-14 8 M94 239l-15 15 3 18-14 15 M272 220l-11 13 4 14-18 12 M462 40l-8 17 11 13-9 15 M674 76l15 12 19-2 12 14 M797 211l-16 13 4 17-17 12 M88 465l18 13 19-2 10 16 M283 503l-17 9-4 17-18 9 M472 465l-10 12 7 15-12 12 M660 506l14 9 18-3 12 14 M837 479l15 8 17-4", {fill: "none", stroke: "#344b4b", alpha: 0.45, width: 2.0});
+      shape("M22 116l20 9 9 18 M239 59l12 15 24 3 M457 36l-8 17 11 13 M669 72l15 12 19-2 M278 499l-17 9-4 17 M655 502l14 9 18-3", {fill: "none", stroke: "#d4d0b9", alpha: 0.23, width: 1.0});
+      shape("M0 0h170l-11 13-28 6-14 14-26 3-11 16-24 3-12 13-25-3L0 78z", {fill: "#475b59", stroke: "none", alpha: 0.9});
+      shape("M0 0h135l-17 12-26 3-17 14-25 3-13 15L0 55z", {fill: "#71827a", stroke: "none"});
+      shape("M0 18l29-5 19 2 20-6 25 3-17 10-23 3-17 12L0 45z", {fill: "#a2aa98", stroke: "none", alpha: 0.6});
+      shape("M0 57l26-5 15-12 18-2-10 12-26 8-9 12L0 74z", {fill: "#263f40", stroke: "none", alpha: 0.55});
+      shape("M691 0h209v80l-14-4-12-13-28-3-13-13-26 2-14-15-26 1-21-17-24 1z", {fill: "#425856", stroke: "none", alpha: 0.9});
+      shape("M729 0h171v55l-21-6-10-12-25-2-15-12-28 3-16-13-26 1z", {fill: "#6e8079", stroke: "none"});
+      shape("M795 0h105v28l-23-4-16-11-20 2-17-9z", {fill: "#a1a99a", stroke: "none", alpha: 0.55});
+      shape("M900 66l-16-5-13-13-20 1-12-10-18 1 10 9 21 3 12 13 24 2 12 12z", {fill: "#293f40", stroke: "none", alpha: 0.6});
+      shape("M0 560v-58l17 3 16-12 25 7 15-8 25 10 18-3 19 12 21 4 14 16 30 5 13 24z", {fill: "#435a58", stroke: "none", alpha: 0.88});
+      shape("M0 560v-42l26-7 24 6 19-6 25 9 16-2 18 13 27 3 20 26z", {fill: "#6a7c74", stroke: "none"});
+      shape("M0 548l21-10 25 5 22-7 22 9 17-2 24 17H0z", {fill: "#96a092", stroke: "none", alpha: 0.5});
+      shape("M649 560l19-17 24-2 17-13 23 3 16-14 26 4 20-11 24 6 21-7 18 10 23-3 20 13v31z", {fill: "#425a58", stroke: "none", alpha: 0.88});
+      shape("M698 560l18-14 20 1 18-10 22 4 21-10 20 7 21-7 19 11 25-2 18 9v11z", {fill: "#718178", stroke: "none"});
+      shape("M758 560l14-10 21 3 15-7 18 5 20-4 18 8 18-1 12 6z", {fill: "#a2ab99", stroke: "none", alpha: 0.45});
+      shape("M2 32l24-4 18-8 24 2 M15 50l18-6 13-10 17-1 M79 16l17-4 14 2 M747 8l20 3 14-2 16 8 M810 22l16-3 14 10 21 2 M865 41l12 9 19 3", {fill: "none", stroke: "#c0c6b3", alpha: 0.4, width: 1.1});
+      shape("M7 527l20-8 22 5 18-5 M40 542l20 1 13-5 19 8 M90 522l18 3 13 9 M708 553l14-6 15 1 16-9 M784 541l14-5 18 7 20-6 M848 543l13 6 19-2 13 5", {fill: "none", stroke: "#c0c6b3", alpha: 0.4, width: 1.1});
+      shape("M31 13l-4 10 8 5-6 12 M93 13l-7 7 4 8 M777 10l-5 8 10 5-2 9 M846 15l-6 8 8 7-3 10 M26 512l7 8-6 10 9 7 M82 518l4 8-6 8 M741 538l4 8-7 8 M815 534l4 8-6 7", {fill: "none", stroke: "#2e4948", alpha: 0.55, width: 1.2});
+      shape("M-18 180H160V400H360V120H560V320H760V420H920", {fill: "none", stroke: "#394e4c", alpha: 0.45, width: 73.0, cap: "round", join: "round"});
+      shape("M-18 180H160V400H360V120H560V320H760V420H920", {fill: "none", stroke: "url(#track)", width: 63.0, cap: "round", join: "round"});
+      shape("M-18 180H160V400H360V120H560V320H760V420H920", {fill: "none", stroke: "url(#roadGrit)", width: 59.0, cap: "round", join: "round"});
+      shape("M-18 166H146Q174 166 173 190V387Q173 413 187 413H345Q373 413 373 386V135Q373 107 388 107H545Q574 107 573 135V306Q573 334 588 333H745Q774 333 773 346V407Q773 434 790 433H920", {fill: "none", stroke: "#d7ccb0", alpha: 0.37, width: 1.5, dash: [19.0,9.0,5.0,12.0]});
+      shape("M-18 194H143Q146 209 146 226V383Q146 387 158 387H342Q346 381 346 368V137Q346 134 357 134H541Q546 139 546 153V303Q546 307 558 307H741Q746 311 746 329V403Q746 407 760 407H920", {fill: "none", stroke: "#4b5148", alpha: 0.28, width: 2.0, dash: [27.0,13.0,7.0,17.0]});
+      shape("M42 180l5-2 5 1-1 2-8 1z M102 193l5-1 4 2-5 1z M150 255l4-2 3 2-2 3z M171 343l4-2 3 2-2 3z M251 405l5-2 4 2-5 1z M350 295l4-3 3 2-3 2z M373 205l5-2 4 2-4 2z M426 117l5-2 4 2-5 2z M515 133l4-2 5 1-4 2z M552 233l4-2 3 2-2 3z M635 315l5-2 5 2-4 2z M754 372l4-2 3 2-2 4z M838 430l5-2 4 2-4 2z", {fill: "#c4bca3", stroke: "none", alpha: 0.6});
       mapCtx.save();
-      mapCtx.translate(x, y);
-      mapCtx.scale(scale, scale);
-      mapCtx.globalAlpha = 1;
-      mapCtx.fillStyle = "#62736d";
-      mapCtx.strokeStyle = "#344b49";
-      mapCtx.lineWidth = 2;
-      const wall = new Path2D("M0 32L12 12 37 2 55 8 61 24 55 46 14 53 0 46z");
-      mapCtx.fill(wall);
-      mapCtx.stroke(wall);
-      mapCtx.fillStyle = "#99a395";
-      mapCtx.fill(new Path2D("M7 29L17 14l19-7 17 5 4 10-8 6-16-4-15 9z"));
-      mapCtx.fillStyle = "#465b58";
-      mapCtx.fill(new Path2D("M17 33l20-8 14 5v18l-20 6-14-6z"));
-      mapCtx.fillStyle = "#2a4140";
-      mapCtx.fill(new Path2D("M23 33v12l9 4 13-4V32l-9-3z"));
-      mapCtx.strokeStyle = "#a9b29d";
-      mapCtx.lineWidth = 1;
-      mapCtx.stroke(new Path2D("M23 33v12l9 4 13-4V32l-9-3z M28 32v12m5-15v18m5-17v15"));
-      mapCtx.fillStyle = "#75877c";
-      mapCtx.fill(new Path2D("M-2 25l10-4 1-7 9-3 3 6 9-3-1-8 10-3 4 7 11 1 3 11-12 3-13-4-15 6z"));
+      mapCtx.translate(24, 45);
+      mapCtx.save();
+      mapCtx.translate(3, 5);
+      shape("M0 32L12 12 37 2 55 8 61 24 55 46 14 53 0 46z", {fill: "#2c4041", stroke: "none", alpha: 0.5});
       mapCtx.restore();
-    }
-
-    function drawStoneDetails() {
+      shape("M0 32L12 12 37 2 55 8 61 24 55 46 14 53 0 46z", {fill: "#62736d", stroke: "#344b49", width: 2.0});
+      shape("M7 29L17 14l19-7 17 5 4 10-8 6-16-4-15 9z", {fill: "#99a395", stroke: "none"});
+      shape("M17 33l20-8 14 5v18l-20 6-14-6z", {fill: "#465b58", stroke: "none"});
+      shape("M23 33v12l9 4 13-4V32l-9-3z", {fill: "#2a4140", stroke: "#a9b29d", width: 1.0});
+      shape("M28 32v12m5-15v18m5-17v15", {fill: "#000", stroke: "#9eaa98", alpha: 0.65, width: 1.0});
+      shape("M-2 25l10-4 1-7 9-3 3 6 9-3-1-8 10-3 4 7 11 1 3 11-12 3-13-4-15 6z", {fill: "#75877c", stroke: "#3b5350", width: 1.5});
+      shape("M6 38l9-4m39 0l-3 8M9 45l6-3", {fill: "#000", stroke: "#a9b3a1", alpha: 0.65});
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(813, 74);
+      mapCtx.scale(0.8, 0.8);
+      shape("M-30 10l8-18 23-10 23 7 9 17-7 16-22 8-27-5z", {fill: "#4d625e", stroke: "#344c49", width: 2.0});
+      shape("M-24-4l5-10 10-4 3 6 9-3 1-7 10 3 1 7 10 4 2 10-15-2-12 5-14-2z", {fill: "#97a596", stroke: "#405651", width: 2.0});
+      shape("M-13 6l12-5 12 4v13L0 22l-13-5z", {fill: "#304745", stroke: "none"});
+      shape("M-7 6v10M0 3v15M7 5v11", {fill: "#000", stroke: "#a5b1a0", alpha: 0.65});
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(115, 75);
+      mapCtx.scale(0.72, 0.72);
+      mapCtx.rotate(-8 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(274, 126);
+      mapCtx.scale(0.54, 0.54);
+      mapCtx.rotate(12 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(53, 294);
+      mapCtx.scale(0.76, 0.76);
+      mapCtx.rotate(10 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(246, 306);
+      mapCtx.scale(0.62, 0.62);
+      mapCtx.rotate(-10 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(457, 283);
+      mapCtx.scale(0.55, 0.55);
+      mapCtx.rotate(8 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(656, 225);
+      mapCtx.scale(0.67, 0.67);
+      mapCtx.rotate(-10 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(839, 265);
+      mapCtx.scale(0.62, 0.62);
+      mapCtx.rotate(14 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(431, 452);
+      mapCtx.scale(0.6, 0.6);
+      mapCtx.rotate(-14 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
+      mapCtx.save();
+      mapCtx.translate(611, 477);
+      mapCtx.scale(0.7, 0.7);
+      mapCtx.rotate(8 * Math.PI / 180);
+      drawBoulder();
+      mapCtx.restore();
       mapCtx.save();
       mapCtx.translate(262, 350);
       mapCtx.rotate(-21 * Math.PI / 180);
-      mapCtx.fillStyle = "rgba(40, 63, 62, .23)";
-      mapCtx.beginPath();
-      mapCtx.ellipse(0, 1, 14, 6, 0, 0, Math.PI * 2);
-      mapCtx.fill();
-      mapCtx.lineCap = "round";
-      mapCtx.lineJoin = "round";
-      mapCtx.strokeStyle = "#d8d1b8";
-      mapCtx.lineWidth = 1.25;
-      mapCtx.stroke(new Path2D("M-7 0l8 .5 3 1"));
-      mapCtx.lineWidth = .58;
-      mapCtx.stroke(new Path2D("M-5.8-2.6q2.1-1 3.1.1l1 2.8-1.6 2.4-2.8-.6 M-3.6-2.9q2-.7 3 .6l.8 2.5-1.5 2.1-2.3-.1 M-1.4-2.4Q.3-2.8 1-1.6l.4 2-1.3 1.8-1.7-.1"));
-      mapCtx.lineWidth = 1;
-      mapCtx.stroke(new Path2D("M3-.6l2-1 2 1-.7 2-1.4.7-1.6-.7z M6-.4l3-2.4 2.6.1m-5.5 4l3.4 2.3 2.8-.2 M-4-2.5l-2.4-2.6-2.5-.5m4.5 8l-1.9 2.7-2.8 1"));
-      mapCtx.lineWidth = .55;
-      mapCtx.stroke(new Path2D("M11.5-2.7l1.5-.7m-1.5.7l1.7.2m-1 5.9l1.5.6m-1.5-.6l1.5-.4M-9-5.6l-1.3-.7m1.3.7l-1.4.3m1.3 11.4l-1.1.9m1.1-.9l-1.5.1"));
-      mapCtx.fillStyle = "#ded8c2";
-      const skull = new Path2D("M-13.2-1.2q.4-3 3.1-3.4 2.6-.3 3.7 2.1l-.5 3.2-1.3 1-.4 1.5-2.8.2-.3-1.2-1.3-.7z");
-      mapCtx.fill(skull);
-      mapCtx.strokeStyle = "#77786a";
-      mapCtx.lineWidth = .5;
-      mapCtx.stroke(skull);
-      mapCtx.fillStyle = "#4b5651";
-      mapCtx.fill(new Path2D("M-12-.8q.6-.9 1.5-.4l.2 1-1.1.4z M-8.9-1q.8-.6 1.4.1l-.1.9-1 .2z M-10.2.4l.5-.6.5.7-.5.3z"));
-      mapCtx.stroke(new Path2D("M-10.9 1.6l2.4-.2m-1.7.2v.6m.9-.7v.7"));
+      shape("M-14 1a14 6 0 1 0 28 0a14 6 0 1 0 -28 0z", {fill: "#283f3e", stroke: "none", alpha: 0.23});
+      shape("M-7 0l8 .5 3 1", {fill: "none", stroke: "#d8d1b8", width: 1.25, cap: "round", join: "round"});
+      shape("M-5.8-2.6q2.1-1 3.1.1l1 2.8-1.6 2.4-2.8-.6 M-3.6-2.9q2-.7 3 .6l.8 2.5-1.5 2.1-2.3-.1 M-1.4-2.4Q.3-2.8 1-1.6l.4 2-1.3 1.8-1.7-.1", {fill: "none", stroke: "#d8d1b8", width: 0.58, cap: "round", join: "round"});
+      shape("M3-.6l2-1 2 1-.7 2-1.4.7-1.6-.7z", {fill: "none", stroke: "#d8d1b8", width: 1.0, cap: "round", join: "round"});
+      shape("M6-.4l3-2.4 2.6.1m-5.5 4l3.4 2.3 2.8-.2 M-4-2.5l-2.4-2.6-2.5-.5m4.5 8l-1.9 2.7-2.8 1", {fill: "none", stroke: "#d8d1b8", width: 1.0, cap: "round", join: "round"});
+      shape("M11.5-2.7l1.5-.7m-1.5.7l1.7.2m-1 5.9l1.5.6m-1.5-.6l1.5-.4M-9-5.6l-1.3-.7m1.3.7l-1.4.3m1.3 11.4l-1.1.9m1.1-.9l-1.5.1", {fill: "none", stroke: "#d8d1b8", width: 0.55, cap: "round", join: "round"});
+      shape("M-13.2-1.2q.4-3 3.1-3.4 2.6-.3 3.7 2.1l-.5 3.2-1.3 1-.4 1.5-2.8.2-.3-1.2-1.3-.7z", {fill: "#ded8c2", stroke: "#77786a", width: 0.5});
+      shape("M-12-.8q.6-.9 1.5-.4l.2 1-1.1.4z M-8.9-1q.8-.6 1.4.1l-.1.9-1 .2z M-10.2.4l.5-.6.5.7-.5.3z", {fill: "#4b5651", stroke: "none"});
+      shape("M-10.9 1.6l2.4-.2m-1.7.2v.6m.9-.7v.7", {fill: "none", stroke: "#77786a", width: 0.32});
       mapCtx.restore();
-
       mapCtx.save();
       mapCtx.translate(838, 369);
       mapCtx.rotate(-3 * Math.PI / 180);
-      mapCtx.fillStyle = "#473a2c";
-      mapCtx.strokeStyle = "#292f2b";
-      mapCtx.lineWidth = 1;
-      const post = new Path2D("M-2 7l-2 35 5 1 1-34z");
-      mapCtx.fill(post);
-      mapCtx.stroke(post);
-      mapCtx.fillStyle = "#564639";
-      const board = new Path2D("M-34-5l11-1 4 1 14-1 9 1 12-1 7 2 10 8-11 7-11-1-11 1-10-1-11 1-12-2 1-4-2-4z");
-      mapCtx.fill(board);
-      mapCtx.stroke(board);
-      mapCtx.strokeStyle = "#a38d6a";
-      mapCtx.lineWidth = .6;
-      mapCtx.stroke(new Path2D("M-32-3l11-1 4 1 14-1m9 0l10-.5 7 2 7 5M-31 8l11 1 11-1 11 1 9-1 10 1 M-28-4l4 2 5-.3m11 10l5-1 4 1m11-12l3 2 5-.3m-45 8l5-1m35-1l4 1 4-2M-16-5l1 2m25 11l1 2"));
+      shape("M-2 7l-2 35 5 1 1-34z", {fill: "#473a2c", stroke: "#292f2b", width: 1.0});
+      shape("M-1 12l-2 25m3-20l-1 8", {fill: "#000", stroke: "#a68b66", alpha: 0.65, width: 0.65});
+      shape("M-34-5l11-1 4 1 14-1 9 1 12-1 7 2 10 8-11 7-11-1-11 1-10-1-11 1-12-2 1-4-2-4z", {fill: "#564639", stroke: "#302f28", width: 1.1});
+      shape("M-32-3l11-1 4 1 14-1m9 0l10-.5 7 2 7 5M-31 8l11 1 11-1 11 1 9-1 10 1", {fill: "none", stroke: "#a38d6a", alpha: 0.65, width: 0.6});
+      shape("M-28-4l4 2 5-.3m11 10l5-1 4 1m11-12l3 2 5-.3m-45 8l5-1m35-1l4 1 4-2M-16-5l1 2m25 11l1 2", {fill: "none", stroke: "#c1aa7e", alpha: 0.65, width: 0.5});
+      shape("M-27.8 1a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z", {fill: "#282d29", stroke: "none"});
+      shape("M18.2 3a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z", {fill: "#282d29", stroke: "none"});
+      mapCtx.save();
       mapCtx.translate(-25, -1);
-      mapCtx.scale(.86, 1);
-      mapCtx.strokeStyle = "#e2d0a4";
-      mapCtx.lineWidth = .9;
-      mapCtx.lineCap = "round";
-      mapCtx.lineJoin = "round";
-      mapCtx.stroke(new Path2D("M3.3.2Q.5-.7.4 2.4T3.2 5 M5 0l.2 5 M8.1 5l.2-5 3.3 5 .2-5.1 M14.2 5l.1-5q3.7-.2 3.7 2.4T14.2 5 M20.8 0l-.1 5 3.3-.2m-3.1-2.4l2.5-.1m-2.5-2.2l3-.2 M26.5 5l.1-5q3.5-.5 3.5 1.3t-3.4 1.3m1.6.1l2.2 2.4 M33 5l.1-5 3-.1m-2.9 2.5l2.4-.1 M38.6 2.4q0-2.7 1.8-2.6t1.7 2.7-1.8 2.6-1.7-2.7 M44.7 5l.1-5q3.6-.3 3.5 1.4t-3.4 1.2m1.6.2l2.1 2.3 M54 .5Q51-.9 50.8 2.2t3.1 2.6l.1-2-1.3-.1 M56.6 0l-.2 5 3-.2m-2.9-2.3l2.3-.1m-2.2-2.2l2.8-.2"));
+      mapCtx.save();
+      mapCtx.scale(0.86, 1);
+      shape("M3.3.2Q.5-.7.4 2.4T3.2 5 M5 0l.2 5 M8.1 5l.2-5 3.3 5 .2-5.1 M14.2 5l.1-5q3.7-.2 3.7 2.4T14.2 5 M20.8 0l-.1 5 3.3-.2m-3.1-2.4l2.5-.1m-2.5-2.2l3-.2 M26.5 5l.1-5q3.5-.5 3.5 1.3t-3.4 1.3m1.6.1l2.2 2.4 M33 5l.1-5 3-.1m-2.9 2.5l2.4-.1 M38.6 2.4q0-2.7 1.8-2.6t1.7 2.7-1.8 2.6-1.7-2.7 M44.7 5l.1-5q3.6-.3 3.5 1.4t-3.4 1.2m1.6.2l2.1 2.3 M54 .5Q51-.9 50.8 2.2t3.1 2.6l.1-2-1.3-.1 M56.6 0l-.2 5 3-.2m-2.9-2.3l2.3-.1m-2.2-2.2l2.8-.2", {fill: "none", stroke: "#e2d0a4", width: 0.9, cap: "round", join: "round"});
+      mapCtx.restore();
+      mapCtx.restore();
       mapCtx.restore();
     }
 
@@ -609,6 +674,10 @@
     }
 
     function createMapArtwork() {
+      if (terrain === "stone") {
+        drawStoneArtwork();
+        return;
+      }
       let seed = 2005;
       const random = () => {
         seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -616,15 +685,12 @@
       };
       if (terrain === "lava") {
         drawLavaGround(random);
-      } else if (terrain === "stone") {
-        drawStoneGround(random);
       } else {
         drawGrassGround(random);
       }
 
       const shade = mapCtx.createRadialGradient(width * 0.42, height * 0.34, 20, width * 0.48, height * 0.5, width * 0.8);
-      shade.addColorStop(0, terrain === "lava" ? "rgba(161, 67, 37, .08)"
-        : terrain === "stone" ? "rgba(130, 144, 143, .04)" : "rgba(112, 150, 90, .04)");
+      shade.addColorStop(0, terrain === "lava" ? "rgba(161, 67, 37, .08)" : "rgba(112, 150, 90, .04)");
       shade.addColorStop(0.62, "rgba(44, 40, 31, .12)");
       shade.addColorStop(1, "rgba(24, 24, 21, .3)");
       mapCtx.fillStyle = shade;
@@ -632,13 +698,13 @@
 
       mapCtx.strokeStyle = terrain ? "rgba(39, 35, 27, .12)" : "rgba(39, 53, 38, .055)";
       mapCtx.lineWidth = 1;
-      for (let x = 0; terrain !== "stone" && x <= width; x += grid) {
+      for (let x = 0; x <= width; x += grid) {
         mapCtx.beginPath();
         mapCtx.moveTo(x, 0);
         mapCtx.lineTo(x, height);
         mapCtx.stroke();
       }
-      for (let y = 0; terrain !== "stone" && y <= height; y += grid) {
+      for (let y = 0; y <= height; y += grid) {
         mapCtx.beginPath();
         mapCtx.moveTo(0, y);
         mapCtx.lineTo(width, y);
@@ -659,19 +725,19 @@
       mapCtx.lineWidth = roadWidth + 8;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#211a1b" : terrain === "stone" ? "#54645d" : "#6d6047";
+      mapCtx.strokeStyle = terrain === "lava" ? "#211a1b" : "#6d6047";
       mapCtx.lineWidth = roadWidth + 2;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : terrain === "stone" ? "#a79d84" : grassRoad;
+      mapCtx.strokeStyle = terrain === "lava" ? "#59504b" : grassRoad;
       mapCtx.lineWidth = roadWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : terrain === "stone" ? "#a39980" : grassRoad;
+      mapCtx.strokeStyle = terrain === "lava" ? "#8c7c70" : grassRoad;
       mapCtx.lineWidth = roadInnerWidth;
       mapCtx.stroke();
       traceMapPath(mapCtx);
-      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : terrain === "stone" ? "#a39980" : grassRoad;
+      mapCtx.strokeStyle = terrain === "lava" ? "#a29385" : grassRoad;
       mapCtx.lineWidth = roadInnerWidth - 10;
       mapCtx.stroke();
 
@@ -735,8 +801,6 @@
 
       const dirtTones = terrain === "lava"
         ? ["#b2a497", "#6e625d", "#554c49", "#938478"]
-        : terrain === "stone"
-        ? ["#a39882", "#6f675b", "#514e46", "#867d6d"]
         : ["#c4ac87", "#715b45", "#80684d", "#a68761"];
       mapCtx.lineCap = "butt";
       for (let i = 1; i < path.length; i += 1) {
@@ -747,31 +811,6 @@
         const length = Math.hypot(dx, dy);
         const normalX = -dy / length;
         const normalY = dx / length;
-        if (terrain === "stone") {
-          mapCtx.lineCap = "round";
-          mapCtx.lineWidth = 1.3;
-          for (const side of [-1, 1]) {
-            for (let distance = 14; distance < length - 12; distance += 36 + random() * 18) {
-              const endDistance = Math.min(distance + 12 + random() * 16, length - 10);
-              const offset = side * (11 + random() * 3);
-              mapCtx.strokeStyle = side < 0 ? "rgba(224, 214, 188, .3)" : "rgba(73, 78, 67, .25)";
-              mapCtx.beginPath();
-              mapCtx.moveTo(start.x + dx * distance / length + normalX * offset,
-                start.y + dy * distance / length + normalY * offset);
-              mapCtx.lineTo(start.x + dx * endDistance / length + normalX * offset,
-                start.y + dy * endDistance / length + normalY * offset);
-              mapCtx.stroke();
-            }
-          }
-          for (let distance = 25; distance < length - 10; distance += 55) {
-            const across = (random() - .5) * roadInnerWidth * .7;
-            const x = start.x + dx * distance / length + normalX * across;
-            const y = start.y + dy * distance / length + normalY * across;
-            mapCtx.fillStyle = random() < .5 ? "rgba(68, 78, 70, .3)" : "rgba(222, 212, 182, .35)";
-            mapCtx.fill(new Path2D(`M${x} ${y}l5 -1 2 1 -4 2z`));
-          }
-          continue;
-        }
         for (let distance = 8; distance < length - 4; distance += terrain ? 13 : 7) {
           const along = distance + (random() - 0.5) * 7;
           const across = (random() - 0.5) * roadInnerWidth * (terrain ? 0.72 : 0.85);
@@ -856,12 +895,8 @@
       mapCtx.lineJoin = "miter";
       const start = path[0];
       const end = path[path.length - 1];
-      if (terrain === "stone") {
-        drawStoneDetails();
-      } else {
-        drawGate(Math.max(0, Math.min(width, start.x)), start.y, 1, "IN");
-        drawGate(Math.max(0, Math.min(width, end.x)), end.y, -1, "OUT");
-      }
+      drawGate(Math.max(0, Math.min(width, start.x)), start.y, 1, "IN");
+      drawGate(Math.max(0, Math.min(width, end.x)), end.y, -1, "OUT");
     }
 
     function drawGate(x, y, facing, label) {

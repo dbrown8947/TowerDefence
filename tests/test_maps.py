@@ -1,3 +1,4 @@
+import base64
 import functools
 import http.server
 import threading
@@ -129,6 +130,12 @@ class MapsTest(unittest.TestCase):
           };
         }""")
         self.assertNotEqual(result["firstPath"], result["secondPath"])
+        self.assertEqual(result["secondPath"], [
+            {"x": -18, "y": 180}, {"x": 160, "y": 180}, {"x": 160, "y": 400},
+            {"x": 360, "y": 400}, {"x": 360, "y": 120}, {"x": 560, "y": 120},
+            {"x": 560, "y": 320}, {"x": 760, "y": 320}, {"x": 760, "y": 420},
+            {"x": 920, "y": 420},
+        ])
         self.assertLess(result["secondPath"][0]["x"], 0)
         self.assertGreater(result["secondPath"][-1]["x"], 900)
         for segment, corner in zip(result["segments"], result["corners"]):
@@ -187,6 +194,47 @@ class MapsTest(unittest.TestCase):
         self.assertGreater(result["sign"], 10)
         self.assertIsNone(result["skeletonPlacement"])
         self.assertIsNone(result["signPlacement"])
+
+    def test_stonehold_matches_approved_vector_concept(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        reference = base64.b64encode(
+            (ROOT / "tests" / "fixtures" / "stonehold-reference.svg").read_bytes()
+        ).decode("ascii")
+        result = page.evaluate("""async encoded => {
+          const map = TowerDefenceDefinitions.maps[1];
+          const image = new Image();
+          image.src = `data:image/svg+xml;base64,${encoded}`;
+          await image.decode();
+          const results = [];
+          for (const scale of [1, 2]) {
+            const actual = document.createElement('canvas');
+            const reference = document.createElement('canvas');
+            actual.width = reference.width = map.width * scale;
+            actual.height = reference.height = map.height * scale;
+            const ctx = actual.getContext('2d');
+            ctx.scale(scale, scale);
+            const art = createMapGraphics({ctx, ...map});
+            art.setResolution(scale); art.drawBackground();
+            const expected = reference.getContext('2d');
+            expected.drawImage(image, 0, 0, reference.width, reference.height);
+            const a = ctx.getImageData(0, 0, actual.width, actual.height).data;
+            const b = expected.getImageData(0, 0, actual.width, actual.height).data;
+            let difference = 0, visiblyDifferentPixels = 0;
+            for (let i = 0; i < a.length; i += 4) {
+              const delta = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1])
+                + Math.abs(a[i + 2] - b[i + 2]);
+              difference += delta;
+              if (delta > 30) visiblyDifferentPixels++;
+            }
+            results.push({scale, mean: difference / (actual.width * actual.height * 3),
+              visiblyDifferentPixels});
+          }
+          return results;
+        }""", reference)
+        for comparison in result:
+            with self.subTest(scale=comparison["scale"]):
+                self.assertLess(comparison["mean"], 0.1)
+                self.assertLess(comparison["visiblyDifferentPixels"], 150 * comparison["scale"] ** 2)
 
     def test_temporary_map_two_shortcut(self):
         urls = ((ROOT / "index.html").as_uri(),
