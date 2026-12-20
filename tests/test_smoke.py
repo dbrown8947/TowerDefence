@@ -112,6 +112,7 @@ class GameSmokeTest(unittest.TestCase):
                         page.evaluate("window.testSimulation.state.gameState = 'over'")
                         page.wait_for_function("() => document.querySelector('#sell-button').disabled")
                         self.assertTrue(page.locator('[data-priority="first"]').is_disabled())
+                        page.once("dialog", lambda dialog: dialog.accept())
                         page.locator("#reset-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "100")
                         self.assertTrue(page.locator("#selected-panel").is_hidden())
@@ -459,10 +460,8 @@ class GameSmokeTest(unittest.TestCase):
                         click_board(160, 200)
                         self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
                         self.assertEqual(page.evaluate("window.selectedPosition"), [160, 200])
-                        if width == 390:
-                            gap = page.evaluate("""() => document.querySelector("#selected-panel").getBoundingClientRect().top -
-                              document.querySelector("#board").getBoundingClientRect().bottom""")
-                            self.assertLess(gap, 40)
+                        self.assertGreater(page.locator("#selected-panel").bounding_box()["y"],
+                                           page.locator(".tower-panel").bounding_box()["y"])
                         self.assertIn("Damage 1", page.locator("#selected-stats").inner_text())
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 22 coins")
                         click_board(320, 160)
@@ -479,6 +478,7 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertEqual(page.evaluate("window.testSimulation.state.towers.map(t => [t.x, t.y])"),
                                          [[160, 200]])
                         click_board(160, 200)
+                        page.once("dialog", lambda dialog: dialog.accept())
                         page.locator("#reset-button").click()
                         self.assertTrue(page.locator("#selected-panel").is_hidden())
                         page.close()
@@ -528,8 +528,8 @@ class GameSmokeTest(unittest.TestCase):
     def test_board_expands_when_viewport_allows_and_preserves_placement(self):
         sizes = [
             (320, 844, 280), (390, 844, 350), (768, 1024, 440),
-            (1024, 768, 630), (1280, 720, 870), (1440, 900, 1020),
-            (1920, 1080, 1450), (2560, 1440, 1750), (2560, 720, 960),
+            (1024, 768, 630), (1280, 720, 700), (1440, 900, 850),
+            (1920, 1080, 1300), (2560, 1440, 1750), (2560, 720, 750),
         ]
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -676,6 +676,7 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertIn("Gearshot", page.locator("#selection-note").inner_text())
                 page.locator('[data-speed="5"]').click()
                 self.assertEqual(page.locator('[data-speed="5"]').get_attribute("aria-pressed"), "true")
+                page.once("dialog", lambda dialog: dialog.accept())
                 page.locator("#reset-button").click()
                 self.assertEqual(page.locator('[data-speed="1"]').get_attribute("aria-pressed"), "true")
                 self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "true")
@@ -755,6 +756,7 @@ class GameSmokeTest(unittest.TestCase):
                 page.wait_for_function('window.playedCues.includes("crossbow")', timeout=10000)
                 self.assertIn("waveStart", page.evaluate("window.playedCues"))
 
+                page.once("dialog", lambda dialog: dialog.accept())
                 page.locator("#reset-button").click()
                 self.assertEqual(page.locator("#wave").inner_text(), "0")
                 self.assertEqual(page.locator("#coins").inner_text(), "100")

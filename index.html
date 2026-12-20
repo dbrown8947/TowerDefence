@@ -20,7 +20,7 @@
     <main class="game-shell">
       <header class="topbar">
         <div>
-          <p class="eyebrow">A tiny strategy game</p>
+          <p class="eyebrow" id="map-name">Map 1 · Grassland</p>
           <h1>Tower Defence</h1>
         </div>
         <div class="topbar-tools">
@@ -51,26 +51,6 @@
         </div>
 
         <aside class="sidebar">
-          <section class="panel selected-panel" id="selected-panel" aria-labelledby="selected-title" hidden>
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Selected defence</p>
-                <h2 id="selected-title"></h2>
-              </div>
-            </div>
-            <p class="selected-stats" id="selected-stats"></p>
-            <p class="selected-effect" id="selected-effect"></p>
-            <div class="target-control">
-              <span class="target-label" id="target-label">Target priority</span>
-              <div class="target-options" role="group" aria-labelledby="target-label">
-                <button class="target-button" type="button" data-priority="first" aria-pressed="true">First</button>
-                <button class="target-button" type="button" data-priority="last" aria-pressed="false">Last</button>
-              </div>
-            </div>
-            <div class="upgrade-options" id="upgrade-options" role="group" aria-label="Choose an upgrade"></div>
-            <button class="sell-button" id="sell-button" type="button"></button>
-          </section>
-
           <section class="panel tower-panel">
             <div class="panel-heading">
               <div>
@@ -98,32 +78,58 @@
             <p class="selection-note" id="selection-note">Trail Warden tower selected. Click the field to place it.</p>
           </section>
 
-          <section class="panel wave-panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Hold the road</p>
-                <h2 id="wave-title">Ready?</h2>
+          <div class="selected-slot">
+            <section class="panel selected-empty" id="selected-empty">
+              <p class="eyebrow">Selected defence</p>
+              <h2>No defence selected</h2>
+              <p>Select a placed defence to inspect, upgrade or sell it.</p>
+            </section>
+            <section class="panel selected-panel" id="selected-panel" aria-labelledby="selected-title" hidden>
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Selected defence</p>
+                  <h2 id="selected-title"></h2>
+                </div>
               </div>
-              <span class="wave-mark" aria-hidden="true">✦</span>
-            </div>
-            <p class="wave-copy" id="wave-copy">Enemies follow the winding trail. Hold the gate as each wave grows tougher.</p>
-            <div class="speed-control">
-              <span class="speed-label" id="speed-label">Game speed</span>
-              <div class="speed-options" role="group" aria-labelledby="speed-label">
-                <button class="speed-button selected" type="button" data-speed="1" aria-pressed="true">Slow <span>1×</span></button>
-                <button class="speed-button" type="button" data-speed="2.5" aria-pressed="false">Medium <span>2.5×</span></button>
-                <button class="speed-button" type="button" data-speed="5" aria-pressed="false">Fast <span>5×</span></button>
+              <p class="selected-stats" id="selected-stats"></p>
+              <p class="selected-effect" id="selected-effect"></p>
+              <div class="target-control">
+                <span class="target-label" id="target-label">Target priority</span>
+                <div class="target-options" role="group" aria-labelledby="target-label">
+                  <button class="target-button" type="button" data-priority="first" aria-pressed="true">First</button>
+                  <button class="target-button" type="button" data-priority="last" aria-pressed="false">Last</button>
+                </div>
               </div>
-            </div>
-            <button class="primary-button" id="wave-button" type="button">Start first wave</button>
-            <div id="move-on-option" hidden>
-              <button class="move-on-button" type="button" disabled aria-describedby="move-on-note">Move on</button>
-              <p class="move-on-note" id="move-on-note">The next map is not available yet.</p>
-            </div>
-            <button class="reset-button" id="reset-button" type="button">Reset game</button>
-          </section>
-
+              <div class="upgrade-options" id="upgrade-options" role="group" aria-label="Choose an upgrade"></div>
+              <button class="sell-button" id="sell-button" type="button"></button>
+            </section>
+          </div>
         </aside>
+
+        <section class="panel wave-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Hold the road</p>
+              <h2 id="wave-title">Ready?</h2>
+            </div>
+            <span class="wave-mark" aria-hidden="true">✦</span>
+          </div>
+          <p class="wave-copy" id="wave-copy">Enemies follow the winding trail. Hold the gate as each wave grows tougher.</p>
+          <div class="speed-control">
+            <span class="speed-label" id="speed-label">Game speed</span>
+            <div class="speed-options" role="group" aria-labelledby="speed-label">
+              <button class="speed-button selected" type="button" data-speed="1" aria-pressed="true">Slow <span>1×</span></button>
+              <button class="speed-button" type="button" data-speed="2.5" aria-pressed="false">Medium <span>2.5×</span></button>
+              <button class="speed-button" type="button" data-speed="5" aria-pressed="false">Fast <span>5×</span></button>
+            </div>
+          </div>
+          <button class="primary-button" id="wave-button" type="button">Start first wave</button>
+          <div id="move-on-option" hidden>
+            <button class="move-on-button" type="button" aria-describedby="move-on-note">Move on</button>
+            <p class="move-on-note" id="move-on-note">Start Map 2 with fresh defences and resources.</p>
+          </div>
+          <button class="reset-button" id="reset-button" type="button">Reset game</button>
+        </section>
       </section>
     </main>
   </body>

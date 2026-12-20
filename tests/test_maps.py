@@ -1,0 +1,261 @@
+import functools
+import http.server
+import threading
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+class MapsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.playwright = sync_playwright().start()
+        cls.browser = cls.playwright.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.playwright.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def open_game(self, url, width, height):
+        page = self.browser.new_page(viewport={"width": width, "height": height},
+                                     device_scale_factor=3 if width == 390 else 1)
+        page.add_init_script("""(() => {
+          let Simulation, Graphics;
+          window.testEvents = [];
+          Object.defineProperty(window, "TowerDefenceSimulation", {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+              drainEvents() {
+                const events = super.drainEvents();
+                window.testEvents.push(...events);
+                return events;
+              }
+            }; },
+            get() { return Simulation; },
+          });
+          Object.defineProperty(window, "TowerDefenceGraphics", {
+            configurable: true,
+            set(Base) { Graphics = class extends Base {
+              constructor(...args) {
+                super(...args);
+                const render = this.render;
+                this.render = state => { window.testScene = state; render(state); };
+              }
+            }; },
+            get() { return Graphics; },
+          });
+        })();""")
+        page.goto(url)
+        self.addCleanup(page.close)
+        return page
+
+    def test_map_two_route_and_placement(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        result = page.evaluate("""() => {
+          const [first, second] = TowerDefenceDefinitions.maps;
+          const sim = new TowerDefenceSimulation(second);
+          const canvas = document.createElement('canvas');
+          canvas.width = second.width;
+          canvas.height = second.height;
+          const ctx = canvas.getContext('2d');
+          const art = createMapGraphics({ctx, ...second});
+          art.setResolution(1);
+          art.drawBackground();
+          const segments = second.path.slice(1).map((end, i) => {
+            const start = second.path[i];
+            return {start, end, length: Math.hypot(end.x - start.x, end.y - start.y)};
+          });
+          let distance = 0;
+          const corners = segments.map(segment => {
+            distance += segment.length;
+            return sim.enemyPosition({distance});
+          });
+          return {
+            firstPath: first.path, secondPath: second.path, segments, corners,
+            roadColors: segments.map(({start, end}) => [...ctx.getImageData(
+              Math.min(second.width - 1, Math.max(0, Math.round((start.x + end.x) / 2))),
+              Math.round((start.y + end.y) / 2), 1, 1).data]),
+            groundColor: [...ctx.getImageData(80, 80, 1, 1).data],
+            length: sim.totalPathLength,
+            road: sim.placementError(160, 180, 'small'),
+            ground: sim.placementError(80, 80, 'small'),
+            place: sim.addTower(80, 80, 'small'),
+          };
+        }""")
+        self.assertNotEqual(result["firstPath"], result["secondPath"])
+        self.assertLess(result["secondPath"][0]["x"], 0)
+        self.assertGreater(result["secondPath"][-1]["x"], 900)
+        for segment, corner in zip(result["segments"], result["corners"]):
+            self.assertGreater(segment["length"], 0)
+            self.assertTrue(segment["start"]["x"] == segment["end"]["x"] or
+                            segment["start"]["y"] == segment["end"]["y"])
+            self.assertAlmostEqual(corner["x"], segment["end"]["x"])
+            self.assertAlmostEqual(corner["y"], segment["end"]["y"])
+        for color in result["roadColors"]:
+            self.assertGreater(color[0] - color[1], 4)
+        self.assertLess(abs(result["groundColor"][0] - result["groundColor"][1]), 10)
+        for index, first in enumerate(result["segments"]):
+            for second in result["segments"][index + 2:]:
+                a, b = first["start"], first["end"]
+                c, d = second["start"], second["end"]
+                overlaps_x = max(min(a["x"], b["x"]), min(c["x"], d["x"])) <= min(
+                    max(a["x"], b["x"]), max(c["x"], d["x"]))
+                overlaps_y = max(min(a["y"], b["y"]), min(c["y"], d["y"])) <= min(
+                    max(a["y"], b["y"]), max(c["y"], d["y"]))
+                self.assertFalse(overlaps_x and overlaps_y)
+        self.assertGreater(result["length"], 1000)
+        self.assertIn("road", result["road"])
+        self.assertIsNone(result["ground"])
+        self.assertEqual((result["place"]["x"], result["place"]["y"]), (80, 80))
+
+    def test_temporary_map_two_shortcut(self):
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            for width, height in ((1366, 768), (390, 844)):
+                with self.subTest(url=url, width=width):
+                    page = self.open_game(f"{url}?map=2", width, height)
+                    self.assertEqual(page.locator("#map-name").inner_text(), "MAP 2 · STONEHOLD")
+                    self.assertEqual(page.evaluate("""() => {
+                      const state = window.testSimulation.state;
+                      return [state.gameState, state.wave, state.coins, state.lives,
+                        state.towers.length, state.enemies.length, state.simulationSpeed];
+                    }"""), ["ready", 0, 100, 20, 0, 0, 1])
+                    self.assertTrue(page.locator("#move-on-option").is_hidden())
+                    page.locator("#sound-toggle").click()
+                    board = page.locator("#board")
+                    box = board.bounding_box()
+                    board.click(position={"x": box["width"] * 80 / 900, "y": box["height"] * 80 / 560})
+                    self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                    page.locator("#wave-button").click()
+                    self.assertEqual(page.locator("#wave").inner_text(), "1")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.locator("#reset-button").click()
+                    self.assertEqual(page.locator("#map-name").inner_text(), "MAP 2 · STONEHOLD")
+                    self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+                    self.assertEqual(page.evaluate("""() => [window.testSimulation.state.wave,
+                      window.testSimulation.state.coins, window.testSimulation.state.towers.length]"""),
+                                     [0, 100, 0])
+                    page.close()
+            for suffix in ("", "?map=1", "?map=3"):
+                with self.subTest(url=url, suffix=suffix):
+                    page = self.open_game(f"{url}{suffix}", 1366, 768)
+                    self.assertEqual(page.locator("#map-name").inner_text(), "MAP 1 · GRASSLAND")
+                    self.assertTrue(page.locator("#move-on-option").is_hidden())
+                    page.close()
+
+    def test_progression_and_fresh_map_over_file_and_http(self):
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            for width, height in ((1366, 768), (390, 844)):
+                with self.subTest(url=url, width=width):
+                    page = self.open_game(url, width, height)
+                    errors = []
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    board = page.locator("#board")
+
+                    def click_board(x, y):
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * x / 900,
+                                              "y": box["height"] * y / 560})
+
+                    page.locator("#sound-toggle").click()
+                    page.locator('[data-speed="5"]').click()
+                    click_board(160, 200)
+                    self.assertTrue(page.locator("#selected-panel").is_visible())
+                    page.evaluate("""() => {
+                      const sim = window.testSimulation;
+                      Object.assign(sim.state, {wave: 19, gameState: 'between'});
+                      document.querySelector('.move-on-button').click();
+                    }""")
+                    self.assertIn("MAP 1", page.locator("#map-name").inner_text())
+                    page.evaluate("""() => {
+                      const sim = window.testSimulation;
+                      Object.assign(sim.state, {wave: 20, gameState: 'playing', spawnRemaining: 0, enemies: []});
+                      sim.update(1 / 60);
+                    }""")
+                    page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                    self.assertTrue(page.locator(".move-on-button").is_enabled())
+                    self.assertIn("fresh", page.locator("#move-on-note").inner_text())
+                    if width == 1366:
+                        page.locator("#wave-button").click()
+                        self.assertEqual(page.locator("#wave").inner_text(), "21")
+                        self.assertIn("MAP 1", page.locator("#map-name").inner_text())
+                        page.evaluate("""() => {
+                          const sim = window.testSimulation;
+                          Object.assign(sim.state, {gameState: 'playing', spawnRemaining: 0, enemies: []});
+                          sim.update(1 / 60);
+                        }""")
+                        page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                    page.evaluate("""() => Object.assign(window.testSimulation.state, {
+                      coins: 345, lives: 3, enemies: [{distance: 100, hp: 3, maxHp: 3, level: 1, radius: 12, speed: 0,
+                        burnEffects: [{strength: 1, remaining: 1}]}],
+                      projectiles: [{x: 160, y: 200, targetX: 100, targetY: 100, type: 'small',
+                        damage: 1, life: 0.1, maxLife: 0.1}]
+                    })""")
+                    page.locator(".move-on-button").click()
+                    self.assertEqual(page.locator("#map-name").inner_text(), "MAP 2 · STONEHOLD")
+                    self.assertEqual((page.locator("#lives").inner_text(), page.locator("#coins").inner_text(),
+                                      page.locator("#wave").inner_text()), ("20", "100", "0"))
+                    self.assertEqual(page.evaluate("""() => {
+                      const state = window.testSimulation.state;
+                      return [state.gameState, state.towers.length, state.enemies.length, state.projectiles.length,
+                        state.simulationSpeed, window.testScene.selectedTower, window.TowerDefenceRules.pathLength];
+                    }"""), ["ready", 0, 0, 0, 1, None,
+                            page.evaluate("window.testSimulation.totalPathLength")])
+                    self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+                    self.assertTrue(page.locator("#selected-panel").is_hidden())
+                    self.assertTrue(page.locator("#move-on-option").is_hidden())
+                    self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "true")
+                    self.assertEqual(board.evaluate("e => [e.width, e.height]"),
+                                     [1125, 700] if width == 390 else [900, 560])
+
+                    click_board(160, 180)
+                    self.assertIn("road", page.locator("#board-message").inner_text())
+                    click_board(80, 80)
+                    self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                    self.assertEqual(page.locator("#coins").inner_text(), "70")
+                    page.locator('[data-speed="5"]').click()
+                    page.locator("#wave-button").click()
+                    self.assertEqual(page.locator("#wave").inner_text(), "1")
+                    page.wait_for_function("window.testEvents.some(event => event.name === 'towerFire')")
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.locator("#reset-button").click()
+                    self.assertIn("MAP 2", page.locator("#map-name").inner_text())
+                    self.assertEqual(page.evaluate("""() => [window.testSimulation.state.wave,
+                      window.testSimulation.state.towers.length, window.testSimulation.state.coins]"""),
+                                     [0, 0, 100])
+                    self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+                    page.set_viewport_size({"width": 1920 if width == 390 else 1440, "height": 900})
+                    click_board(80, 80)
+                    self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                    self.assertEqual(page.evaluate("""() => {
+                      const tower = window.testSimulation.state.towers[0];
+                      return [tower.x, tower.y];
+                    }"""), [80, 80])
+                    page.evaluate("""() => Object.assign(window.testSimulation.state,
+                      {wave: 20, gameState: 'between'})""")
+                    page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                    self.assertTrue(page.locator(".move-on-button").is_disabled())
+                    self.assertIn("not available", page.locator("#move-on-note").inner_text())
+                    self.assertEqual(errors, [])
+                    page.close()

@@ -5,6 +5,7 @@
   const livesDisplay = document.querySelector("#lives");
   const coinsDisplay = document.querySelector("#coins");
   const waveDisplay = document.querySelector("#wave");
+  const mapName = document.querySelector("#map-name");
   const waveTitle = document.querySelector("#wave-title");
   const waveCopy = document.querySelector("#wave-copy");
   const waveButton = document.querySelector("#wave-button");
@@ -17,7 +18,10 @@
   const announcementSubtitle = document.querySelector("#announcement-subtitle");
   const gameAnnouncer = document.querySelector("#game-announcer");
   const moveOnOption = document.querySelector("#move-on-option");
+  const moveOnButton = moveOnOption.querySelector(".move-on-button");
+  const moveOnNote = document.querySelector("#move-on-note");
   const selectionNote = document.querySelector("#selection-note");
+  const selectedEmpty = document.querySelector("#selected-empty");
   const selectedPanel = document.querySelector("#selected-panel");
   const selectedTitle = document.querySelector("#selected-title");
   const selectedStats = document.querySelector("#selected-stats");
@@ -32,12 +36,13 @@
       startingCoins, startingLives, initialEnemySpawnDelay, baseAttackInterval,
       simulationStep,
     },
-    towers, towerUpgrades, map, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
+    towers, towerUpgrades, maps, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
     enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
   } = window.TowerDefenceDefinitions;
-  const { width, height, path, grid, roadWidth, roadInnerWidth } = map;
-  canvas.width = width;
-  canvas.height = height;
+  // Temporary Map 2 review shortcut; normal play starts on Map 1.
+  let mapIndex = new URLSearchParams(window.location.search).get("map") === "2" ? 1 : 0;
+  let currentMap = maps[mapIndex];
+  let { width, height, grid } = currentMap;
   const towerList = document.querySelector(".tower-list");
   const cardTemplate = document.querySelector("#tower-card-template");
   const towerEntries = Object.entries(towers).sort(([, a], [, b]) => a.price - b.price);
@@ -57,7 +62,7 @@
     towerList.append(card);
   }
   const towerCards = [...towerList.querySelectorAll(".tower-card")];
-  const simulation = new window.TowerDefenceSimulation(map);
+  let simulation = new window.TowerDefenceSimulation(currentMap);
 
   window.TowerDefenceRules = Object.freeze({
     attackInterval: baseAttackInterval,
@@ -68,21 +73,19 @@
     enemyStatsForWave,
     firstSpawnDelay: initialEnemySpawnDelay,
     killRewardForLevel,
-    pathLength: simulation.totalPathLength,
+    get pathLength() { return simulation.totalPathLength; },
     startingCoins,
     startingLives,
   });
 
-  const graphics = new window.TowerDefenceGraphics({
-    canvas,
-    path,
-    grid,
-    roadWidth,
-    roadInnerWidth,
-    towers,
-    towerCards,
-    goblinPalette,
-  });
+  function createGraphics() {
+    canvas.width = width;
+    canvas.height = height;
+    return new window.TowerDefenceGraphics({
+      canvas, ...currentMap, towers, towerCards, goblinPalette,
+    });
+  }
+  let graphics = createGraphics();
 
   let game;
   let lastFrame = 0;
@@ -107,6 +110,7 @@
     pointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
+    mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
     setSelectedTower("small");
     setGameSpeed(1);
     render();
@@ -217,7 +221,7 @@
     const stateKey = `${game.gameState}:${game.wave}`;
     if (stateKey !== lastAnnouncedState) {
       if (game.gameState === "ready") {
-        showAnnouncement("Welcome to Tower Defence");
+        showAnnouncement(mapIndex === 0 ? "Welcome to Tower Defence" : `Map ${mapIndex + 1}: ${currentMap.name}`);
       } else if (game.gameState === "playing") {
         showAnnouncement(`Wave ${game.wave}`);
       } else if (game.gameState === "between") {
@@ -239,11 +243,16 @@
     coinsDisplay.textContent = String(game.coins);
     waveDisplay.textContent = String(game.wave);
     boardMessage.textContent = game.message;
-    moveOnOption.hidden = game.gameState !== "between" || game.wave !== 20;
+    moveOnOption.hidden = game.gameState !== "between" || game.wave < 20;
+    moveOnButton.disabled = mapIndex + 1 >= maps.length;
+    moveOnNote.textContent = moveOnButton.disabled
+      ? "The next map is not available yet."
+      : `Start Map ${mapIndex + 2} with fresh defences and resources.`;
     towerCards.forEach((card) => {
       card.classList.toggle("unaffordable", game.coins < towers[card.dataset.tower].price);
     });
     selectedPanel.hidden = !selectedPlacedTower;
+    selectedEmpty.hidden = Boolean(selectedPlacedTower);
     if (selectedPlacedTower) {
       const definition = towers[selectedPlacedTower.type];
       const options = towerUpgrades[selectedPlacedTower.type] ?? {};
@@ -346,9 +355,21 @@
     playSimulationEvents();
     updateInterface();
   });
-  resetButton.addEventListener("click", (event) => {
+  moveOnButton.addEventListener("click", (event) => {
+    if (game.gameState !== "between" || game.wave < 20 || mapIndex + 1 >= maps.length) return;
     audio.unlock(event);
+    mapIndex += 1;
+    currentMap = maps[mapIndex];
+    ({ width, height, grid } = currentMap);
+    simulation = new window.TowerDefenceSimulation(currentMap);
+    graphics = createGraphics();
     resetGame();
+  });
+  resetButton.addEventListener("click", (event) => {
+    if (window.confirm("Reset the game? All current progress will be lost.")) {
+      audio.unlock(event);
+      resetGame();
+    }
   });
   sellButton.addEventListener("click", (event) => {
     audio.unlock(event);

@@ -82,6 +82,7 @@
     },
   };
   const map = {
+    name: "Grassland",
     width: 900,
     height: 560,
     grid: 40,
@@ -100,6 +101,26 @@
       { x: 920, y: 500 },
     ],
   };
+  const maps = [
+    map,
+    {
+      ...map,
+      name: "Stonehold",
+      terrain: "stone",
+      path: [
+        { x: -18, y: 180 },
+        { x: 160, y: 180 },
+        { x: 160, y: 400 },
+        { x: 360, y: 400 },
+        { x: 360, y: 120 },
+        { x: 560, y: 120 },
+        { x: 560, y: 320 },
+        { x: 760, y: 320 },
+        { x: 760, y: 420 },
+        { x: 920, y: 420 },
+      ],
+    },
+  ];
   const goblinPalette = [
     { body: "#f2d879", armor: "#765239", helmet: "#513a2b" },
     { body: "#77b9f1", armor: "#496b84", helmet: "#547991" },
@@ -140,7 +161,7 @@
   }
 
   globalThis.TowerDefenceDefinitions = {
-    balance, towers, towerUpgrades, map, goblinPalette,
+    balance, towers, towerUpgrades, map, maps, goblinPalette,
     enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
     enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
   };

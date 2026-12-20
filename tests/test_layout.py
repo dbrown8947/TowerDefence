@@ -1,0 +1,155 @@
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class LayoutTest(unittest.TestCase):
+    def open_game(self, browser, width, height):
+        page = browser.new_page(viewport={"width": width, "height": height})
+        page.add_init_script("""(() => {
+          let Simulation;
+          Object.defineProperty(window, "TowerDefenceSimulation", {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; },
+            get() { return Simulation; },
+          });
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        return page
+
+    def test_layout_is_stable_and_content_fits(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height in ((1366, 768), (1440, 900), (1920, 1080),
+                                      (320, 844), (390, 844), (768, 1024)):
+                    with self.subTest(width=width, height=height):
+                        page = self.open_game(browser, width, height)
+                        layout = """() => {
+                          const box = selector => {
+                            const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
+                            return [x + scrollX, y + scrollY, width, height];
+                          };
+                          return [".tower-panel", ".selected-slot", ".board-wrap", ".wave-panel"]
+                            .map(box);
+                        }"""
+                        baseline = page.evaluate(layout)
+                        self.assertLess(baseline[0][1] + baseline[0][3], baseline[1][1])
+                        if width >= 1100:
+                            self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                        page.evaluate("window.testSimulation.state.coins = 10000")
+                        page.evaluate("window.testSimulation.attackSpeedMultiplier = () => 1.8")
+                        board = page.locator("#board")
+                        controls = None
+                        for tower_type in ("small", "fast", "tall", "wide", "ember"):
+                            page.locator(f'[data-tower="{tower_type}"]').click()
+                            page.evaluate("window.testSimulation.state.towers = []")
+                            box = board.bounding_box()
+                            board.click(position={"x": box["width"] * 160 / 900,
+                                                  "y": box["height"] * 200 / 560})
+                            self.assertTrue(page.locator("#selected-panel").is_visible())
+                            control_boxes = """() => [".target-control", "#sell-button"].map(selector => {
+                              const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
+                              return [x + scrollX, y + scrollY, width, height];
+                            })"""
+                            if controls is None:
+                                controls = page.evaluate(control_boxes)
+                            branches = page.locator("[data-upgrade]").evaluate_all(
+                                "buttons => buttons.map(button => button.dataset.upgrade)")
+                            for branch in [None, *branches]:
+                                page.evaluate("""branch => {
+                                  const tower = window.testSimulation.state.towers[0];
+                                  tower.upgrade = branch;
+                                }""", branch)
+                                page.wait_for_timeout(60)
+                                page.locator('[data-priority="last"]').click()
+                                self.assertEqual(page.evaluate(layout), baseline)
+                                self.assertEqual(page.evaluate(control_boxes), controls)
+                                if width >= 1100:
+                                    self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                                overflow = page.evaluate("""() => [...document.querySelectorAll(
+                                  '.panel, .panel button, .selected-stats, .selected-effect, .wave-copy'
+                                )].filter(el => el.getClientRects().length &&
+                                  (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1))
+                                  .map(el => el.outerHTML.slice(0, 120))""")
+                                self.assertEqual(overflow, [], (tower_type, branch))
+                            page.evaluate("""() => {
+                              window.testSimulation.state.towers[0].upgrade = null;
+                              window.testSimulation.state.coins = 0;
+                            }""")
+                            page.wait_for_function("""() => [...document.querySelectorAll('[data-upgrade]')]
+                              .every(button => button.disabled)""")
+                            self.assertEqual(page.evaluate(layout), baseline)
+                            page.evaluate("window.testSimulation.state.coins = 10000")
+                            page.locator(f'[data-tower="{tower_type}"]').click()
+                            page.wait_for_function("document.querySelector('#selected-panel').hidden")
+                            self.assertEqual(page.evaluate(layout), baseline)
+                        if width >= 1100:
+                            page.evaluate("""() => Object.assign(window.testSimulation.state,
+                              {gameState: 'between', wave: 20})""")
+                            page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                            self.assertEqual(page.evaluate(layout), baseline)
+                            self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                            self.assertLessEqual(page.locator("#move-on-option").bounding_box()["y"] +
+                                                 page.locator("#move-on-option").bounding_box()["height"], height)
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_reset_confirmation_preserves_or_resets_game(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height in ((1366, 768), (390, 844)):
+                    with self.subTest(width=width):
+                        page = self.open_game(browser, width, height)
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900,
+                                              "y": box["height"] * 200 / 560})
+                        page.locator('[data-priority="last"]').click()
+                        page.locator('[data-speed="5"]').click()
+                        page.locator("#sound-toggle").click()
+                        before = page.evaluate("""() => ({
+                          state: window.testSimulation.state,
+                          title: document.querySelector('#selected-title').textContent,
+                          priority: document.querySelector('[data-priority=last]').getAttribute('aria-pressed'),
+                          speed: document.querySelector('[data-speed="5"]').getAttribute('aria-pressed'),
+                          sound: document.querySelector('#sound-toggle').dataset.level
+                        })""")
+                        for action in ("cancel", "dismiss"):
+                            prompts = []
+                            def decline(dialog):
+                                prompts.append((dialog.type, dialog.message))
+                                dialog.dismiss()
+                            page.once("dialog", decline)
+                            if action == "cancel":
+                                page.locator("#reset-button").click()
+                            else:
+                                page.locator("#reset-button").focus()
+                                page.keyboard.press("Enter")
+                            self.assertEqual(prompts, [("confirm", "Reset the game? All current progress will be lost.")])
+                            self.assertEqual(page.evaluate("""() => ({
+                              state: window.testSimulation.state,
+                              title: document.querySelector('#selected-title').textContent,
+                              priority: document.querySelector('[data-priority=last]').getAttribute('aria-pressed'),
+                              speed: document.querySelector('[data-speed="5"]').getAttribute('aria-pressed'),
+                              sound: document.querySelector('#sound-toggle').dataset.level
+                            })"""), before)
+                        page.once("dialog", lambda dialog: dialog.accept())
+                        page.locator("#reset-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "100")
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 0)
+                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.locator('[data-speed="1"]').get_attribute("aria-pressed"), "true")
+                        self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
+                        page.close()
+            finally:
+                browser.close()

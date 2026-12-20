@@ -234,9 +234,23 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .metric-value { color: #f0e5d4; font: 500 10px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .tower-price { color: #f2d879; font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .tower-price span { font-size: 9px; }
-.selection-note { min-height: 27px; margin: 11px 1px 0; color: #d1b894; font-size: 10px; line-height: 1.45; }
+.selection-note { min-height: 29px; margin: 11px 1px 0; color: #d1b894; font-size: 10px; line-height: 1.45; }
 
-.selected-panel[hidden] { display: none; }
+.selected-panel[hidden], .selected-empty[hidden] { display: none; }
+.selected-empty p:last-child { margin: 12px 0 0; color: #d1bea2; font-size: 11px; line-height: 1.5; }
+.selected-panel:not([hidden]) {
+  display: grid;
+  grid-template-areas: "heading" "stats" "effect" "target" "upgrades" "sell";
+  align-content: start;
+  gap: 4px;
+}
+.selected-panel .panel-heading { grid-area: heading; margin: 0; padding-bottom: 4px; }
+.selected-stats { grid-area: stats; margin: 0; }
+.selected-effect { grid-area: effect; margin: 0; }
+.target-control { grid-area: target; }
+.upgrade-options { grid-area: upgrades; }
+.upgrade-button { align-content: start; }
+.sell-button { grid-area: sell; }
 .selected-stats, .selected-effect { color: #d1bea2; font-size: 11px; line-height: 1.5; }
 .selected-effect:empty { display: none; }
 .target-control { margin-bottom: 10px; }
@@ -342,11 +356,72 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
   font-size: 12px;
   font-weight: 700;
 }
+.move-on-button:not(:disabled) {
+  border-color: #e0b365;
+  background: linear-gradient(180deg, #d9a24e, #a96732);
+  color: #2b1c11;
+  cursor: pointer;
+}
+.move-on-button:not(:disabled):hover { filter: brightness(1.12); }
 .move-on-note { margin: 5px 0 0; color: #c1ae95; font-size: 10px; text-align: center; }
 .reset-button { margin-top: 7px; padding: 9px; background: linear-gradient(180deg, #3b2d22, #292019); color: #e0c9a8; box-shadow: inset 0 1px rgb(255 230 190 / 6%), 0 2px #18120e; }
 .reset-button:hover { border-color: #a47a48; background: linear-gradient(180deg, #4a3626, #302319); }
 .reset-button:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%); }
 
+@media (min-width: 1100px) {
+  .game-shell {
+    width: min(100%, calc((100vh - 260px) * 1.60714 + 590px));
+    padding: 8px 24px;
+  }
+  .topbar { margin-bottom: 8px; }
+  .stat, .sound-toggle { padding-top: 5px; padding-bottom: 5px; }
+  .game-layout {
+    grid-template-columns: minmax(0, 1fr) 480px;
+    grid-template-areas: "board sidebar" "wave sidebar";
+    gap: 10px 14px;
+  }
+  .board-wrap { grid-area: board; }
+  .sidebar { grid-area: sidebar; gap: 10px; }
+  .wave-panel { grid-area: wave; }
+  .sidebar .panel { padding: 10px; }
+  .tower-panel .panel-heading { margin-bottom: 6px; padding-bottom: 4px; }
+  .tower-panel .eyebrow { margin-bottom: 2px; }
+  .tower-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .tower-card { padding: 5px; gap: 5px; }
+  .tower-copy { gap: 2px; }
+  .tower-metrics { row-gap: 2px; }
+  .selection-note { min-height: 15px; margin-top: 6px; }
+  .selected-slot, .selected-empty, .selected-panel { min-height: 345px; }
+  .selected-panel:not([hidden]) {
+    grid-template-rows: 40px 20px minmax(50px, max-content) 50px minmax(95px, max-content) 38px;
+  }
+  .target-control { margin: 0; }
+  .upgrade-options { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; align-items: stretch; }
+  .wave-panel {
+    display: grid;
+    min-height: 107px;
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr) minmax(110px, .7fr) minmax(110px, .7fr);
+    grid-template-areas: "heading speed start move" "copy speed reset move";
+    gap: 5px 12px;
+    padding: 10px 12px;
+  }
+  .wave-panel .panel-heading { grid-area: heading; margin: 0; padding: 0; border: 0; }
+  .wave-copy { grid-area: copy; min-height: 0; margin: 0; }
+  .speed-control { grid-area: speed; margin: 0; }
+  .primary-button { grid-area: start; }
+  .reset-button { grid-area: reset; margin: 0; }
+  #move-on-option { grid-area: move; }
+  .move-on-button { margin-top: 0; }
+}
+
+@media (max-width: 1099px) {
+  .selected-slot, .selected-empty, .selected-panel { min-height: 450px; }
+  .selected-panel:not([hidden]) {
+    grid-template-rows: 40px minmax(34px, max-content) minmax(70px, max-content) 50px minmax(165px, max-content) 38px;
+  }
+  .target-control, .upgrade-options { margin: 0; }
+}
 
 @media (max-width: 900px) {
   .game-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }

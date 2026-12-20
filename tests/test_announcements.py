@@ -20,6 +20,7 @@ class AnnouncementTest(unittest.TestCase):
 
     def open_game(self, manual_frames=False, **options):
         page = self.browser.new_page(**options)
+        page.on("dialog", lambda dialog: dialog.accept())
         if manual_frames:
             page.add_init_script("window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };")
         page.add_init_script("""(() => {
@@ -146,7 +147,7 @@ class AnnouncementTest(unittest.TestCase):
         self.assert_announcement(page, "Level Cleared!", "Continue or move on!")
         move_on = page.get_by_role("button", name="Move on")
         self.assertTrue(move_on.is_visible())
-        self.assertTrue(move_on.is_disabled())
+        self.assertTrue(move_on.is_enabled())
         self.assertEqual(move_on.get_attribute("aria-describedby"), "move-on-note")
         cues = page.evaluate("window.testCues")
         self.assertEqual([cue for cue in cues if cue["name"] != "announcementSpin"], [
@@ -526,7 +527,7 @@ class AnnouncementTest(unittest.TestCase):
         page.wait_for_function("""() => {
           const banner = document.querySelector("#board-announcement");
           const plaque = banner.querySelector(".announcement-plaque");
-          return document.querySelector("#board").getBoundingClientRect().width > 1450 &&
+          return document.querySelector("#board").getBoundingClientRect().width > 1300 &&
             Math.abs(parseFloat(banner.style.getPropertyValue("--announcement-travel")) -
               (banner.offsetWidth + plaque.offsetWidth) / 2 - 2) < 0.01;
         }""")
@@ -558,7 +559,7 @@ class AnnouncementTest(unittest.TestCase):
         ), "3000ms")
         page.wait_for_timeout(3200)
         self.assertTrue(page.locator("#board-announcement").is_hidden())
-        self.assertTrue(page.get_by_role("button", name="Move on").is_disabled())
+        self.assertTrue(page.get_by_role("button", name="Move on").is_enabled())
         self.assertTrue(page.locator("#wave-button").is_enabled())
         page.locator("#wave-button").click()
         self.assert_announcement(page, "Wave 21")
