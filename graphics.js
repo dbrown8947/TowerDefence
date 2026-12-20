@@ -100,6 +100,7 @@
           facing: attack ? attack.angles[0] : null,
           recoil: attack && age >= 0 && age < attackDuration ? Math.sin(progress * Math.PI) : 0,
           idle: Math.sin(time / 650 + tower.x * 0.03 + tower.y * 0.04) * 0.6,
+          spin: tower.type === "fast" && tower.upgrade === "overclock" ? time / 140 : undefined,
           sway: tower.type === "ember"
             ? Math.sin(time / 800 + tower.x * 0.03 + tower.y * 0.04) * 0.65
               + Math.sin(time / 430 + tower.x * 0.02) * 0.35

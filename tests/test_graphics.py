@@ -278,6 +278,51 @@ class GraphicsTest(unittest.TestCase):
                     if upgrade == "ricochet":
                         self.assertAlmostEqual(layer["aim"][0], 0.7)
 
+    def test_gearshot_upgrade_effects_in_all_facings(self):
+        results = self.page.evaluate("""() => {
+          function measure(upgrade, angle, spin) {
+            const canvas = document.createElement('canvas'), weapon = document.createElement('canvas');
+            const spark = document.createElement('canvas');
+            canvas.width = canvas.height = weapon.width = weapon.height = spark.width = spark.height = 120;
+            const ctx = canvas.getContext('2d'), weaponCtx = weapon.getContext('2d');
+            const sparkCtx = spark.getContext('2d');
+            const fill = ctx.fill.bind(ctx);
+            let lightning = 0;
+            ctx.fill = path => {
+              if (ctx.fillStyle === '#83e5ff') {
+                lightning++;
+                sparkCtx.setTransform(ctx.getTransform());
+                sparkCtx.fillStyle = '#fff';
+                sparkCtx.fill(path);
+              }
+              if (ctx.fillStyle === '#303a38') {
+                weaponCtx.setTransform(ctx.getTransform());
+                weaponCtx.fillStyle = '#fff';
+                weaponCtx.fill(path);
+              }
+              fill(path);
+            };
+            createTowerGraphics(ctx).drawTowerArt('fast', {x: 60, y: 60, upgrade},
+              {angles: [angle], facing: angle, recoil: 0, idle: 0, spin});
+            const pixels = weaponCtx.getImageData(0, 0, 120, 120).data;
+            let area = 0;
+            for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 16) area++;
+            return {lightning, area, spark: spark.toDataURL()};
+          }
+          return [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
+            const base = measure(null, angle, 0);
+            const overclock = measure('overclock', angle, 0);
+            const otherSpark = measure('overclock', angle, 0.6);
+            const ricochet = measure('ricochet', angle, 0);
+            return {base, overclock, otherSpark, ricochet};
+          });
+        }""")
+        for result in results:
+            self.assertEqual(result["base"]["lightning"], 0)
+            self.assertEqual(result["overclock"]["lightning"], 1)
+            self.assertNotEqual(result["overclock"]["spark"], result["otherSpark"]["spark"])
+            self.assertGreater(result["ricochet"]["area"], result["base"]["area"] * 1.5)
+
     def test_gearshot_size_is_comparable_to_warden_in_all_facings(self):
         sizes = self.page.evaluate("""() => {
           function area(type, upgrade, angle) {
@@ -505,11 +550,11 @@ class GraphicsTest(unittest.TestCase):
 
     def test_ember_body_height_matches_gearshot_and_anvil(self):
         heights = self.page.evaluate("""() => {
-          function height(type, angle) {
+          function height(type, angle, upgrade = null) {
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 96;
             const ctx = canvas.getContext('2d');
-            createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48},
+            createTowerGraphics(ctx).drawTowerArt(type, {x: 48, y: 48, upgrade},
               {angles: [angle], facing: angle, recoil: 0, idle: 0, sway: 0});
             const pixels = ctx.getImageData(0, 0, 96, 96).data, ys = [];
             for (let y = 0; y < 96; y++) for (let x = 45; x <= 51; x++) {
@@ -518,12 +563,17 @@ class GraphicsTest(unittest.TestCase):
             return Math.max(...ys) - Math.min(...ys) + 1;
           }
           return [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => ({
-            gearshot: height('fast', angle), anvil: height('tall', angle), ember: height('ember', angle),
+            warden: [null, 'captain', 'trapper'].map(upgrade => height('small', angle, upgrade)),
+            gearshot: height('fast', angle),
+            anvil: height('tall', angle), ember: height('ember', angle),
           }));
         }""")
         for result in heights:
             self.assertLessEqual(abs(result["ember"] - result["gearshot"]), 4, result)
             self.assertLessEqual(abs(result["ember"] - result["anvil"]), 4, result)
+            for warden in result["warden"]:
+                self.assertLessEqual(abs(warden - result["gearshot"]), 4, result)
+                self.assertLessEqual(abs(warden - result["anvil"]), 4, result)
 
     def test_ember_spacing_with_adjacent_dwarves(self):
         worst = self.page.evaluate("""() => {
@@ -531,7 +581,7 @@ class GraphicsTest(unittest.TestCase):
           for (const [type, upgrades] of [
             ['ember', [null, 'forgefire', 'wildfire']],
             ['fast', [null, 'overclock', 'ricochet']],
-            ['tall', [null, 'crusher', 'shockwave']],
+            ['tall', [null, 'shockwave']],
           ]) for (const upgrade of upgrades) for (let direction = 0; direction < 8; direction++) {
             const angle = direction * Math.PI / 4;
             for (const recoil of [0, 1]) for (const motion of [-0.9, 0.9]) {
@@ -1074,12 +1124,39 @@ class GraphicsTest(unittest.TestCase):
             self.assertTrue(all(value > 100 for value in result["upgrades"]), result)
             self.assertTrue(all(value > 100 for value in result["swings"]), result)
 
+    def test_crusher_hammer_is_oversized_and_cache_does_not_clip(self):
+        result = self.page.evaluate("""() => {
+          function hammer(upgrade) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 120;
+            const ctx = canvas.getContext('2d'), images = [];
+            const drawImage = ctx.drawImage.bind(ctx);
+            ctx.drawImage = (image, ...args) => { images.push(image); drawImage(image, ...args); };
+            createTowerGraphics(ctx).drawTowerArt('tall', {x: 60, y: 60, upgrade},
+              {angles: [0], facing: 0, recoil: 0, idle: 0});
+            const sprite = images[1], size = sprite.width;
+            const pixels = sprite.getContext('2d').getImageData(0, 0, size, size).data;
+            let count = 0, border = 0;
+            for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+              if (pixels[(y * size + x) * 4 + 3] > 16) {
+                count++;
+                if (x < 2 || y < 2 || x >= size - 2 || y >= size - 2) border++;
+              }
+            }
+            return {count, border, size};
+          }
+          return {base: hammer(null), crusher: hammer('crusher'), shockwave: hammer('shockwave')};
+        }""")
+        self.assertGreater(result["crusher"]["count"], result["base"]["count"] * 3)
+        self.assertEqual(result["crusher"]["border"], 0)
+        self.assertEqual(result["base"]["size"], result["shockwave"]["size"])
+
     def test_anvil_variants_fit_among_existing_towers(self):
         result = self.page.evaluate("""() => {
           const shapes = {small: [], fast: [], tall: []}, sizes = {};
           for (const [type, upgrades] of [
             ['small', [null, 'captain', 'trapper']], ['fast', [null, 'overclock', 'ricochet']],
-            ['tall', [null, 'crusher', 'shockwave']],
+            ['tall', [null, 'shockwave']],
           ]) for (const upgrade of upgrades) for (let direction = 0; direction < 8; direction++) {
             const angle = direction * Math.PI / 4;
             for (const recoil of [0, 1]) for (const idle of [-0.6, 0.6]) {

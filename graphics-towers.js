@@ -78,8 +78,8 @@
       const accent = captain ? "#e0b96e" : trapper ? "#8ed9c1" : "#a97942";
 
       ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(0.48, 0.48);
+      ctx.translate(x, y + 1.3);
+      ctx.scale(0.43, 0.43);
       if (rear) drawWardenCrossbow(pose);
       drawTowerPolygon([[-21, 7], [-24, 23], [-14, 26], [-4, 24], [1, 10]], "#47352a", "#262a2b", 2.5);
       drawTowerPolygon([[5, 10], [7, 24], [19, 26], [26, 21], [21, 4]], "#47352a", "#262a2b", 2.5);
@@ -279,7 +279,7 @@
       const rear = !side && dy < 0;
       const recoil = pose.recoil ?? 0;
       const idle = pose.idle ?? 0;
-      const wheel = idle * 0.25 + recoil * 0.8;
+      const wheel = (overclock ? pose.spin ?? idle * 0.25 : idle * 0.25) + recoil * 0.8;
 
       ctx.save();
       ctx.translate(tower.x, tower.y);
@@ -294,6 +294,7 @@
         ctx.rotate(angle);
         ctx.translate(-recoil * 15, rear ? 35 : 0);
         ctx.scale(rear ? 0.72 : !side && facing != null ? 0.60 : 0.70, 1);
+        if (ricochet) ctx.scale(1.15, 1.6);
         ctx.translate(-160, -170);
         if (secondary) {
           gearshotShape("M175 143 226 141 236 146 261 146 267 150 264 157 237 157 227 160 175 159Z", "#49435b", "#262a2b", 4);
@@ -456,6 +457,20 @@
       ctx.restore();
       ctx.restore();
       if (!rear) weapon(pose.angles[0]);
+      if (overclock) {
+        ctx.save();
+        if (side < 0) {
+          ctx.translate(320, 0);
+          ctx.scale(-1, 1);
+        }
+        const sparkPhase = pose.spin == null ? idle >= 0 : Math.floor(pose.spin * 2) % 2 === 0;
+        gearshotShape(sparkPhase
+          ? "M95 50 123 56 108 77 124 80 81 119 92 89 73 87Z"
+          : "M99 48 121 58 105 77 122 83 79 117 90 89 72 84Z",
+        "#83e5ff", "#234956", 3);
+        gearshotShape("M98 59 111 61 98 79 109 83 86 106", null, "#f1ffff", 2.5);
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -521,10 +536,10 @@
           const key = `${layer}:${variant}:${direction}`;
           if (!anvilSpriteCache.has(key)) {
             const canvas = document.createElement("canvas");
-            canvas.width = canvas.height = 192;
+            canvas.width = canvas.height = layer === "hammer" && crusher ? 320 : 192;
             const spriteContext = canvas.getContext("2d");
             if (!spriteContext) throw new Error("Could not create Anvil Spire artwork canvas.");
-            spriteContext.setTransform(4, 0, 0, 4, 96, 96);
+            spriteContext.setTransform(4, 0, 0, 4, canvas.width / 2, canvas.height / 2);
             const facing = direction === -2 ? -Math.PI / 2 : direction === 2 ? Math.PI / 2
               : direction < 0 ? Math.PI : 0;
             createTowerGraphics(spriteContext, { anvilVector: true }).drawTowerArt(
@@ -535,7 +550,9 @@
           return anvilSpriteCache.get(key);
         }
         function image(layer) {
-          ctx.drawImage(sprite(layer), -24, -24, 48, 48);
+          const cached = sprite(layer);
+          const size = cached.width / 4;
+          ctx.drawImage(cached, -size / 2, -size / 2, size, size);
         }
         function rotatedHammer() {
           ctx.save();
@@ -560,6 +577,11 @@
         anvilDetail("M-8 -1.7 3 -1.7 3 1.7 -8 1.7Z", "#876441", "#1e2220", 1.3);
         anvilDetail("M-4 -1 3 -1", "none", "#c5a06a", 0.7);
         ctx.translate(1.2, -5.3);
+        if (crusher) {
+          ctx.translate(0, 4.9);
+          ctx.scale(2.35, 2.35);
+          ctx.translate(0, -4.9);
+        }
         ctx.scale(0.049, 0.049);
         drawAnvilPaths(art.hammer);
         if (crusher) drawAnvilPaths(art.crusherHammer);
