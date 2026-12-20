@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a22">
+    <title>Tower Defence Balance Simulator</title>
+    <link rel="stylesheet" href="balance-sim.css">
+    <script src="balance-sim.js" defer></script>
+  </head>
+  <body>
+    <main class="sim-shell">
+      <header class="sim-header">
+        <div>
+          <p class="eyebrow">Tower Defence utility</p>
+          <h1>Balance simulator</h1>
+          <p class="intro">Runs repeatable build plans in the actual game, rather than a second copy of its combat rules.</p>
+        </div>
+        <a href="index.html">Return to game</a>
+      </header>
+
+      <section class="panel controls" aria-labelledby="run-title">
+        <div>
+          <h2 id="run-title">Run comparison</h2>
+          <p>Every strategy runs at Fast (5×). It stops at the wave cap after a cleared wave, or earlier if the game ends.</p>
+        </div>
+        <label for="wave-cap">Wave cap
+          <input id="wave-cap" type="number" min="1" max="20" value="5">
+        </label>
+        <button id="run-button" type="button">Run all strategies</button>
+      </section>
+
+      <section class="panel" aria-labelledby="live-stats-title">
+        <h2 id="live-stats-title">Current in-game tower stats</h2>
+        <p>Read from the embedded game's tower cards; these are the values used by each run.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tower</th>
+                <th scope="col">Damage</th>
+                <th scope="col">Targets</th>
+                <th scope="col">Speed</th>
+                <th scope="col">Range</th>
+                <th scope="col">Cost</th>
+              </tr>
+            </thead>
+            <tbody id="live-stats-body"><tr><td colspan="6">Loading game values…</td></tr></tbody>
+          </table>
+        </div>
+        <h3 class="subheading">Live kill rewards</h3>
+        <p>Calculated by the same reward function used by the game. Since only levels 1–3 were specified, level 3 and higher are capped at 6 coins.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Enemy level</th><th scope="col">Coins per kill</th></tr></thead>
+            <tbody id="live-rewards-body"><tr><td colspan="2">Loading game values…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="strategies-title">
+        <h2 id="strategies-title">Strategies and assumptions</h2>
+        <p>Each plan uses fixed, on-board tile coordinates. After each cleared wave, it buys as many queued towers as it can afford in order; it saves for the next tower instead of skipping ahead. Initial purchases use the game's configured starting balance.</p>
+        <div id="strategy-list" class="strategy-list"></div>
+        <p class="projection-note"><strong>70% proxy:</strong> treat towers as delivering 70% of their nominal DPS to allow for imperfect coverage and idle time; this is a planning assumption, not a game setting. At Wave 20, the spawn window carries about 29.4 HP/s. Sixteen Tall towers provide about 33.9 effective DPS under this proxy. The game itself in the frame continues to use its normal firing rules.</p>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="results-title">
+        <div class="section-heading">
+          <div>
+            <h2 id="results-title">Results</h2>
+            <p id="run-status" role="status" aria-live="polite">Ready. Run the comparison to begin.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Strategy</th>
+                <th scope="col">Towers built</th>
+                <th scope="col">Waves cleared / reached</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">Kills</th>
+                <th scope="col">Leaks</th>
+                <th scope="col">Lives</th>
+                <th scope="col">Coins</th>
+              </tr>
+            </thead>
+            <tbody id="results-body">
+              <tr><td colspan="8">No runs yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel live-game-panel" aria-labelledby="live-game-title">
+        <h2 id="live-game-title">Live game</h2>
+        <p>The simulator controls this embedded copy of the game. It remains visible so you can follow each run.</p>
+        <iframe id="game-frame" src="index.html" title="Tower Defence game controlled by the balance simulator"></iframe>
+      </section>
+    </main>
+  </body>
+</html>
