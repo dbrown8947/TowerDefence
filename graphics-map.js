@@ -426,6 +426,46 @@
         }
       }
 
+      let detailSeed = 1713;
+      const detailRandom = () => {
+        detailSeed = (detailSeed * 1664525 + 1013904223) >>> 0;
+        return detailSeed / 4294967296;
+      };
+      for (let i = 0; i < 720; i += 1) {
+        const x = detailRandom() * width;
+        const y = detailRandom() * height;
+        const size = 2.5 + detailRandom() * 2.5;
+        mapCtx.strokeStyle = i % 3 === 0 ? "rgba(186, 194, 125, .52)" : "rgba(35, 75, 47, .55)";
+        mapCtx.lineWidth = 0.9;
+        mapCtx.beginPath();
+        mapCtx.moveTo(x - size * 0.5, y - size * 0.65);
+        mapCtx.lineTo(x, y);
+        mapCtx.lineTo(x + size * 0.55, y - size * 0.8);
+        mapCtx.stroke();
+      }
+
+      for (let i = 0; i < 105; i += 1) {
+        const x = detailRandom() * width;
+        const y = detailRandom() * height;
+        const size = 5 + detailRandom() * 4;
+        const lean = (detailRandom() - 0.5) * 2;
+        mapCtx.strokeStyle = "rgba(35, 69, 43, .8)";
+        mapCtx.lineWidth = 1.8;
+        mapCtx.beginPath();
+        mapCtx.moveTo(x - size * 0.7, y - size * 0.55);
+        mapCtx.quadraticCurveTo(x - size * 0.35, y - size * 0.55, x, y);
+        mapCtx.quadraticCurveTo(x + lean, y - size * 0.7, x + lean + size * 0.2, y - size);
+        mapCtx.moveTo(x, y);
+        mapCtx.quadraticCurveTo(x + size * 0.4, y - size * 0.6, x + size * 0.75, y - size * 0.65);
+        mapCtx.stroke();
+        mapCtx.strokeStyle = "rgba(182, 191, 118, .75)";
+        mapCtx.lineWidth = 0.8;
+        mapCtx.beginPath();
+        mapCtx.moveTo(x + 1, y - 1);
+        mapCtx.lineTo(x + size * 0.4, y - size * 0.65);
+        mapCtx.stroke();
+      }
+
       for (const [x, y, scale] of [[125, 410, 0.7], [600, 275, 1], [840, 330, 0.7]]) {
         mapCtx.save();
         mapCtx.translate(x, y);
@@ -462,10 +502,11 @@
         mapCtx.restore();
       }
 
-      for (let i = 0; i < 35; i += 1) {
-        const x = random() * width;
-        const y = random() * height;
-        const size = 4 + random() * 3.5;
+      for (let i = 0; i < 55; i += 1) {
+        const stoneRandom = i < 35 ? random : detailRandom;
+        const x = stoneRandom() * width;
+        const y = stoneRandom() * height;
+        const size = 5 + stoneRandom() * 4.5;
         mapCtx.save();
         mapCtx.translate(x, y);
         mapCtx.scale(size / 8, size / 8);
@@ -493,6 +534,12 @@
         mapCtx.lineTo(5, -3);
         mapCtx.strokeStyle = "#d4c8a9";
         mapCtx.lineWidth = 0.8;
+        mapCtx.stroke();
+        mapCtx.strokeStyle = "rgba(233, 220, 187, .75)";
+        mapCtx.beginPath();
+        mapCtx.moveTo(-2, -4);
+        mapCtx.lineTo(-1, -2);
+        mapCtx.lineTo(3, -1);
         mapCtx.stroke();
         mapCtx.restore();
       }
@@ -727,17 +774,17 @@
         }
         for (let distance = 8; distance < length - 4; distance += terrain ? 13 : 7) {
           const along = distance + (random() - 0.5) * 7;
-          const across = (random() - 0.5) * roadInnerWidth * 0.72;
+          const across = (random() - 0.5) * roadInnerWidth * (terrain ? 0.72 : 0.85);
           const x = start.x + dx * along / length + normalX * across;
           const y = start.y + dy * along / length + normalY * across;
           const size = 2 + Math.floor(random() * 3);
-          mapCtx.globalAlpha = 0.22 + random() * 0.24;
+          mapCtx.globalAlpha = terrain ? 0.22 + random() * 0.24 : 0.32 + random() * 0.3;
           mapCtx.fillStyle = dirtTones[Math.floor(random() * dirtTones.length)];
           if (terrain) {
             mapCtx.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, size, size);
           } else {
             mapCtx.strokeStyle = mapCtx.fillStyle;
-            mapCtx.lineWidth = 0.9;
+            mapCtx.lineWidth = 1.1;
             mapCtx.beginPath();
             mapCtx.moveTo(x, y);
             mapCtx.lineTo(x + dx * size / length, y + dy * size / length);

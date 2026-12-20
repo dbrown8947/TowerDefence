@@ -68,6 +68,33 @@ class MapsTest(unittest.TestCase):
         self.addCleanup(page.close)
         return page
 
+    def test_grassland_details_are_visible_deterministic_and_buildable(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
+        result = page.evaluate("""() => {
+          const map = TowerDefenceDefinitions.maps[0];
+          const canvas = document.createElement('canvas');
+          canvas.width = map.width; canvas.height = map.height;
+          const ctx = canvas.getContext('2d');
+          const artwork = createMapGraphics({ctx, ...map});
+          artwork.setResolution(1); artwork.drawBackground();
+          const initial = canvas.toDataURL();
+          const pixels = ctx.getImageData(270, 42, 145, 110).data;
+          let dark = 0, light = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] < 70 && pixels[i + 1] < 100) dark++;
+            if (pixels[i] > 130 && pixels[i + 1] > 130) light++;
+          }
+          artwork.setResolution(2); artwork.setResolution(1); artwork.drawBackground();
+          return {
+            stable: canvas.toDataURL() === initial, dark, light,
+            placement: new TowerDefenceSimulation(map).placementError(320, 80, 'small'),
+          };
+        }""")
+        self.assertTrue(result["stable"])
+        self.assertGreater(result["dark"], 120)
+        self.assertGreater(result["light"], 60)
+        self.assertIsNone(result["placement"])
+
     def test_map_two_route_and_placement(self):
         page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
         result = page.evaluate("""() => {
