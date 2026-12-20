@@ -691,7 +691,7 @@
         furnaceSpriteCache.set(variant, canvas);
       }
 
-      const mounts = fourfold ? [[-5.5, 1.5], [5.5, 1.5], [-6.5, -1.3], [6.5, -1.3]]
+      const mounts = fourfold ? [[-6.5, 3], [6.5, 3], [-6.5, -3.2], [6.5, -3.2]]
         : [[-5.5, 1.5], [5.5, 1.5]];
       const angles = mounts.map((_, index) => pose.angles[index] ?? pose.angles[0] ?? 0);
       function weapon(index, behindOverlay = false) {
@@ -700,22 +700,23 @@
         ctx.translate(x, y);
         if (behindOverlay) {
           ctx.beginPath();
-          ctx.arc(0, 0, index >= 2 ? 2 : 2.5, 0, Math.PI * 2);
+          ctx.arc(0, 0, fourfold ? 3.1 : explosive ? 3 : 2.5, 0, Math.PI * 2);
           ctx.clip();
           const cosine = Math.cos(angles[index]), sine = Math.sin(angles[index]);
           ctx.transform(cosine, sine, -sine, cosine, 0, 0);
         } else ctx.rotate(angles[index]);
         ctx.translate(index < pose.angles.length ? -(pose.recoil ?? 0) * 1.2 : 0, 0);
-        ctx.scale(explosive ? 0.125 : index >= 2 ? 0.08 : 0.1,
-          explosive ? 0.125 : index >= 2 ? 0.08 : 0.1);
+        const scale = fourfold ? 0.11 : explosive ? 0.145 : 0.1;
+        ctx.scale(scale, scale);
         drawTowerPolygon([[-15, 2], [-10, -10], [3, -13], [12, -6], [28, -7],
           [32, -3], [32, 4], [12, 6], [6, 12], [-7, 12]], "#202c29", "#111d1b", 4);
         drawTowerPolygon([[0, -8], [13, -5], [25, -5], [25, 3], [12, 3],
           [5, 8], [-4, 8]], "#895834", "#d1ab70", 1.5);
-        drawTowerPolygon([[25, -8], [34, -8], [34, 6], [25, 6]], "#34413b", "#c09a5e", 2);
+        drawTowerPolygon([[25, -8], [34, -8], [34, 6], [25, 6]], "#34413b",
+          fourfold ? "#8ecab2" : explosive ? "#e59a62" : "#c09a5e", 2);
         ctx.beginPath();
         ctx.arc(0, 0, 5, 0, Math.PI * 2);
-        ctx.fillStyle = "#8a7651";
+        ctx.fillStyle = fourfold ? "#8bc4a7" : explosive ? "#d28a55" : "#8a7651";
         ctx.fill();
         ctx.strokeStyle = "#202c29";
         ctx.lineWidth = 3;
@@ -727,11 +728,51 @@
       ctx.translate(tower.x, tower.y);
       mounts.forEach((_, index) => { if (Math.sin(angles[index]) < -0.001) weapon(index); });
       ctx.drawImage(furnaceSpriteCache.get(variant), -24, -24, 48, 48);
+      if (fourfold) {
+        drawTowerPolygon([[-3.8, -11.2], [-3, -14.5], [-1.4, -12.4], [0, -14],
+          [1.4, -12.4], [3, -14.5], [3.8, -11.2], [0, -9.5]], "#506e59", "#202e29", 0.8);
+        ctx.strokeStyle = "#9bcbb0";
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-2.8, -13.3); ctx.lineTo(-1.3, -11.5); ctx.lineTo(0, -12.7);
+        ctx.lineTo(1.3, -11.5); ctx.lineTo(2.8, -13.3);
+        ctx.stroke();
+        mounts.forEach(([x, y]) => {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.9, 0, Math.PI * 2);
+          ctx.fillStyle = "#273b32";
+          ctx.fill();
+          ctx.strokeStyle = "#a3d8bd";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+      } else if (explosive) {
+        [-1, 1].forEach(side => {
+          drawTowerPolygon([[side * 10, -9.5], [side * 12.5, -11.2], [side * 14.8, -7],
+            [side * 14.2, 0.2], [side * 12.5, 2.1], [side * 10.1, 0.4]],
+          "#4b3027", "#201c19", 0.9);
+          ctx.strokeStyle = "#e2935b";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(side * 11.2, -7.5); ctx.lineTo(side * 13.7, -8.2);
+          ctx.moveTo(side * 11.1, -3.6); ctx.lineTo(side * 13.5, -4.4);
+          ctx.moveTo(side * 11.1, 0); ctx.lineTo(side * 13.2, -0.8);
+          ctx.stroke();
+        });
+      }
       ctx.fillStyle = `rgba(255, 192, 98, ${0.1 + (Math.sin((pose.idle ?? 0) * 3) + 1) * 0.06})`;
       ctx.fillRect(-6.1, -3.6, 1, 1.2);
       ctx.fillRect(5.1, -3.6, 1, 1.2);
       mounts.forEach((_, index) => { if (Math.sin(angles[index]) < -0.001) weapon(index, true); });
       mounts.forEach((_, index) => { if (Math.sin(angles[index]) >= -0.001) weapon(index); });
+      if (fourfold) {
+        mounts.forEach(([x, y]) => {
+          ctx.fillStyle = "#b5e1c4";
+          ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4);
+          ctx.fillStyle = "#283a30";
+          ctx.fillRect(x - 0.25, y - 0.25, 0.5, 0.5);
+        });
+      }
       ctx.restore();
     }
 

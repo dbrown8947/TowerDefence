@@ -1096,6 +1096,36 @@ class GraphicsTest(unittest.TestCase):
         for direction in zip(*samples):
             self.assertEqual(len(set(direction)), 3)
 
+    def test_furnace_upgrade_markers_are_visible_at_board_resolution(self):
+        counts = self.page.evaluate("""() => ['fourfold', 'explosive'].map(upgrade =>
+          [0, Math.PI / 2, Math.PI, -Math.PI / 2].flatMap(angle => [0, 1].map(recoil => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            createTowerGraphics(ctx).drawTowerArt('wide', {x: 32, y: 32, upgrade},
+              {angles: [angle, angle, angle, angle], recoil, idle: 0});
+            const pixels = ctx.getImageData(0, 0, 64, 64).data;
+            function count(left, top, right, bottom, matches) {
+              let found = 0;
+              for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+                const i = (y * 64 + x) * 4;
+                if (matches(...pixels.slice(i, i + 4))) found++;
+              }
+              return found;
+            }
+            if (upgrade === 'fourfold') {
+              return [[25.5, 35], [38.5, 35], [25.5, 28.8], [38.5, 28.8]].map(([x, y]) =>
+                count(Math.floor(x - 2), Math.floor(y - 2), Math.ceil(x + 2), Math.ceil(y + 2),
+                  (r, g, b, a) => g > r * 1.1 && g > b * 1.05 && a > 180));
+            }
+            return [[17, 19, 23, 35], [41, 19, 47, 35]].map(box =>
+              count(...box, (r, g, b, a) => r > 130 && r > g * 1.35 && g > b * 1.15 && a > 180));
+          })));
+        """)
+        for variant in counts:
+            for direction in variant:
+                self.assertTrue(all(count >= 6 for count in direction), direction)
+
     def test_upgrades_and_slow_have_distinct_visual_cues(self):
         result = self.page.evaluate("""() => {
           const tower = {x: 400, y: 200, type: "small"};
