@@ -6,6 +6,19 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 
+CAPTURE_SIMULATION = """(() => {
+  let Simulation;
+  Object.defineProperty(window, "TowerDefenceSimulation", {
+    configurable: true,
+    set(Base) {
+      Simulation = class extends Base {
+        constructor(...args) { super(...args); window.testSimulation = this; }
+      };
+    },
+    get() { return Simulation; },
+  });
+})();"""
+
 
 class GameSmokeTest(unittest.TestCase):
     def test_grassland_warden_places_and_fires_on_desktop_and_mobile(self):
@@ -15,16 +28,7 @@ class GameSmokeTest(unittest.TestCase):
                 for width, upgrade in ((1440, "captain"), (390, "trapper")):
                     with self.subTest(width=width, upgrade=upgrade):
                         page = browser.new_page(viewport={"width": width, "height": 900})
-                        page.add_init_script("""(() => {
-                          let Simulation;
-                          Object.defineProperty(window, 'TowerDefenceSimulation', {
-                            configurable: true,
-                            set(Base) { Simulation = class extends Base {
-                              constructor(...args) { super(...args); window.testSimulation = this; }
-                            }; },
-                            get() { return Simulation; },
-                          });
-                        })();""")
+                        page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
                         page.locator("#cutscene-skip").click()
                         board = page.locator("#board")
@@ -171,18 +175,7 @@ class GameSmokeTest(unittest.TestCase):
                 for width, branch in [(1440, "fourfold"), (390, "explosive")]:
                     with self.subTest(width=width, branch=branch):
                         page = browser.new_page(viewport={"width": width, "height": 900})
-                        page.add_init_script("""(() => {
-                          let Simulation;
-                          Object.defineProperty(window, "TowerDefenceSimulation", {
-                            configurable: true,
-                            set(Base) {
-                              Simulation = class extends Base {
-                                constructor(...args) { super(...args); window.testSimulation = this; }
-                              };
-                            },
-                            get() { return Simulation; },
-                          });
-                        })();""")
+                        page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
                         page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.evaluate("window.testSimulation.state.coins = 200")
@@ -224,18 +217,7 @@ class GameSmokeTest(unittest.TestCase):
                 for width, branch in [(1440, "crusher"), (390, "shockwave")]:
                     with self.subTest(width=width, branch=branch):
                         page = browser.new_page(viewport={"width": width, "height": 900})
-                        page.add_init_script("""(() => {
-                          let Simulation;
-                          Object.defineProperty(window, "TowerDefenceSimulation", {
-                            configurable: true,
-                            set(Base) {
-                              Simulation = class extends Base {
-                                constructor(...args) { super(...args); window.testSimulation = this; }
-                              };
-                            },
-                            get() { return Simulation; },
-                          });
-                        })();""")
+                        page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
                         page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.locator('[data-tower="tall"]').click()
@@ -277,18 +259,7 @@ class GameSmokeTest(unittest.TestCase):
                 for width, branch in [(1440, "overclock"), (390, "ricochet")]:
                     with self.subTest(width=width, branch=branch):
                         page = browser.new_page(viewport={"width": width, "height": 900})
-                        page.add_init_script("""(() => {
-                          let Simulation;
-                          Object.defineProperty(window, "TowerDefenceSimulation", {
-                            configurable: true,
-                            set(Base) {
-                              Simulation = class extends Base {
-                                constructor(...args) { super(...args); window.testSimulation = this; }
-                              };
-                            },
-                            get() { return Simulation; },
-                          });
-                        })();""")
+                        page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
                         page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.locator('[data-tower="fast"]').click()
@@ -337,16 +308,7 @@ class GameSmokeTest(unittest.TestCase):
                 for width, branch in ((1440, "overclock"), (390, "ricochet")):
                     with self.subTest(width=width, branch=branch):
                         page = browser.new_page(viewport={"width": width, "height": 900})
-                        page.add_init_script("""(() => {
-                          let Simulation;
-                          Object.defineProperty(window, 'TowerDefenceSimulation', {
-                            configurable: true,
-                            set(Base) { Simulation = class extends Base {
-                              constructor(...args) { super(...args); window.testSimulation = this; }
-                            }; },
-                            get() { return Simulation; },
-                          });
-                        })();""")
+                        page.add_init_script(CAPTURE_SIMULATION)
                         errors = []
                         page.on("pageerror", lambda error: errors.append(str(error)))
                         page.goto((ROOT / "index.html").as_uri())
@@ -418,18 +380,7 @@ class GameSmokeTest(unittest.TestCase):
                 for width in (1440, 390):
                     with self.subTest(width=width):
                         page = browser.new_page(viewport={"width": width, "height": 900})
-                        page.add_init_script("""(() => {
-                          let Simulation;
-                          Object.defineProperty(window, "TowerDefenceSimulation", {
-                            configurable: true,
-                            set(Base) {
-                              Simulation = class extends Base {
-                                constructor(...args) { super(...args); window.testSimulation = this; }
-                              };
-                            },
-                            get() { return Simulation; },
-                          });
-                        })();""")
+                        page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
                         page.evaluate("document.querySelector('#cutscene-skip').click()")
                         page.evaluate("window.testSimulation.state.coins = 1000")

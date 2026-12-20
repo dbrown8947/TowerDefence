@@ -838,47 +838,31 @@ class GraphicsTest(unittest.TestCase):
         for value in result.values():
             self.assertGreater(value, 500)
 
-    def test_gearshot_upgrades_have_distinct_colors_and_stable_portrait(self):
-        result = self.page.evaluate("""() => {
-          const tower = {x: 400, y: 200, type: "fast"};
-          const portrait = portraits[1].toDataURL();
-          const samples = [null, "overclock", "ricochet"].map(upgrade => {
-            tower.upgrade = upgrade;
-            drawScene([tower], [], 1000);
-            return pixels(380, 180, 40, 35);
-          });
-          return {
-            overclock: difference(samples[0], samples[1]),
-            ricochet: difference(samples[0], samples[2]),
-            branches: difference(samples[1], samples[2]),
-            portraitStable: portraits[1].toDataURL() === portrait,
-          };
-        }""")
-        self.assertTrue(result["portraitStable"])
-        self.assertGreater(result["overclock"], 500)
-        self.assertGreater(result["ricochet"], 500)
-        self.assertGreater(result["branches"], 500)
-
-    def test_anvil_upgrades_have_distinct_colors_and_stable_portrait(self):
-        result = self.page.evaluate("""() => {
-          const tower = {x: 400, y: 200, type: "tall"};
-          const portrait = portraits[2].toDataURL();
-          const samples = [null, "crusher", "shockwave"].map(upgrade => {
-            tower.upgrade = upgrade;
-            drawScene([tower], [], 1000);
-            return pixels(380, 180, 40, 35);
-          });
-          return {
-            crusher: difference(samples[0], samples[1]),
-            shockwave: difference(samples[0], samples[2]),
-            branches: difference(samples[1], samples[2]),
-            portraitStable: portraits[2].toDataURL() === portrait,
-          };
-        }""")
-        self.assertTrue(result["portraitStable"])
-        self.assertGreater(result["crusher"], 500)
-        self.assertGreater(result["shockwave"], 500)
-        self.assertGreater(result["branches"], 500)
+    def test_tower_upgrades_have_distinct_colors_and_stable_portraits(self):
+        cases = (
+            ("fast", 1, "overclock", "ricochet"),
+            ("tall", 2, "crusher", "shockwave"),
+            ("wide", 3, "fourfold", "explosive"),
+        )
+        for case in cases:
+            with self.subTest(tower=case[0]):
+                result = self.page.evaluate("""([type, portraitIndex, first, second]) => {
+                  const tower = {x: 400, y: 200, type};
+                  const portrait = portraits[portraitIndex].toDataURL();
+                  const samples = [null, first, second].map(upgrade => {
+                    tower.upgrade = upgrade;
+                    drawScene([tower], [], 1000);
+                    return pixels(380, 180, 40, 35);
+                  });
+                  return {
+                    differences: [difference(samples[0], samples[1]),
+                      difference(samples[0], samples[2]), difference(samples[1], samples[2])],
+                    portraitStable: portraits[portraitIndex].toDataURL() === portrait,
+                  };
+                }""", case)
+                self.assertTrue(result["portraitStable"])
+                for difference in result["differences"]:
+                    self.assertGreater(difference, 500)
 
     def test_anvil_has_boots_but_no_stone_platform_in_any_view(self):
         results = self.page.evaluate("""() => {
@@ -979,27 +963,6 @@ class GraphicsTest(unittest.TestCase):
         for anvil, warden in zip(result["sizes"]["tall"], result["sizes"]["small"]):
             self.assertGreaterEqual(anvil / warden, 0.65, result)
         self.assertLessEqual(result["anvil"]["max"], result["warden"]["max"], result)
-
-    def test_twin_furnace_upgrades_have_distinct_colors_and_stable_portrait(self):
-        result = self.page.evaluate("""() => {
-          const tower = {x: 400, y: 200, type: "wide"};
-          const portrait = portraits[3].toDataURL();
-          const samples = [null, "fourfold", "explosive"].map(upgrade => {
-            tower.upgrade = upgrade;
-            drawScene([tower], [], 1000);
-            return pixels(380, 180, 40, 35);
-          });
-          return {
-            fourfold: difference(samples[0], samples[1]),
-            explosive: difference(samples[0], samples[2]),
-            branches: difference(samples[1], samples[2]),
-            portraitStable: portraits[3].toDataURL() === portrait,
-          };
-        }""")
-        self.assertTrue(result["portraitStable"])
-        self.assertGreater(result["fourfold"], 500)
-        self.assertGreater(result["explosive"], 500)
-        self.assertGreater(result["branches"], 500)
 
     def test_explosive_blasts_preserve_primary_aim_and_show_each_hit(self):
         result = self.page.evaluate("""() => {
