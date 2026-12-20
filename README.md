@@ -4,6 +4,8 @@ This repository is an AI experiment: a small browser-based tower-defence game. O
 
 Choose a defence, place it off the road, and start each wave. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
 
+Use the Sound button to cycle game audio through 100%, 50%, and 0%. Sounds are synthesized locally and begin after a browser-approved interaction; the sound level remains in effect when the game is reset.
+
 Clearing Wave 20 completes the level; you can continue with Wave 21. Moving on is disabled until another map is available.
 
 Goblin colors change for each level through level 11, the highest level reached by Wave 20; levels beyond that cycle the palette.

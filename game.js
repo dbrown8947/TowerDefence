@@ -9,6 +9,7 @@
   const waveCopy = document.querySelector("#wave-copy");
   const waveButton = document.querySelector("#wave-button");
   const resetButton = document.querySelector("#reset-button");
+  const soundToggle = document.querySelector("#sound-toggle");
   const boardMessage = document.querySelector("#board-message");
   const announcement = document.querySelector("#board-announcement");
   const announcementPlaque = announcement.querySelector(".announcement-plaque");
@@ -123,7 +124,10 @@
   }
 
   function playSimulationEvents() {
-    simulation.drainEvents().forEach(({ name, delay }) => audio.play(name, delay));
+    simulation.drainEvents().forEach(({ name, delay, towerType }) => {
+      if (name === "towerFire") audio.playTower(towerType);
+      else audio.play(name, delay);
+    });
   }
 
   function updateAnnouncementTravel() {
@@ -145,7 +149,9 @@
     updateAnnouncementTravel();
     announcement.classList.add("is-visible");
     audio.play("announcementSpin");
-    announcementExitSoundTimer = setTimeout(() => audio.play("announcementSpin"), duration * 0.82);
+    if (audio.level !== 0) {
+      announcementExitSoundTimer = setTimeout(() => audio.play("announcementSpin"), duration * 0.82);
+    }
     announcementTimer = setTimeout(() => {
       announcement.hidden = true;
       announcement.classList.remove("is-visible");
@@ -273,6 +279,16 @@
   resetButton.addEventListener("click", (event) => {
     audio.unlock(event);
     resetGame();
+  });
+  soundToggle.addEventListener("click", (event) => {
+    const level = audio.level === 1 ? 0.5 : audio.level === 0.5 ? 0 : 1;
+    audio.setLevel(level);
+    if (level === 0) clearTimeout(announcementExitSoundTimer);
+    else audio.unlock(event);
+    const percentage = `${level * 100}%`;
+    soundToggle.querySelector(".sound-level").textContent = percentage;
+    soundToggle.setAttribute("aria-label", `Sound: ${percentage}`);
+    soundToggle.dataset.level = level;
   });
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });

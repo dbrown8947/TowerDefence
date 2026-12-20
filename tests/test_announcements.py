@@ -137,6 +137,7 @@ class AnnouncementTest(unittest.TestCase):
         self.assert_announcement(page, "25 Waves Cleared!")
         page.evaluate("""() => {
           const sim = window.testSimulation;
+          window.testCues = [];
           Object.assign(sim.state, {
             gameState: "playing", lives: 1, spawnRemaining: 0,
             enemies: [{id: "leak", level: 1, hp: 4, maxHp: 4, speed: 0,
@@ -145,6 +146,8 @@ class AnnouncementTest(unittest.TestCase):
           sim.update(1 / 60);
         }""")
         self.assert_announcement(page, "Game Over")
+        page.wait_for_function("window.testCues.some(cue => cue.name === 'gameOver')")
+        self.assertNotIn("waveEnd", [cue["name"] for cue in page.evaluate("window.testCues")])
         self.assertTrue(page.locator("#wave-button").is_disabled())
         page.locator("#reset-button").click()
         self.assert_announcement(page, "Welcome to Tower Defence")
@@ -154,6 +157,28 @@ class AnnouncementTest(unittest.TestCase):
             "Level Cleared! Continue or move on!", "Wave 21",
             "25 Waves Cleared!", "Game Over", "Welcome to Tower Defence",
         ])
+        self.assertEqual(errors, [])
+
+    def test_tower_combat_dispatches_each_sound(self):
+        page = self.open_game()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.locator("#wave-button").click()
+        page.evaluate("""() => {
+          const sim = window.testSimulation;
+          window.testCues = [];
+          Object.assign(sim.state, {
+            gameState: "playing", spawnRemaining: 0,
+            towers: ["small", "fast", "tall", "wide"]
+              .map(type => ({type, x: 160, y: 200, cooldown: 0})),
+            enemies: [{id: "target", level: 1, hp: 100, maxHp: 100,
+                       speed: 0, radius: 12, distance: 180}],
+          });
+          sim.update(1 / 60);
+        }""")
+        page.wait_for_function("""() => ["crossbow", "rivet", "hammer", "furnace"]
+          .every(name => window.testCues.some(cue => cue.name === name))""")
+        self.assertFalse(page.evaluate("window.testAudio.unavailable"))
         self.assertEqual(errors, [])
 
     def test_mobile_reduced_motion_and_nonblocking_board(self):
@@ -185,21 +210,28 @@ class AnnouncementTest(unittest.TestCase):
                   const banner = document.querySelector("#board-announcement");
                   const plaque = document.querySelector(".announcement-plaque");
                   const animation = banner.getAnimations()[0];
+                  const spin = plaque.getAnimations()[0];
                   animation.pause();
+                  spin.pause();
                   const boardRect = board.getBoundingClientRect();
                   const sample = (time) => {
                     animation.currentTime = time;
+                    spin.currentTime = time;
                     const rect = plaque.getBoundingClientRect();
                     return {left: rect.left, right: rect.right,
+                            center: (rect.left + rect.right) / 2,
+                            rotation: new DOMMatrixReadOnly(getComputedStyle(plaque).transform).b,
                             documentWidth: document.documentElement.scrollWidth};
                   };
                   const result = {
                     boardLeft: boardRect.left, boardRight: boardRect.right,
                     viewportWidth: document.documentElement.clientWidth,
-                    start: sample(0), hold: sample(900), end: sample(2700),
+                    start: sample(0), entry: sample(200), hold: sample(900),
+                    holdEnd: sample(2100), exit: sample(2500), end: sample(2700),
                     duration: animation.effect.getTiming().duration,
                   };
                   animation.play();
+                  spin.play();
                   return result;
                 }""")
                 self.assertEqual(positions["duration"], 2700)
@@ -207,7 +239,19 @@ class AnnouncementTest(unittest.TestCase):
                 self.assertGreaterEqual(positions["end"]["left"], positions["boardRight"] - 2)
                 self.assertGreater(positions["hold"]["left"], positions["boardLeft"])
                 self.assertLess(positions["hold"]["right"], positions["boardRight"])
-                for phase in ("start", "hold", "end"):
+                self.assertAlmostEqual(
+                    positions["hold"]["center"], (positions["boardLeft"] + positions["boardRight"]) / 2, delta=1,
+                )
+                self.assertAlmostEqual(positions["hold"]["center"], positions["holdEnd"]["center"], delta=0.1)
+                self.assertLess(positions["start"]["center"], positions["entry"]["center"])
+                self.assertLess(positions["entry"]["center"], positions["hold"]["center"])
+                self.assertLess(positions["hold"]["center"], positions["exit"]["center"])
+                self.assertLess(positions["exit"]["center"], positions["end"]["center"])
+                self.assertGreater(abs(positions["entry"]["rotation"]), 0.3)
+                self.assertGreater(abs(positions["exit"]["rotation"]), 0.3)
+                self.assertAlmostEqual(positions["hold"]["rotation"], 0, delta=0.01)
+                self.assertAlmostEqual(positions["holdEnd"]["rotation"], 0, delta=0.01)
+                for phase in ("start", "entry", "hold", "holdEnd", "exit", "end"):
                     self.assertLessEqual(positions[phase]["documentWidth"], positions["viewportWidth"])
 
                 page.locator("#wave-button").click()
@@ -311,6 +355,67 @@ class AnnouncementTest(unittest.TestCase):
         self.assertLess(times[2] - times[1], 2600)
         page.wait_for_function("window.testAudio.spinSources.size === 0")
         self.assertFalse(page.evaluate("window.testAudio.unavailable"))
+        self.assertEqual(errors, [])
+
+    def test_sound_button_layout_and_keyboard_at_desktop_and_mobile_widths(self):
+        for width in (320, 1280):
+            with self.subTest(width=width):
+                page = self.open_game(viewport={"width": width, "height": 844})
+                self.assertEqual(page.get_by_role("button", name="Sound: 100%").count(), 1)
+                sound = page.locator("#sound-toggle")
+                sound.focus()
+                page.keyboard.press("Space")
+                self.assertEqual(sound.get_attribute("aria-label"), "Sound: 50%")
+                self.assertEqual(sound.inner_text(), "Sound\n50%")
+                self.assertEqual(
+                    page.evaluate("document.documentElement.scrollWidth"),
+                    page.evaluate("document.documentElement.clientWidth"),
+                )
+                self.assertTrue(sound.is_visible())
+
+    def test_sound_levels_cycle_cancel_cues_and_persist_through_reset(self):
+        page = self.open_game(viewport={"width": 390, "height": 844})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        sound = page.locator("#sound-toggle")
+        self.assertEqual(sound.get_attribute("aria-label"), "Sound: 100%")
+        self.assertEqual(sound.inner_text(), "Sound\n100%")
+        self.assertIsNone(sound.get_attribute("aria-pressed"))
+        sound.click()
+        self.assertEqual(sound.get_attribute("aria-label"), "Sound: 50%")
+        self.assertEqual(sound.inner_text(), "Sound\n50%")
+        page.wait_for_function("window.testAudio.context && window.testAudio.context.state === 'running'")
+        page.locator("#reset-button").click()
+        self.assertEqual(sound.inner_text(), "Sound\n50%")
+        sound.click()
+        self.assertEqual(sound.get_attribute("aria-label"), "Sound: 0%")
+        self.assertEqual(sound.inner_text(), "Sound\n0%")
+        page.locator("#wave-button").click()
+        self.assertEqual(page.evaluate("window.testAudio.sources.size"), 0)
+        page.locator("#reset-button").click()
+        self.assertEqual(sound.inner_text(), "Sound\n0%")
+        sound.click()
+        page.wait_for_function("window.testAudio.context && window.testAudio.context.state === 'running'")
+        self.assertEqual(sound.get_attribute("aria-label"), "Sound: 100%")
+        self.assertEqual(sound.inner_text(), "Sound\n100%")
+        self.clear_wave(page, 5)
+        self.assert_announcement(page, "5 Waves Cleared!")
+        page.wait_for_function("window.testAudio.sources.size > 0")
+        sound.click()
+        page.wait_for_function("window.testAudio.volumeOutput.gain.value === 0.5")
+        sound.click()
+        self.assertEqual(page.evaluate("window.testAudio.sources.size"), 0)
+        page.wait_for_function("window.testAudio.volumeOutput.gain.value === 0")
+        sound.click()
+        page.wait_for_function("window.testAudio.volumeOutput.gain.value === 1")
+        spins = len(page.evaluate("window.testSpinTimes"))
+        page.wait_for_timeout(2100)
+        self.assertEqual(len(page.evaluate("window.testSpinTimes")), spins)
+        self.assertEqual(page.evaluate("window.testAudio.sources.size"), 0)
+        self.assertEqual(
+            page.evaluate("document.documentElement.scrollWidth"),
+            page.evaluate("document.documentElement.clientWidth"),
+        )
         self.assertEqual(errors, [])
 
 

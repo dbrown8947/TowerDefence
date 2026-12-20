@@ -93,7 +93,7 @@ class GameSmokeTest(unittest.TestCase):
                 page.locator("#wave-button").click()
                 self.assertEqual(page.locator("#wave").inner_text(), "1")
                 self.assertTrue(page.locator("#wave-button").is_disabled())
-                page.wait_for_function('window.playedCues.includes("towerFire")', timeout=10000)
+                page.wait_for_function('window.playedCues.includes("crossbow")', timeout=10000)
                 self.assertIn("waveStart", page.evaluate("window.playedCues"))
 
                 page.locator("#reset-button").click()

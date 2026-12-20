@@ -1,32 +1,78 @@
 "use strict";
 
 (() => {
-  const audioSequences = {
-    towerFire: [{ frequency: 760, offset: 0, duration: 0.035, volume: 0.008, type: "triangle" }],
-    announcementSpin: [{ frequency: 280, endFrequency: 760, offset: 0, duration: 0.32, volume: 0.012, type: "sine" }],
-    waveStart: [
-      { frequency: 440, offset: 0, duration: 0.1, volume: 0.035, type: "sine" },
-      { frequency: 660, offset: 0.1, duration: 0.13, volume: 0.035, type: "sine" },
-    ],
-    waveEnd: [
-      { frequency: 587, offset: 0, duration: 0.12, volume: 0.035, type: "sine" },
-      { frequency: 440, offset: 0.11, duration: 0.16, volume: 0.035, type: "sine" },
-    ],
-    milestone: [
-      { frequency: 523, offset: 0, duration: 0.12, volume: 0.04, type: "triangle" },
-      { frequency: 659, offset: 0.1, duration: 0.12, volume: 0.04, type: "triangle" },
-      { frequency: 784, offset: 0.2, duration: 0.12, volume: 0.04, type: "triangle" },
-      { frequency: 1047, offset: 0.3, duration: 0.22, volume: 0.04, type: "triangle" },
-    ],
+  const towerCues = {
+    small: "crossbow",
+    fast: "rivet",
+    tall: "hammer",
+    wide: "furnace",
   };
+  const cues = {
+    crossbow: { group: "tower", notes: [
+      { noise: true, filter: "bandpass", frequency: 1900, endFrequency: 850, duration: 0.06, volume: 0.012 },
+      { type: "triangle", frequency: 480, endFrequency: 170, duration: 0.1, volume: 0.009 },
+    ] },
+    rivet: { group: "tower", notes: [
+      { noise: true, filter: "bandpass", frequency: 2800, endFrequency: 1500, duration: 0.045, volume: 0.009 },
+      { type: "square", frequency: 850, endFrequency: 520, duration: 0.055, volume: 0.004 },
+    ] },
+    hammer: { group: "tower", notes: [
+      { type: "triangle", frequency: 150, endFrequency: 65, duration: 0.18, volume: 0.013 },
+      { type: "sine", frequency: 850, endFrequency: 540, duration: 0.24, volume: 0.009 },
+      { noise: true, filter: "bandpass", frequency: 1300, duration: 0.055, volume: 0.009 },
+    ] },
+    furnace: { group: "tower", notes: [
+      { noise: true, filter: "lowpass", frequency: 700, endFrequency: 1500, duration: 0.18, volume: 0.013 },
+      { type: "sine", frequency: 115, endFrequency: 75, duration: 0.18, volume: 0.01 },
+    ] },
+    goblinSpawn: { group: "goblin", notes: [
+      { type: "triangle", frequency: 190, endFrequency: 125, duration: 0.14, volume: 0.007 },
+      { noise: true, filter: "bandpass", frequency: 650, duration: 0.1, volume: 0.005 },
+    ] },
+    goblinEscape: { group: "goblin", notes: [
+      { type: "triangle", frequency: 155, endFrequency: 220, duration: 0.17, volume: 0.008 },
+      { noise: true, filter: "bandpass", frequency: 520, duration: 0.12, volume: 0.005 },
+    ] },
+    announcementSpin: { group: "spin", notes: [
+      { noise: true, filter: "bandpass", frequency: 450, endFrequency: 1500, duration: 0.32, attack: 0.07, volume: 0.009 },
+      { type: "sine", frequency: 180, endFrequency: 280, duration: 0.24, attack: 0.05, volume: 0.003 },
+    ] },
+    waveStart: { notes: [
+      { type: "sawtooth", frequency: 147, duration: 0.42, attack: 0.07, volume: 0.011 },
+      { type: "triangle", frequency: 220, offset: 0.13, duration: 0.38, attack: 0.06, volume: 0.014 },
+      { type: "sine", frequency: 294, offset: 0.28, duration: 0.35, attack: 0.05, volume: 0.009 },
+    ] },
+    waveEnd: { notes: [
+      { type: "sine", frequency: 440, endFrequency: 390, duration: 0.19, volume: 0.014 },
+      { type: "triangle", frequency: 587, endFrequency: 520, offset: 0.13, duration: 0.2, volume: 0.009 },
+    ] },
+    gameOver: { notes: [
+      { type: "sawtooth", frequency: 220, endFrequency: 130, duration: 0.5, attack: 0.04, volume: 0.01 },
+      { type: "triangle", frequency: 165, endFrequency: 98, offset: 0.16, duration: 0.52, attack: 0.05, volume: 0.012 },
+    ] },
+    milestone: { notes: [
+      { type: "triangle", frequency: 392, offset: 0, duration: 0.17, volume: 0.014 },
+      { type: "triangle", frequency: 494, offset: 0.13, duration: 0.17, volume: 0.014 },
+      { type: "triangle", frequency: 587, offset: 0.26, duration: 0.17, volume: 0.014 },
+      { type: "sine", frequency: 784, offset: 0.39, duration: 0.3, volume: 0.016 },
+    ] },
+  };
+  const groupIntervals = { tower: 140, goblin: 4000 };
+  const masterGain = 32;
 
   class TowerDefenceAudio {
     constructor() {
       this.context = null;
+      this.output = null;
+      this.volumeOutput = null;
+      this.noiseBuffer = null;
       this.unavailable = false;
-      this.lastTowerFireSoundAt = -Infinity;
+      this.level = 1;
+      this.sources = new Set();
       this.spinSources = new Set();
+      this.generation = 0;
       this.spinGeneration = 0;
+      this.lastPlayed = new Map();
     }
 
     _getContext() {
@@ -45,7 +91,7 @@
     }
 
     unlock(event) {
-      if (!event.isTrusted) return;
+      if (!event.isTrusted || this.level === 0) return;
       const context = this._getContext();
       if (!context || context.state !== "suspended") return;
       try {
@@ -55,56 +101,136 @@
       }
     }
 
-    _cancelSpin() {
-      this.spinGeneration += 1;
-      this.spinSources.forEach((oscillator) => {
+    _stopSources(sources) {
+      sources.forEach((source) => {
         try {
-          oscillator.stop();
+          source.stop();
         } catch {
           this.unavailable = true;
         }
+        this.sources.delete(source);
+        this.spinSources.delete(source);
       });
-      this.spinSources.clear();
+    }
+
+    _cancelSpin() {
+      this.spinGeneration += 1;
+      this._stopSources(this.spinSources);
+    }
+
+    setLevel(level) {
+      if (![0, 0.5, 1].includes(level)) throw new RangeError("Invalid sound level");
+      if (this.level === level) return;
+      this.level = level;
+      if (this.volumeOutput) {
+        try {
+          this.volumeOutput.gain.setValueAtTime(level, this.context.currentTime);
+        } catch {
+          this.unavailable = true;
+        }
+      }
+      if (level === 0) {
+        this.generation += 1;
+        this._cancelSpin();
+        this._stopSources(this.sources);
+      }
+    }
+
+    _getOutput(context) {
+      if (!this.output) {
+        this.output = context.createGain();
+        this.output.gain.setValueAtTime(masterGain, context.currentTime);
+        const limiter = context.createWaveShaper();
+        const curve = new Float32Array(65537);
+        for (let i = 0; i < curve.length; i += 1) {
+          const sample = i * 2 / (curve.length - 1) - 1;
+          const magnitude = Math.abs(sample);
+          curve[i] = magnitude <= 0.7 ? sample
+            : Math.sign(sample) * (0.7 + 0.25 * Math.sin((magnitude - 0.7) / 0.3 * Math.PI / 2));
+        }
+        limiter.curve = curve;
+        this.volumeOutput = context.createGain();
+        this.volumeOutput.gain.setValueAtTime(this.level, context.currentTime);
+        this.output.connect(limiter);
+        limiter.connect(this.volumeOutput);
+        this.volumeOutput.connect(context.destination);
+      }
+      return this.output;
+    }
+
+    _getNoiseBuffer(context) {
+      if (!this.noiseBuffer) {
+        const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * 0.6), context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        let seed = 2005;
+        for (let i = 0; i < samples.length; i += 1) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          samples[i] = (seed / 4294967296) * 2 - 1;
+        }
+        this.noiseBuffer = buffer;
+      }
+      return this.noiseBuffer;
+    }
+
+    playTower(type) {
+      const cue = towerCues[type];
+      if (!cue) throw new Error(`Missing sound for tower type: ${type}`);
+      this.play(cue);
     }
 
     play(name, delay = 0) {
-      const sequence = audioSequences[name];
+      const cue = cues[name];
       const isSpin = name === "announcementSpin";
       if (isSpin) this._cancelSpin();
-      if (!sequence || this.unavailable) return;
-      if (name === "towerFire") {
-        const now = performance.now();
-        if (now - this.lastTowerFireSoundAt < 110) return;
-        this.lastTowerFireSoundAt = now;
-      }
+      if (!cue || this.unavailable || this.level === 0 || !this.context) return;
+      const now = performance.now();
+      const interval = groupIntervals[cue.group];
+      if (interval && now - (this.lastPlayed.get(cue.group) ?? -Infinity) < interval) return;
+      if (interval) this.lastPlayed.set(cue.group, now);
       const context = this.context;
-      if (!context) return;
-      const generation = this.spinGeneration;
-      const requestedAt = performance.now();
+      const generation = this.generation;
+      const spinGeneration = this.spinGeneration;
 
       const schedule = () => {
-        if (isSpin && (generation !== this.spinGeneration || performance.now() - requestedAt > 200)) return;
+        if (this.level === 0 || generation !== this.generation) return;
+        if (isSpin && (spinGeneration !== this.spinGeneration || performance.now() - now > 200)) return;
         if (context.state !== "running") return;
+        const limit = interval ? 12 : 24;
+        if (this.sources.size + cue.notes.length > limit) return;
         try {
+          const output = this._getOutput(context);
           const baseTime = context.currentTime + delay;
-          sequence.forEach((note) => {
-            const oscillator = context.createOscillator();
+          cue.notes.forEach((note) => {
+            const source = note.noise ? context.createBufferSource() : context.createOscillator();
             const gain = context.createGain();
-            const startTime = baseTime + note.offset;
-            oscillator.type = note.type;
-            oscillator.frequency.setValueAtTime(note.frequency, startTime);
-            if (note.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, startTime + note.duration);
-            gain.gain.setValueAtTime(0.0001, startTime);
-            gain.gain.exponentialRampToValueAtTime(note.volume, startTime + 0.01);
-            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.duration);
-            oscillator.connect(gain);
-            gain.connect(context.destination);
-            if (isSpin) {
-              this.spinSources.add(oscillator);
-              oscillator.onended = () => this.spinSources.delete(oscillator);
+            const startTime = baseTime + (note.offset ?? 0);
+            let frequency;
+            if (note.noise) {
+              source.buffer = this._getNoiseBuffer(context);
+              const filter = context.createBiquadFilter();
+              filter.type = note.filter;
+              frequency = filter.frequency;
+              source.connect(filter);
+              filter.connect(gain);
+            } else {
+              source.type = note.type;
+              frequency = source.frequency;
+              source.connect(gain);
             }
-            oscillator.start(startTime);
-            oscillator.stop(startTime + note.duration + 0.01);
+            frequency.setValueAtTime(note.frequency, startTime);
+            if (note.endFrequency) frequency.exponentialRampToValueAtTime(note.endFrequency, startTime + note.duration);
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.exponentialRampToValueAtTime(note.volume, startTime + (note.attack ?? 0.01));
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + note.duration);
+            gain.connect(output);
+            source.start(startTime);
+            this.sources.add(source);
+            if (isSpin) this.spinSources.add(source);
+            source.onended = () => {
+              this.sources.delete(source);
+              this.spinSources.delete(source);
+            };
+            source.stop(startTime + note.duration + 0.01);
           });
         } catch {
           this.unavailable = true;

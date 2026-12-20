@@ -111,6 +111,7 @@
         id: `${game.wave}-${game.spawnRemaining}`,
       });
       game.spawnRemaining -= 1;
+      this.events.push({ name: "goblinSpawn" });
     }
 
     enemyPosition(enemy) {
@@ -145,7 +146,7 @@
           color: definition.color, type: tower.type, life: 0.16, maxLife: 0.16,
         });
       });
-      this.events.push({ name: "towerFire" });
+      this.events.push({ name: "towerFire", towerType: tower.type });
       return true;
     }
 
@@ -170,6 +171,7 @@
           if (this.fireTower(tower, definition)) tower.cooldown = balance.baseAttackInterval / definition.speed;
         }
       });
+      let escaped = false;
       game.enemies = game.enemies.filter((enemy) => {
         if (enemy.hp <= 0) {
           game.kills += 1;
@@ -178,6 +180,7 @@
         }
         if (enemy.distance >= this.totalPathLength) {
           game.lives -= 1;
+          escaped = true;
           return false;
         }
         return true;
@@ -187,15 +190,18 @@
         game.lives = 0;
         game.gameState = "over";
         game.message = "The gate has fallen. Reset to build a new defence.";
-        this.events.push({ name: "waveEnd" });
-      } else if (game.spawnRemaining === 0 && game.enemies.length === 0) {
-        game.gameState = "between";
-        const milestone = game.wave % 5 === 0;
-        game.message = milestone
-          ? `Congratulations! Wave ${game.wave} cleared!`
-          : `Wave ${game.wave} cleared! Take a breath, then start wave ${game.wave + 1}.`;
-        this.events.push({ name: "waveEnd" });
-        if (milestone) this.events.push({ name: "milestone", delay: 0.24 });
+        this.events.push({ name: "gameOver" });
+      } else {
+        if (escaped) this.events.push({ name: "goblinEscape" });
+        if (game.spawnRemaining === 0 && game.enemies.length === 0) {
+          game.gameState = "between";
+          const milestone = game.wave % 5 === 0;
+          game.message = milestone
+            ? `Congratulations! Wave ${game.wave} cleared!`
+            : `Wave ${game.wave} cleared! Take a breath, then start wave ${game.wave + 1}.`;
+          this.events.push({ name: "waveEnd" });
+          if (milestone) this.events.push({ name: "milestone", delay: 0.24 });
+        }
       }
     }
   }
