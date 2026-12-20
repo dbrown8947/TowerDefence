@@ -2,17 +2,17 @@
 
 This repository is an AI experiment: a small browser-based tower-defence game. Open `index.html` in a modern browser, or serve the repository with a static file server.
 
-Choose a defence, place it off the road, and start each wave. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
+Choose a defence, place it off the road, and start each wave. Defences are listed by base price, lowest first. Controls include three game speeds, reset, synthesized gameplay sounds, and a congratulatory message every five cleared waves. The visible game title is **Tower Defence**.
 
 Newly placed towers are automatically selected; click an existing tower to inspect it, see its range, or sell it for 75% of the coins spent on it, rounded down. Click empty ground to continue building the selected defence. Trail Wardens can become the 45-coin **Trail Captain**, which grants other towers in range 20% attack speed per Captain, or the 45-coin **Trail Trapper**, whose hits slow goblins by 50% for three game seconds and refresh that slow. The strongest active slow applies; weaker effects can resume when it expires.
 
-Gearshots can become the 128-coin **Gearshot Overclock**, which fires 50% faster, or the 128-coin **Gearshot Ricochet**, which hits up to two goblins in range for one damage each. Speed bonuses stack additively. Each tower can choose only one upgrade; upgrade prices round up.
+Gearshots can become the 113-coin **Gearshot Overclock**, which fires 50% faster, or the 113-coin **Gearshot Ricochet**, which hits up to two goblins in range for one damage each. Speed bonuses stack additively. Each tower can choose only one upgrade; upgrade prices round up.
 
-Anvil Spires can become the 150-coin **Anvil Crusher**, dealing 6 damage to one target, or the 150-coin **Anvil Shockwave**, dealing 3 to its target and 1 to each other goblin within 40 board units of that target, even beyond tower range.
+Anvil Spires can become the 135-coin **Anvil Crusher**, dealing 6 damage to one target, or the 135-coin **Anvil Shockwave**, dealing 3 to its target and 1 to each other goblin within 40 board units of that target, even beyond tower range.
 
-Twin-Furnaces can become the 173-coin **Fourfold Forge**, hitting up to four goblins for 1 damage each, or the 173-coin **Explosive Furnace**, hitting up to two targets and goblins within 40 board units of either target for 1 damage each. A goblin is hit at most once per explosive volley, even where blasts overlap.
+Twin-Furnaces can become the 203-coin **Fourfold Forge**, hitting up to four goblins for 1 damage each, or the 203-coin **Explosive Furnace**, hitting up to two targets and goblins within 40 board units of either target for 1 damage each. A goblin is hit at most once per explosive volley, even where blasts overlap.
 
-**Ember Brewer** costs 100 coins and lobs a flask at one goblin for 1 damage, then burns it for 1 damage per game second for 2 game seconds. Repeated hits refresh the burn without postponing its next tick. Only the strongest active burn applies, with weaker burns resuming if still active. The 150-coin **Forgefire Brewer** increases burn damage to 2 per second; the 150-coin **Wildfire Brewer** also burns living goblins within 40 board units of the target, but only the primary takes direct damage.
+**Ember Brewer** costs 110 coins and lobs a flask at one goblin for 1 damage, then burns it for 1 damage per game second for 2 game seconds. Repeated hits refresh the burn without postponing its next tick. Only the strongest active burn applies, with weaker burns resuming if still active. The 165-coin **Forgefire Brewer** increases burn damage to 2 per second; the 165-coin **Wildfire Brewer** also burns living goblins within 40 board units of the target, but only the primary takes direct damage.
 
 Each tower can target **First** (furthest along the path, the default) or **Last** (least far along) among goblins in its range. Multi-target towers use the same ordering for all their shots.
 
@@ -22,9 +22,11 @@ Clearing Wave 20 completes the level; you can continue with Wave 21. Moving on i
 
 Goblin colors change for each level through level 11, the highest level reached by Wave 20; levels beyond that cycle the palette.
 
-Game definitions live in `definitions.js`; `simulation.js` runs the deterministic gameplay independently of the interface. `game.js` connects the simulation to the controls, `graphics.js` renders the board, and `audio.js` supplies synthesized cues. The game itself requires no build step or dependencies.
+Game definitions live in `definitions.js`; `simulation.js` runs deterministic gameplay independently of the interface. `game.js` connects the simulation to the controls, and `audio.js` supplies synthesized cues. `graphics.js` coordinates rendering and animation state, while `graphics-map.js`, `graphics-towers.js`, `graphics-goblins.js`, and `graphics-projectiles.js` draw their respective parts of the scene. The game itself requires no build step or dependencies.
 
-Upgrade choices are defined in `towerUpgrades` by tower type and branch, including each choice's name, price and description. The interface and purchase/refund handling use these definitions; branch-specific combat effects and artwork belong in `simulation.js` and `graphics.js`.
+To add a tower, define its existing-style type and stats in `definitions.js`, implement its combat effects in `simulation.js`, add its artwork and projectile to the appropriate graphics files, and map a synthesized cue in `audio.js`. The interface builds its tower cards from the definitions.
+
+Upgrade choices are defined in `towerUpgrades` by tower type and branch, including each choice's name, price and description. The interface and purchase/refund handling use these definitions; branch-specific combat effects and artwork belong in `simulation.js` and `graphics-towers.js`. Keep scripts in `index.html` in dependency order and add focused tests for new behavior.
 
 ## Tests
 

@@ -40,7 +40,8 @@
   canvas.height = height;
   const towerList = document.querySelector(".tower-list");
   const cardTemplate = document.querySelector("#tower-card-template");
-  for (const [type, definition] of Object.entries(towers)) {
+  const towerEntries = Object.entries(towers).sort(([, a], [, b]) => a.price - b.price);
+  for (const [type, definition] of towerEntries) {
     const card = cardTemplate.content.firstElementChild.cloneNode(true);
     card.dataset.tower = type;
     card.querySelector(".tower-icon").dataset.towerIcon = type;

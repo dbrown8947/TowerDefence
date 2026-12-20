@@ -7,6 +7,12 @@
   } = globalThis.TowerDefenceDefinitions;
   const splashBoundaryTolerance = 1e-9;
 
+  function refreshStatusEffect(effects, strength, duration) {
+    const existing = effects.find((effect) => effect.strength === strength);
+    if (existing) existing.remaining = duration;
+    else effects.push({ strength, remaining: duration });
+  }
+
   class TowerDefenceSimulation {
     constructor({ width, height, path, grid, roadWidth }) {
       this.width = width;
@@ -166,16 +172,12 @@
 
     applySlow(enemy, strength, duration) {
       const effects = enemy.slowEffects ?? (enemy.slowEffects = []);
-      const existing = effects.find((effect) => effect.strength === strength);
-      if (existing) existing.remaining = duration;
-      else effects.push({ strength, remaining: duration });
+      refreshStatusEffect(effects, strength, duration);
     }
 
     applyBurn(enemy, strength, duration) {
       const effects = enemy.burnEffects ?? (enemy.burnEffects = []);
-      const existing = effects.find((effect) => effect.strength === strength);
-      if (existing) existing.remaining = duration;
-      else effects.push({ strength, remaining: duration });
+      refreshStatusEffect(effects, strength, duration);
       enemy.burnTickRemaining ??= 1;
     }
 
@@ -247,68 +249,70 @@
       return this.path[this.path.length - 1];
     }
 
-    fireTower(tower, definition) {
-      const game = this.state;
+    selectTargets(tower, definition) {
       const last = tower.targetPriority === "last";
-      const targets = game.enemies
+      return this.state.enemies
         .filter((enemy) => enemy.hp > 0)
         .map((enemy) => ({ enemy, position: this.enemyPosition(enemy) }))
         .filter(({ position }) => Math.hypot(position.x - tower.x, position.y - tower.y) <= definition.range)
         .sort((a, b) => last ? a.enemy.distance - b.enemy.distance : b.enemy.distance - a.enemy.distance)
         .slice(0, this.targetCount(tower, definition));
+    }
+
+    hitEnemy(tower, definition, enemy, position, damage, splash = false, blastRadius = 0) {
+      enemy.hp -= damage;
+      if (tower.type === "small" && tower.upgrade === "trapper") {
+        this.applySlow(enemy, towerUpgrades.small.trapper.slow, towerUpgrades.small.trapper.duration);
+      }
+      if (tower.type === "ember" && enemy.hp > 0) {
+        const strength = tower.upgrade === "forgefire" ? towerUpgrades.ember.forgefire.burnDamage : definition.burnDamage;
+        this.applyBurn(enemy, strength, definition.burnDuration);
+      }
+      this.state.projectiles.push({
+        x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
+        color: definition.color, type: tower.type, damage, life: 0.16, maxLife: 0.16,
+        ...(splash ? { splash: true } : {}),
+        ...(blastRadius ? { blastRadius } : {}),
+      });
+    }
+
+    forEachNearbyEnemy(position, radius, excluded, visit) {
+      this.state.enemies.forEach((enemy) => {
+        if (enemy.hp <= 0 || excluded.has(enemy)) return;
+        const otherPosition = this.enemyPosition(enemy);
+        if (Math.hypot(otherPosition.x - position.x, otherPosition.y - position.y) <= radius + splashBoundaryTolerance) {
+          visit(enemy, otherPosition);
+        }
+      });
+    }
+
+    fireTower(tower, definition) {
+      const targets = this.selectTargets(tower, definition);
       if (targets.length === 0) return false;
-      const hit = (enemy, position, damage, splash = false, blastRadius = 0) => {
-        enemy.hp -= damage;
-        if (tower.type === "small" && tower.upgrade === "trapper") {
-          this.applySlow(enemy, towerUpgrades.small.trapper.slow, towerUpgrades.small.trapper.duration);
-        }
-        if (tower.type === "ember" && enemy.hp > 0) {
-          const strength = tower.upgrade === "forgefire" ? towerUpgrades.ember.forgefire.burnDamage : definition.burnDamage;
-          this.applyBurn(enemy, strength, definition.burnDuration);
-        }
-        game.projectiles.push({
-          x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
-          color: definition.color, type: tower.type, damage, life: 0.16, maxLife: 0.16,
-          ...(splash ? { splash: true } : {}),
-          ...(blastRadius ? { blastRadius } : {}),
-        });
-      };
       const explosive = tower.type === "wide" && tower.upgrade === "explosive";
       const wildfire = tower.type === "ember" && tower.upgrade === "wildfire";
       const blastRadius = explosive ? towerUpgrades.wide.explosive.splashRadius
         : wildfire ? towerUpgrades.ember.wildfire.burnRadius : 0;
       targets.forEach(({ enemy, position }) => {
-        hit(enemy, position, this.towerDamage(tower, definition), false, blastRadius);
+        this.hitEnemy(tower, definition, enemy, position, this.towerDamage(tower, definition), false, blastRadius);
         if (wildfire) {
-          game.enemies.forEach((other) => {
-            if (other === enemy || other.hp <= 0) return;
-            const otherPosition = this.enemyPosition(other);
-            if (Math.hypot(otherPosition.x - position.x, otherPosition.y - position.y) <= blastRadius + splashBoundaryTolerance) {
-              this.applyBurn(other, definition.burnDamage, definition.burnDuration);
-            }
+          this.forEachNearbyEnemy(position, blastRadius, new Set([enemy]), (other) => {
+            this.applyBurn(other, definition.burnDamage, definition.burnDuration);
           });
         }
         if (tower.type === "tall" && tower.upgrade === "shockwave") {
           const { splashDamage, splashRadius } = towerUpgrades.tall.shockwave;
-          game.enemies.forEach((other) => {
-            if (other === enemy || other.hp <= 0) return;
-            const otherPosition = this.enemyPosition(other);
-            if (Math.hypot(otherPosition.x - position.x, otherPosition.y - position.y) <= splashRadius + splashBoundaryTolerance) {
-              hit(other, otherPosition, splashDamage, true);
-            }
+          this.forEachNearbyEnemy(position, splashRadius, new Set([enemy]), (other, otherPosition) => {
+            this.hitEnemy(tower, definition, other, otherPosition, splashDamage, true);
           });
         }
       });
       if (explosive) {
         const hitEnemies = new Set(targets.map(({ enemy }) => enemy));
         targets.forEach(({ position }) => {
-          game.enemies.forEach((other) => {
-            if (other.hp <= 0 || hitEnemies.has(other)) return;
-            const otherPosition = this.enemyPosition(other);
-            if (Math.hypot(otherPosition.x - position.x, otherPosition.y - position.y) <= blastRadius + splashBoundaryTolerance) {
-              hitEnemies.add(other);
-              hit(other, otherPosition, definition.damage, true);
-            }
+          this.forEachNearbyEnemy(position, blastRadius, hitEnemies, (other, otherPosition) => {
+            hitEnemies.add(other);
+            this.hitEnemy(tower, definition, other, otherPosition, definition.damage, true);
           });
         });
       }

@@ -73,6 +73,7 @@ class SimulationTest(unittest.TestCase):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();
           const definition = TowerDefenceDefinitions.towers.ember;
+          sim.state.coins = 110;
           const tower = sim.addTower(160, 200, "ember");
           const start = sim.state.coins;
           const enemies = [{distance: 115, hp: 10, level: 1, speed: 0},
@@ -93,20 +94,21 @@ class SimulationTest(unittest.TestCase):
           return {definition, start, first, last, multiplier, reward, sold: sim.state.coins};
         }""")
         self.assertEqual([result["definition"][key] for key in ("price", "damage", "targets", "speed", "range")],
-                         [100, 1, 1, 1, 129])
+                         [110, 1, 1, 1, 129])
         self.assertEqual((result["start"], result["first"], result["last"]), (0, [10, 1], [9, 1]))
         self.assertAlmostEqual(result["multiplier"], 1.2)
         self.assertEqual(result["reward"], {"coins": 5, "kills": 1, "enemies": 1})
-        self.assertEqual(result["sold"], 80)
+        self.assertEqual(result["sold"], 87)
 
     def test_ember_upgrade_transactions_and_priority(self):
         results = self.page.evaluate("""() => ["forgefire", "wildfire"].map(branch => {
           const sim = makeSimulation();
+          sim.state.coins = 110;
           const tower = sim.addTower(160, 200, "ember");
           sim.setTargetPriority(tower, "last");
-          sim.state.coins = 149;
+          sim.state.coins = 164;
           const poor = sim.upgradeTower(tower, branch);
-          sim.state.coins = 150;
+          sim.state.coins = 165;
           const bought = sim.upgradeTower(tower, branch);
           const second = sim.upgradeTower(tower, branch === "forgefire" ? "wildfire" : "forgefire");
           const priority = tower.targetPriority;
@@ -116,7 +118,7 @@ class SimulationTest(unittest.TestCase):
         })""")
         for result in results:
             self.assertEqual(result, {"poor": False, "bought": True, "second": False,
-                                      "priority": "last", "spent": 250, "coins": 187})
+                                      "priority": "last", "spent": 275, "coins": 206})
 
     def test_forgefire_and_wildfire_burn_strength_and_splash(self):
         result = self.page.evaluate("""() => {
@@ -213,7 +215,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["road"], "Keep the tower center off the road.")
         self.assertEqual((result["built"]["x"], result["built"]["y"]), (160, 200))
         self.assertIn("overlap", result["overlap"])
-        self.assertIn("115 coins", result["price"])
+        self.assertIn("135 coins", result["price"])
         self.assertEqual((result["coins"], result["count"]), (70, 1))
 
     def test_selling_refunds_a_rounded_down_share_once(self):
@@ -342,7 +344,7 @@ class SimulationTest(unittest.TestCase):
             const unplaced = sim.upgradeTower({type: "small"}, "trapper");
             return {otherType, unplaced, coins: sim.state.coins};
         }""")
-        self.assertEqual(result, {"otherType": False, "unplaced": False, "coins": 915})
+        self.assertEqual(result, {"otherType": False, "unplaced": False, "coins": 925})
 
     def test_tower_specific_definitions_control_upgrade_transactions(self):
         result = self.page.evaluate("""() => {
@@ -372,8 +374,8 @@ class SimulationTest(unittest.TestCase):
         self.assertTrue(result["purchased"])
         self.assertEqual(result["speed"], 1)
         self.assertEqual(result["priority"], "last")
-        self.assertEqual(result["spent"], 105)
-        self.assertEqual(result["coins"], 1000 - 85 - 30 - 20 + 78)
+        self.assertEqual(result["spent"], 95)
+        self.assertEqual(result["coins"], 1000 - 75 - 30 - 20 + 71)
         self.assertFalse(result["slowed"])
 
     def test_captain_bonuses_stack_additively_and_exclude_self(self):
@@ -401,10 +403,10 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "fast");
-          sim.state.coins = 127;
+          sim.state.coins = 112;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
-          sim.state.coins = 128;
+          sim.state.coins = 113;
           const bought = sim.upgradeTower(tower, branch);
           const duplicate = sim.upgradeTower(tower, branch === "overclock" ? "ricochet" : "overclock");
           const spent = tower.spent;
@@ -414,10 +416,10 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                self.assertIn("128 coins", result["message"])
+                self.assertIn("113 coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["duplicate"])
-                self.assertEqual((result["spent"], result["refund"]), (213, 159))
+                self.assertEqual((result["spent"], result["refund"]), (188, 141))
 
     def test_overclock_and_captain_speed_bonuses_add(self):
         result = self.page.evaluate("""() => {
@@ -478,10 +480,10 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "tall");
-          sim.state.coins = 149;
+          sim.state.coins = 134;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
-          sim.state.coins = 150;
+          sim.state.coins = 135;
           const bought = sim.upgradeTower(tower, branch);
           const other = sim.upgradeTower(tower, branch === "crusher" ? "shockwave" : "crusher");
           const spent = tower.spent;
@@ -491,10 +493,10 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                self.assertIn("150 coins", result["message"])
+                self.assertIn("135 coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["other"])
-                self.assertEqual((result["spent"], result["refund"]), (250, 187))
+                self.assertEqual((result["spent"], result["refund"]), (225, 168))
 
     def test_crusher_deals_six_to_only_the_selected_target(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {
@@ -530,10 +532,10 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "wide");
-          sim.state.coins = 172;
+          sim.state.coins = 202;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
-          sim.state.coins = 173;
+          sim.state.coins = 203;
           const bought = sim.upgradeTower(tower, branch);
           const other = sim.upgradeTower(tower, branch === "fourfold" ? "explosive" : "fourfold");
           const spent = tower.spent;
@@ -543,10 +545,10 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                self.assertIn("173 coins", result["message"])
+                self.assertIn("203 coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["other"])
-                self.assertEqual((result["spent"], result["refund"]), (288, 216))
+                self.assertEqual((result["spent"], result["refund"]), (338, 253))
 
     def test_fourfold_targets_four_living_in_range_in_priority_order(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {
@@ -638,6 +640,25 @@ class SimulationTest(unittest.TestCase):
                                                             {"x": 210, "splash": True}],
                                   "none": False, "hp": 4, "shots": 0})
 
+    def test_furnace_base_and_upgrades_fire_at_speed_two(self):
+        results = self.page.evaluate("""() => [null, "fourfold", "explosive"].map(upgrade => {
+          const sim = makeSimulation();
+          const furnace = {type: "wide", x: 80, y: 160, upgrade, cooldown: 0};
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+            towers: [furnace], enemies: [{distance: 80, hp: 100, level: 1, speed: 0}]});
+          sim.update(0.01);
+          const first = sim.drainEvents().length;
+          const cooldown = furnace.cooldown;
+          sim.update(0.619);
+          const early = sim.drainEvents().length;
+          sim.update(0.002);
+          return {upgrade, first, cooldown, early, next: sim.drainEvents().length};
+        })""")
+        for result in results:
+            with self.subTest(upgrade=result["upgrade"]):
+                self.assertEqual((result["first"], result["early"], result["next"]), (1, 0, 1))
+                self.assertAlmostEqual(result["cooldown"], 0.62)
+
     def test_upgraded_furnaces_receive_captain_speed_bonus(self):
         results = self.page.evaluate("""() => ["fourfold", "explosive"].map(branch => {
           const sim = makeSimulation();
@@ -652,7 +673,7 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertAlmostEqual(result["multiplier"], 1.2)
-                self.assertAlmostEqual(result["cooldown"], 1.24 / 1.5 - 0.12)
+                self.assertAlmostEqual(result["cooldown"], 1.24 / 2 - 0.12)
 
     def test_shockwave_splash_boundary_and_primary_target_modes(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {
@@ -749,7 +770,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual([enemy["level"] for enemy in state["enemies"]], [1])
         self.assertEqual((state["kills"], state["coins"], state["lives"]), (2, 111, 20))
         self.assertEqual(len(state["projectiles"]), 2)
-        self.assertAlmostEqual(state["towers"][0]["cooldown"], 1.24 / 1.5)
+        self.assertAlmostEqual(state["towers"][0]["cooldown"], 1.24 / 2)
         self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "wide"}])
 
     def test_tall_tower_damage_and_cooldown(self):

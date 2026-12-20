@@ -20,62 +20,63 @@
   };
   const towers = {
     small: { name: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
-    fast: { name: "Gearshot", price: 85, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
-    tall: { name: "Anvil Spire", price: 100, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
-    wide: { name: "Twin-Furnace", price: 115, damage: 1, targets: 2, speed: 1.5, range: 137, color: "#84d9d2" },
-    ember: { name: "Ember Brewer", price: 100, damage: 1, targets: 1, speed: 1, range: 129, color: "#f5a45f",
+    fast: { name: "Gearshot", price: 75, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
+    tall: { name: "Anvil Spire", price: 90, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
+    wide: { name: "Twin-Furnace", price: 135, damage: 1, targets: 2, speed: 2, range: 137, color: "#84d9d2" },
+    ember: { name: "Ember Brewer", price: 110, damage: 1, targets: 1, speed: 1, range: 129, color: "#f5a45f",
       burnDamage: 1, burnDuration: 2, description: "Hits burn for 1 damage per game second for 2 game seconds." },
   };
+  const upgradePrice = (type) => Math.ceil(towers[type].price * 1.5);
   const towerUpgrades = {
     small: {
       captain: {
-        name: "Trail Captain", price: Math.ceil(towers.small.price * 1.5), speedBonus: 0.2, color: "#e5bd63",
+        name: "Trail Captain", price: upgradePrice("small"), speedBonus: 0.2, color: "#e5bd63",
         description: "Other towers in range gain 20% attack speed. Captains stack additively.",
       },
       trapper: {
-        name: "Trail Trapper", price: Math.ceil(towers.small.price * 1.5), slow: 0.5, duration: 3, color: "#8ed9c1",
+        name: "Trail Trapper", price: upgradePrice("small"), slow: 0.5, duration: 3, color: "#8ed9c1",
         description: "Hits slow goblins by 50% for 3 game seconds, refreshing on each hit.",
       },
     },
     fast: {
       overclock: {
-        name: "Gearshot Overclock", price: Math.ceil(towers.fast.price * 1.5), speedBonus: 0.5, color: "#f0ac62",
+        name: "Gearshot Overclock", price: upgradePrice("fast"), speedBonus: 0.5, color: "#f0ac62",
         description: "Fires 50% faster. Speed bonuses stack additively.",
       },
       ricochet: {
-        name: "Gearshot Ricochet", price: Math.ceil(towers.fast.price * 1.5), targets: 2, color: "#bca4eb",
+        name: "Gearshot Ricochet", price: upgradePrice("fast"), targets: 2, color: "#bca4eb",
         description: "Each shot hits up to 2 goblins in range for 1 damage each.",
       },
     },
     tall: {
       crusher: {
-        name: "Anvil Crusher", price: Math.ceil(towers.tall.price * 1.5), damage: 6, color: "#e5aa66",
+        name: "Anvil Crusher", price: upgradePrice("tall"), damage: 6, color: "#e5aa66",
         description: "Deals 6 damage to one goblin per strike.",
       },
       shockwave: {
-        name: "Anvil Shockwave", price: Math.ceil(towers.tall.price * 1.5),
+        name: "Anvil Shockwave", price: upgradePrice("tall"),
         splashDamage: 1, splashRadius: 40, color: "#83c6e5",
         description: "Deals 3 damage to the target and 1 to other goblins within 40 board units.",
       },
     },
     wide: {
       fourfold: {
-        name: "Fourfold Forge", price: Math.ceil(towers.wide.price * 1.5), targets: 4, color: "#81d8cb",
+        name: "Fourfold Forge", price: upgradePrice("wide"), targets: 4, color: "#81d8cb",
         description: "Hits up to 4 goblins in range for 1 damage each per volley.",
       },
       explosive: {
-        name: "Explosive Furnace", price: Math.ceil(towers.wide.price * 1.5),
+        name: "Explosive Furnace", price: upgradePrice("wide"),
         splashRadius: 40, color: "#f08c62",
         description: "Fires at up to 2 goblins; each blast deals 1 damage within 40 board units. Each goblin is hit once per volley.",
       },
     },
     ember: {
       forgefire: {
-        name: "Forgefire Brewer", price: Math.ceil(towers.ember.price * 1.5), burnDamage: 2, color: "#f6ca63",
+        name: "Forgefire Brewer", price: upgradePrice("ember"), burnDamage: 2, color: "#f6ca63",
         description: "Hits deal 1 damage and burn the target for 2 damage per game second for 2 seconds.",
       },
       wildfire: {
-        name: "Wildfire Brewer", price: Math.ceil(towers.ember.price * 1.5), burnRadius: 40, color: "#d8a2df",
+        name: "Wildfire Brewer", price: upgradePrice("ember"), burnRadius: 40, color: "#d8a2df",
         description: "Hits deal 1 damage to the target and burn living goblins within 40 board units for 1 damage per game second for 2 seconds.",
       },
     },

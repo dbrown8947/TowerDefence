@@ -22,6 +22,8 @@ class GraphicsTest(unittest.TestCase):
         self.page = self.browser.new_page()
         self.page.add_script_tag(path=str(ROOT / "definitions.js"))
         self.page.add_script_tag(path=str(ROOT / "simulation.js"))
+        for module in ("map", "towers", "goblins", "projectiles"):
+            self.page.add_script_tag(path=str(ROOT / f"graphics-{module}.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics.js"))
         self.page.evaluate("""() => {
           const canvas = document.createElement("canvas");
