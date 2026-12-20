@@ -6,6 +6,7 @@
     fast: "rivet",
     tall: "hammer",
     wide: "furnace",
+    ember: "flask",
   };
   const cues = {
     crossbow: { group: "tower", notes: [
@@ -24,6 +25,10 @@
     furnace: { group: "tower", notes: [
       { noise: true, filter: "lowpass", frequency: 700, endFrequency: 1500, duration: 0.18, volume: 0.013 },
       { type: "sine", frequency: 115, endFrequency: 75, duration: 0.18, volume: 0.01 },
+    ] },
+    flask: { group: "tower", notes: [
+      { type: "sine", frequency: 680, endFrequency: 400, duration: 0.13, volume: 0.008 },
+      { noise: true, filter: "bandpass", frequency: 1400, endFrequency: 700, duration: 0.14, volume: 0.008 },
     ] },
     goblinSpawn: { group: "goblin", notes: [
       { type: "triangle", frequency: 190, endFrequency: 125, duration: 0.14, volume: 0.007 },

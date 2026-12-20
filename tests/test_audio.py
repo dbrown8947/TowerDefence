@@ -67,7 +67,7 @@ class AudioTest(unittest.TestCase):
           const mapped = [];
           const mappingAudio = new TowerDefenceAudio();
           mappingAudio.play = name => mapped.push(name);
-          ["small", "fast", "tall", "wide"].forEach(type => mappingAudio.playTower(type));
+          ["small", "fast", "tall", "wide", "ember"].forEach(type => mappingAudio.playTower(type));
           const audio = new TowerDefenceAudio();
           const context = makeContext();
           audio.context = context;
@@ -85,7 +85,7 @@ class AudioTest(unittest.TestCase):
           return {mapped, afterImmediateTowers, afterLaterTower, afterImmediateGoblins,
                   afterLaterGoblin: context.sources.length};
         }""")
-        self.assertEqual(result["mapped"], ["crossbow", "rivet", "hammer", "furnace"])
+        self.assertEqual(result["mapped"], ["crossbow", "rivet", "hammer", "furnace", "flask"])
         self.assertEqual(
             (result["afterImmediateTowers"], result["afterLaterTower"],
              result["afterImmediateGoblins"], result["afterLaterGoblin"]),
@@ -210,7 +210,7 @@ class AudioTest(unittest.TestCase):
     def test_tower_cues_render_distinct_audible_signals(self):
         result = self.page.evaluate("""async () => {
           const rendered = [];
-          for (const type of ["small", "fast", "tall", "wide"]) {
+          for (const type of ["small", "fast", "tall", "wide", "ember"]) {
             const context = new OfflineAudioContext(1, 24000, 48000);
             Object.defineProperty(context, "state", {get: () => "running"});
             const audio = new TowerDefenceAudio();

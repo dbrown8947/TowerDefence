@@ -278,6 +278,8 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .upgrade-button[data-tower-type="tall"][data-upgrade="shockwave"] { border-color: #6aabc8; background: #263d49; }
 .upgrade-button[data-tower-type="wide"][data-upgrade="fourfold"] { border-color: #62af9e; background: #263f3a; }
 .upgrade-button[data-tower-type="wide"][data-upgrade="explosive"] { border-color: #c97a55; background: #4a2d24; }
+.upgrade-button[data-tower-type="ember"][data-upgrade="forgefire"] { border-color: #c69548; background: #493420; }
+.upgrade-button[data-tower-type="ember"][data-upgrade="wildfire"] { border-color: #aa7db3; background: #412d42; }
 .upgrade-button:hover:not(:disabled) { filter: brightness(1.2); }
 .upgrade-button:disabled { opacity: .55; cursor: not-allowed; }
 .sell-button {

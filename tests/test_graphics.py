@@ -54,6 +54,33 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_ember_upgrades_burn_cue_and_damage_tick(self):
+        result = self.page.evaluate("""() => {
+          const tower = {x: 400, y: 200, type: "ember"};
+          const samples = [null, "forgefire", "wildfire"].map(upgrade => {
+            tower.upgrade = upgrade;
+            drawScene([tower], [], 1000);
+            return pixels(380, 180, 40, 40);
+          });
+          const enemy = {level: 1, hp: 5, maxHp: 5, radius: 12, distance: 80};
+          drawScene([], [enemy], 1000);
+          const normal = pixels(380, 175, 45, 50);
+          enemy.burnEffects = [{strength: 1, remaining: 1}];
+          drawScene([], [enemy], 1000);
+          const burning = pixels(380, 175, 45, 50);
+          const context = graphicsContext;
+          const originalFillText = context.fillText.bind(context), texts = [];
+          context.fillText = (text, x, y) => { texts.push(text); originalFillText(text, x, y); };
+          testGraphics.observeProjectiles([{type: "ember", targetX: 400, targetY: 200,
+            splash: true, burnTick: true, damage: 2}], 1000);
+          drawScene([], [enemy], 1000);
+          return {forgefire: difference(samples[0], samples[1]), wildfire: difference(samples[0], samples[2]),
+                  branches: difference(samples[1], samples[2]), burn: difference(normal, burning), texts};
+        }""")
+        for key in ("forgefire", "wildfire", "branches", "burn"):
+            self.assertGreater(result[key], 500)
+        self.assertIn("-2", result["texts"])
+
     def test_goblin_stride_follows_distance_and_preserves_health_bars(self):
         results = self.page.evaluate("""() => {
           return Array.from({length: 11}, (_, i) => {
@@ -244,7 +271,7 @@ class GraphicsTest(unittest.TestCase):
           context.rotate = angle => { rotations.push(angle); originalRotate(angle); };
           const portraitBefore = portraits.map(canvas => canvas.toDataURL());
           const results = [];
-          for (const type of ["small", "fast", "tall", "wide"]) {
+          for (const type of ["small", "fast", "tall", "wide", "ember"]) {
             testGraphics.clearAnimations();
             const tower = {x: 400, y: 200, type, cooldown: 0};
             const projectiles = [{x: 400, y: 200, type, damage: 1, targetX: 400, targetY: 100}];
@@ -293,7 +320,7 @@ class GraphicsTest(unittest.TestCase):
           // Keep the weapons in the same position so the comparison isolates the dwarf.
           graphicsContext.rotate = () => {};
           const directions = [[-100, 0], [100, 0], [0, -100], [0, 100]];
-          return ["small", "fast", "tall", "wide"].map(type => {
+          return ["small", "fast", "tall", "wide", "ember"].map(type => {
             const tower = {x: 400, y: 200, type};
             testGraphics.clearAnimations();
             drawScene([tower], [], 1260);

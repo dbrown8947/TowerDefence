@@ -195,14 +195,14 @@ class AnnouncementTest(unittest.TestCase):
           window.testCues = [];
           Object.assign(sim.state, {
             gameState: "playing", spawnRemaining: 0,
-            towers: ["small", "fast", "tall", "wide"]
+            towers: ["small", "fast", "tall", "wide", "ember"]
               .map(type => ({type, x: 160, y: 200, cooldown: 0})),
             enemies: [{id: "target", level: 1, hp: 100, maxHp: 100,
                        speed: 0, radius: 12, distance: 180}],
           });
           sim.update(1 / 60);
         }""")
-        page.wait_for_function("""() => ["crossbow", "rivet", "hammer", "furnace"]
+        page.wait_for_function("""() => ["crossbow", "rivet", "hammer", "furnace", "flask"]
           .every(name => window.testCues.some(cue => cue.name === name))""")
         self.assertFalse(page.evaluate("window.testAudio.unavailable"))
         self.assertEqual(errors, [])
@@ -216,7 +216,7 @@ class AnnouncementTest(unittest.TestCase):
                   const sim = window.testSimulation;
                   Object.assign(sim.state, {
                     gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
-                    towers: ["small", "fast", "tall", "wide"]
+                    towers: ["small", "fast", "tall", "wide", "ember"]
                       .map(type => ({type, x: 160, y: 200, cooldown: 0})),
                     enemies: [180, 190].map((distance, i) => ({
                       id: String(i), level: 1, hp: 100, maxHp: 100,
@@ -224,7 +224,7 @@ class AnnouncementTest(unittest.TestCase):
                     })),
                   });
                 }""")
-                page.wait_for_function("""() => ["small", "fast", "tall", "wide"]
+                page.wait_for_function("""() => ["small", "fast", "tall", "wide", "ember"]
                   .every(type => window.testShots.some(shot => shot.type === type))""")
                 wide_shots = [shot for shot in page.evaluate("window.testShots") if shot["type"] == "wide"]
                 self.assertGreaterEqual(len(wide_shots), 2)
@@ -249,6 +249,26 @@ class AnnouncementTest(unittest.TestCase):
             advances.append(distance)
         self.assertLess(advances[0], advances[1])
         self.assertLess(advances[1], advances[2])
+
+    def test_burn_ticks_track_game_time_at_each_speed(self):
+        for speed in (1, 2.5, 5):
+            with self.subTest(speed=speed):
+                page = self.open_game(manual_frames=True)
+                result = page.evaluate("""speed => {
+                  const sim = window.testSimulation;
+                  const enemy = {id: "burned", level: 1, hp: 20, maxHp: 20,
+                                 speed: 0, radius: 12, distance: 100};
+                  sim.applyBurn(enemy, 1, 2);
+                  Object.assign(sim.state, {
+                    gameState: "playing", spawnRemaining: 1, spawnTimer: 100,
+                    simulationSpeed: speed, enemies: [enemy],
+                  });
+                  window.nextFrame(1000);
+                  for (let i = 1; i <= 20; i++) window.nextFrame(1000 + i * 50);
+                  return {hp: enemy.hp, effects: enemy.burnEffects.length};
+                }""", speed)
+                self.assertEqual(result["hp"], 19 if speed == 1 else 18)
+                self.assertEqual(result["effects"], 1 if speed == 1 else 0)
 
     def test_slow_duration_tracks_game_time_at_each_speed(self):
         for speed in (1, 2.5, 5):

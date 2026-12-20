@@ -32,6 +32,138 @@ class SimulationTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_ember_burn_tick_boundaries_refresh_and_expiration(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const enemy = {distance: 80, hp: 20, level: 1};
+          sim.applyBurn(enemy, 1, 2);
+          sim.advanceBurn(enemy, 0.75);
+          const before = enemy.hp;
+          sim.applyBurn(enemy, 1, 2);
+          sim.advanceBurn(enemy, 0.25);
+          const first = enemy.hp;
+          sim.advanceBurn(enemy, 1);
+          const second = enemy.hp;
+          sim.advanceBurn(enemy, 0.75);
+          const expired = {hp: enemy.hp, effects: enemy.burnEffects.length, timer: enemy.burnTickRemaining ?? null};
+          sim.applyBurn(enemy, 1, 2);
+          sim.advanceBurn(enemy, 2);
+          return {before, first, second, expired, reapplied: enemy.hp,
+            ticks: sim.state.projectiles.map(p => p.damage)};
+        }""")
+        self.assertEqual(result, {"before": 20, "first": 19, "second": 18,
+                                  "expired": {"hp": 18, "effects": 0, "timer": None},
+                                  "reapplied": 16, "ticks": [1, 1, 1, 1]})
+
+    def test_burn_strongest_effect_and_weaker_resumption(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const enemy = {distance: 80, hp: 30, level: 1};
+          sim.applyBurn(enemy, 1, 4);
+          sim.applyBurn(enemy, 3, 1.5);
+          sim.advanceBurn(enemy, 3);
+          return {hp: enemy.hp, ticks: sim.state.projectiles.map(p => p.damage),
+                  effects: enemy.burnEffects};
+        }""")
+        self.assertEqual(result["hp"], 25)
+        self.assertEqual(result["ticks"], [3, 1, 1])
+        self.assertEqual(result["effects"], [{"strength": 1, "remaining": 1}])
+
+    def test_ember_targeting_speed_sale_and_burn_kill_reward(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const definition = TowerDefenceDefinitions.towers.ember;
+          const tower = sim.addTower(160, 200, "ember");
+          const start = sim.state.coins;
+          const enemies = [{distance: 115, hp: 10, level: 1, speed: 0},
+                           {distance: 160, hp: 2, level: 2, speed: 0}];
+          sim.state.enemies = enemies;
+          sim.fireTower(tower, definition);
+          const first = enemies.map(e => e.hp);
+          sim.setTargetPriority(tower, "last");
+          sim.fireTower(tower, definition);
+          const last = enemies.map(e => e.hp);
+          sim.state.towers.push({type: "small", upgrade: "captain", x: 120, y: 200});
+          const multiplier = sim.attackSpeedMultiplier(tower);
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100});
+          tower.cooldown = 100;
+          sim.update(1);
+          const reward = {coins: sim.state.coins, kills: sim.state.kills, enemies: sim.state.enemies.length};
+          sim.sellTower(tower);
+          return {definition, start, first, last, multiplier, reward, sold: sim.state.coins};
+        }""")
+        self.assertEqual([result["definition"][key] for key in ("price", "damage", "targets", "speed", "range")],
+                         [100, 1, 1, 1, 129])
+        self.assertEqual((result["start"], result["first"], result["last"]), (0, [10, 1], [9, 1]))
+        self.assertAlmostEqual(result["multiplier"], 1.2)
+        self.assertEqual(result["reward"], {"coins": 5, "kills": 1, "enemies": 1})
+        self.assertEqual(result["sold"], 80)
+
+    def test_ember_upgrade_transactions_and_priority(self):
+        results = self.page.evaluate("""() => ["forgefire", "wildfire"].map(branch => {
+          const sim = makeSimulation();
+          const tower = sim.addTower(160, 200, "ember");
+          sim.setTargetPriority(tower, "last");
+          sim.state.coins = 149;
+          const poor = sim.upgradeTower(tower, branch);
+          sim.state.coins = 150;
+          const bought = sim.upgradeTower(tower, branch);
+          const second = sim.upgradeTower(tower, branch === "forgefire" ? "wildfire" : "forgefire");
+          const priority = tower.targetPriority;
+          const spent = tower.spent;
+          sim.sellTower(tower);
+          return {poor, bought, second, priority, spent, coins: sim.state.coins};
+        })""")
+        for result in results:
+            self.assertEqual(result, {"poor": False, "bought": True, "second": False,
+                                      "priority": "last", "spent": 250, "coins": 187})
+
+    def test_forgefire_and_wildfire_burn_strength_and_splash(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const definition = TowerDefenceDefinitions.towers.ember;
+          const tower = {type: "ember", x: 100, y: 208, upgrade: "wildfire", targetPriority: "last"};
+          const enemies = [
+            {id: "primary", distance: 100, hp: 10, level: 1},
+            {id: "boundary", distance: 140, hp: 10, level: 1},
+            {id: "outside", distance: 140.01, hp: 10, level: 1},
+            {id: "dead", distance: 110, hp: 0, level: 1},
+          ];
+          sim.state.enemies = enemies;
+          sim.fireTower(tower, definition);
+          const after = enemies.map(e => ({hp: e.hp, burn: (e.burnEffects ?? []).map(effect => ({...effect}))}));
+          tower.upgrade = "forgefire";
+          sim.fireTower(tower, definition);
+          sim.advanceBurn(enemies[0], 1);
+          const strongerTick = enemies[0].hp;
+          sim.advanceBurn(enemies[0], 0.5);
+          sim.applyBurn(enemies[0], 1, 2);
+          sim.advanceBurn(enemies[0], 1.5);
+          return {after, strongerTick, finalHp: enemies[0].hp,
+                  ticks: sim.state.projectiles.filter(p => p.burnTick).map(p => p.damage)};
+        }""")
+        self.assertEqual([entry["hp"] for entry in result["after"]], [9, 10, 10, 0])
+        self.assertEqual([len(entry["burn"]) for entry in result["after"]], [1, 1, 0, 0])
+        self.assertEqual(result["after"][1]["burn"][0]["strength"], 1)
+        self.assertEqual(result["strongerTick"], 6)
+        self.assertEqual(result["ticks"], [2, 2, 1])
+        self.assertEqual(result["finalHp"], 3)
+
+    def test_wildfire_simultaneous_burn_kills_award_once(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const enemies = [100, 120].map((distance, i) =>
+            ({distance, hp: i ? 1 : 2, level: 1, speed: 0}));
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100, enemies});
+          sim.fireTower({type: "ember", x: 100, y: 160, upgrade: "wildfire", targetPriority: "last"},
+                        TowerDefenceDefinitions.towers.ember);
+          for (let i = 0; i < 60; i++) sim.update(1 / 60);
+          const ticks = sim.state.projectiles.filter(p => p.burnTick).length;
+          sim.update(1 / 60);
+          return {coins: sim.state.coins, kills: sim.state.kills, left: sim.state.enemies.length, ticks};
+        }""")
+        self.assertEqual(result, {"coins": 108, "kills": 2, "left": 0, "ticks": 2})
+
     def test_default_map_geometry(self):
         result = self.page.evaluate("""() => {
             const map = TowerDefenceDefinitions.map;
@@ -97,7 +229,7 @@ class SimulationTest(unittest.TestCase):
 
     def test_all_tower_types_can_be_sold_and_removed_from_combat(self):
         result = self.page.evaluate("""() => {
-            return ["small", "fast", "tall", "wide"].map(type => {
+            return ["small", "fast", "tall", "wide", "ember"].map(type => {
               const sim = makeSimulation();
               sim.state.coins = 1000;
               sim.addTower(160, 200, type);
@@ -139,7 +271,7 @@ class SimulationTest(unittest.TestCase):
 
     def test_target_priority_selects_only_eligible_enemies_for_all_towers(self):
         results = self.page.evaluate("""() => {
-          return ["small", "fast", "tall", "wide"].map(type => {
+          return ["small", "fast", "tall", "wide", "ember"].map(type => {
             const sim = makeSimulation();
             const tower = {x: 80, y: 160, type, cooldown: 0};
             const enemies = [
@@ -636,7 +768,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual((result["kills"], result["coins"]), (0, 100))
 
     def test_firing_events_identify_each_tower_type(self):
-        events = self.page.evaluate("""() => ["small", "fast", "tall", "wide"].map(type => {
+        events = self.page.evaluate("""() => ["small", "fast", "tall", "wide", "ember"].map(type => {
           const sim = makeSimulation();
           Object.assign(sim.state, {
             gameState: "playing", wave: 1, spawnRemaining: 0,
@@ -647,7 +779,7 @@ class SimulationTest(unittest.TestCase):
           return sim.drainEvents();
         })""")
         self.assertEqual(events, [
-            [{"name": "towerFire", "towerType": kind}] for kind in ("small", "fast", "tall", "wide")
+            [{"name": "towerFire", "towerType": kind}] for kind in ("small", "fast", "tall", "wide", "ember")
         ])
 
     def test_fast_tower_and_capped_high_level_reward(self):

@@ -171,6 +171,39 @@
       else effects.push({ strength, remaining: duration });
     }
 
+    applyBurn(enemy, strength, duration) {
+      const effects = enemy.burnEffects ?? (enemy.burnEffects = []);
+      const existing = effects.find((effect) => effect.strength === strength);
+      if (existing) existing.remaining = duration;
+      else effects.push({ strength, remaining: duration });
+      enemy.burnTickRemaining ??= 1;
+    }
+
+    advanceBurn(enemy, delta) {
+      let effects = enemy.burnEffects ?? [];
+      let remaining = delta;
+      const epsilon = 1e-9;
+      while (effects.length && remaining > epsilon && enemy.hp > 0) {
+        const step = Math.min(remaining, enemy.burnTickRemaining, ...effects.map((effect) => effect.remaining));
+        remaining -= step;
+        enemy.burnTickRemaining -= step;
+        effects.forEach((effect) => { effect.remaining -= step; });
+        if (enemy.burnTickRemaining <= epsilon) {
+          const damage = Math.max(...effects.map((effect) => effect.strength));
+          enemy.hp -= damage;
+          const position = this.enemyPosition(enemy);
+          this.state.projectiles.push({
+            targetX: position.x, targetY: position.y, type: "ember", damage,
+            splash: true, burnTick: true, life: 0.16, maxLife: 0.16,
+          });
+          enemy.burnTickRemaining = 1;
+        }
+        effects = effects.filter((effect) => effect.remaining > epsilon);
+      }
+      if (enemy.burnEffects) enemy.burnEffects = effects;
+      if (!effects.length) delete enemy.burnTickRemaining;
+    }
+
     moveEnemy(enemy, delta) {
       let remaining = delta;
       let effects = enemy.slowEffects ?? [];
@@ -229,6 +262,10 @@
         if (tower.type === "small" && tower.upgrade === "trapper") {
           this.applySlow(enemy, towerUpgrades.small.trapper.slow, towerUpgrades.small.trapper.duration);
         }
+        if (tower.type === "ember" && enemy.hp > 0) {
+          const strength = tower.upgrade === "forgefire" ? towerUpgrades.ember.forgefire.burnDamage : definition.burnDamage;
+          this.applyBurn(enemy, strength, definition.burnDuration);
+        }
         game.projectiles.push({
           x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
           color: definition.color, type: tower.type, damage, life: 0.16, maxLife: 0.16,
@@ -237,9 +274,20 @@
         });
       };
       const explosive = tower.type === "wide" && tower.upgrade === "explosive";
-      const blastRadius = explosive ? towerUpgrades.wide.explosive.splashRadius : 0;
+      const wildfire = tower.type === "ember" && tower.upgrade === "wildfire";
+      const blastRadius = explosive ? towerUpgrades.wide.explosive.splashRadius
+        : wildfire ? towerUpgrades.ember.wildfire.burnRadius : 0;
       targets.forEach(({ enemy, position }) => {
         hit(enemy, position, this.towerDamage(tower, definition), false, blastRadius);
+        if (wildfire) {
+          game.enemies.forEach((other) => {
+            if (other === enemy || other.hp <= 0) return;
+            const otherPosition = this.enemyPosition(other);
+            if (Math.hypot(otherPosition.x - position.x, otherPosition.y - position.y) <= blastRadius + splashBoundaryTolerance) {
+              this.applyBurn(other, definition.burnDamage, definition.burnDuration);
+            }
+          });
+        }
         if (tower.type === "tall" && tower.upgrade === "shockwave") {
           const { splashDamage, splashRadius } = towerUpgrades.tall.shockwave;
           game.enemies.forEach((other) => {
@@ -281,7 +329,10 @@
           game.spawnTimer = enemySpawnIntervalForWave(game.wave);
         }
       }
-      game.enemies.forEach((enemy) => this.moveEnemy(enemy, delta));
+      game.enemies.forEach((enemy) => {
+        this.moveEnemy(enemy, delta);
+        this.advanceBurn(enemy, delta);
+      });
       game.towers.forEach((tower) => {
         tower.cooldown -= delta * this.attackSpeedMultiplier(tower);
         if (tower.cooldown <= 0) {

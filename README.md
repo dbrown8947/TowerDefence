@@ -12,6 +12,8 @@ Anvil Spires can become the 150-coin **Anvil Crusher**, dealing 6 damage to one 
 
 Twin-Furnaces can become the 173-coin **Fourfold Forge**, hitting up to four goblins for 1 damage each, or the 173-coin **Explosive Furnace**, hitting up to two targets and goblins within 40 board units of either target for 1 damage each. A goblin is hit at most once per explosive volley, even where blasts overlap.
 
+**Ember Brewer** costs 100 coins and lobs a flask at one goblin for 1 damage, then burns it for 1 damage per game second for 2 game seconds. Repeated hits refresh the burn without postponing its next tick. Only the strongest active burn applies, with weaker burns resuming if still active. The 150-coin **Forgefire Brewer** increases burn damage to 2 per second; the 150-coin **Wildfire Brewer** also burns living goblins within 40 board units of the target, but only the primary takes direct damage.
+
 Each tower can target **First** (furthest along the path, the default) or **Last** (least far along) among goblins in its range. Multi-target towers use the same ordering for all their shots.
 
 Use the Sound button to cycle game audio through 100%, 50%, and 0%. Sounds are synthesized locally and begin after a browser-approved interaction; the sound level remains in effect when the game is reset.

@@ -8,6 +8,74 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_ember_brewer_lifecycle_desktop_and_mobile(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, branch in [(1440, "forgefire"), (390, "wildfire")]:
+                    with self.subTest(width=width, branch=branch):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script("""(() => {
+                          let Simulation, Graphics;
+                          Object.defineProperty(window, "TowerDefenceSimulation", {
+                            configurable: true,
+                            set(Base) { Simulation = class extends Base {
+                              constructor(...args) { super(...args); window.testSimulation = this; }
+                            }; }, get() { return Simulation; },
+                          });
+                          Object.defineProperty(window, "TowerDefenceGraphics", {
+                            configurable: true,
+                            set(Base) { Graphics = class extends Base {
+                              constructor(...args) {
+                                super(...args);
+                                const render = this.render;
+                                this.render = state => { window.lastScene = state; render(state); };
+                              }
+                            }; }, get() { return Graphics; },
+                          });
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        self.assertEqual(page.locator(".tower-card").count(), 5)
+                        page.locator('[data-tower="ember"]').click()
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        point = {"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560}
+                        board.hover(position=point)
+                        page.wait_for_function("() => window.lastScene.placementPreview?.towerType === 'ember'")
+                        self.assertTrue(page.evaluate("window.lastScene.placementPreview.valid"))
+                        board.click(position=point)
+                        self.assertEqual(page.locator("#selected-title").inner_text(), "Ember Brewer")
+                        self.assertIn("Speed 1 · Range 129", page.locator("#selected-stats").inner_text())
+                        self.assertIn("burn", page.locator("#selected-effect").inner_text())
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 75 coins")
+                        self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
+                        page.locator('[data-priority="last"]').click()
+                        page.evaluate("window.testSimulation.state.coins = 150")
+                        page.wait_for_function("branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
+                                               arg=branch)
+                        page.locator(f'[data-upgrade="{branch}"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(),
+                                         "Forgefire Brewer" if branch == "forgefire" else "Wildfire Brewer")
+                        self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 187 coins")
+                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        page.locator("#sell-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "187")
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
+                                         page.evaluate("document.documentElement.clientWidth"))
+                        page.locator('[data-tower="ember"]').click()
+                        board.click(position=point)
+                        page.evaluate("window.testSimulation.state.gameState = 'over'")
+                        page.wait_for_function("() => document.querySelector('#sell-button').disabled")
+                        self.assertTrue(page.locator('[data-priority="first"]').is_disabled())
+                        page.locator("#reset-button").click()
+                        self.assertEqual(page.locator("#coins").inner_text(), "100")
+                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 0)
+                        page.close()
+            finally:
+                browser.close()
+
     def test_twin_furnace_upgrades_on_desktop_and_mobile(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -491,6 +559,7 @@ class GameSmokeTest(unittest.TestCase):
             "fast": ("Gearshot", "85", "Damage 1, Targets 1, Speed 3, Range 129"),
             "tall": ("Anvil Spire", "100", "Damage 3, Targets 1, Speed 1.25, Range 159"),
             "wide": ("Twin-Furnace", "115", "Damage 1, Targets 2, Speed 1.5, Range 137"),
+            "ember": ("Ember Brewer", "100", "Damage 1, Targets 1, Speed 1, Range 129"),
         }
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

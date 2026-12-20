@@ -23,6 +23,8 @@
     fast: { name: "Gearshot", price: 85, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
     tall: { name: "Anvil Spire", price: 100, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
     wide: { name: "Twin-Furnace", price: 115, damage: 1, targets: 2, speed: 1.5, range: 137, color: "#84d9d2" },
+    ember: { name: "Ember Brewer", price: 100, damage: 1, targets: 1, speed: 1, range: 129, color: "#f5a45f",
+      burnDamage: 1, burnDuration: 2, description: "Hits burn for 1 damage per game second for 2 game seconds." },
   };
   const towerUpgrades = {
     small: {
@@ -65,6 +67,16 @@
         name: "Explosive Furnace", price: Math.ceil(towers.wide.price * 1.5),
         splashRadius: 40, color: "#f08c62",
         description: "Fires at up to 2 goblins; each blast deals 1 damage within 40 board units. Each goblin is hit once per volley.",
+      },
+    },
+    ember: {
+      forgefire: {
+        name: "Forgefire Brewer", price: Math.ceil(towers.ember.price * 1.5), burnDamage: 2, color: "#f6ca63",
+        description: "Hits deal 1 damage and burn the target for 2 damage per game second for 2 seconds.",
+      },
+      wildfire: {
+        name: "Wildfire Brewer", price: Math.ceil(towers.ember.price * 1.5), burnRadius: 40, color: "#d8a2df",
+        description: "Hits deal 1 damage to the target and burn living goblins within 40 board units for 1 damage per game second for 2 seconds.",
       },
     },
   };

@@ -588,11 +588,64 @@
         });
       }
 
+      function drawEmberBrewer(tower, pose) {
+        const { x, y } = tower;
+        const forgefire = tower.upgrade === "forgefire";
+        const wildfire = tower.upgrade === "wildfire";
+        const accent = forgefire ? "#f6ca63" : wildfire ? "#d8a2df" : "#edab5f";
+        drawTowerPolygon([
+          [x - 10, y + 7], [x - 8, y - 3], [x - 5, y - 7], [x + 5, y - 7],
+          [x + 9, y - 2], [x + 10, y + 7], [x + 5, y + 9], [x - 6, y + 9],
+        ], wildfire ? "#714659" : forgefire ? "#81502f" : "#79483b");
+        ctx.fillStyle = accent;
+        ctx.fillRect(x - 8, y + 3, 16, 3);
+        ctx.fillStyle = "#523c2f";
+        ctx.fillRect(x - 8, y + 6, 6, 3);
+        ctx.fillRect(x + 2, y + 6, 6, 3);
+        withTowerHead(pose, (side, rear) => {
+          ctx.fillStyle = rear ? "#78513b" : "#dfb47d";
+          ctx.fillRect(x - 4, y - 10, 8, 7);
+          if (side) ctx.fillRect(x + (side > 0 ? 4 : -6), y - 7, 2, 3);
+          drawTowerPolygon([
+            [x - 6, y - 9], [x - 4, y - 14], [x + 4, y - 14], [x + 6, y - 9],
+          ], "#704338");
+          ctx.fillStyle = accent;
+          ctx.fillRect(x - 4, y - 12, 8, 2);
+          if (!rear) {
+            ctx.fillStyle = "#302a23";
+            if (side) ctx.fillRect(x + (side > 0 ? 2 : -3), y - 8, 2, 2);
+            else {
+              ctx.fillRect(x - 3, y - 8, 2, 2);
+              ctx.fillRect(x + 1, y - 8, 2, 2);
+            }
+            drawTowerPolygon([
+              [x - 4, y - 4], [x + 4, y - 4], [x + 3, y + 2], [x, y + 4], [x - 3, y + 2],
+            ], "#c8894d", "#513c2c", 1);
+          } else {
+            ctx.fillStyle = "#b97e4a";
+            ctx.fillRect(x - 4, y - 4, 8, 4);
+          }
+        });
+        ctx.save();
+        ctx.translate(x, y + 1);
+        ctx.rotate(pose.angles[0]);
+        ctx.fillStyle = "#d5a277";
+        ctx.fillRect(2, -1, 8 - pose.recoil * 2, 3);
+        ctx.fillStyle = wildfire ? "#b777bc" : "#e87932";
+        ctx.fillRect(8 - pose.recoil * 2, -4, 6, 7);
+        ctx.fillStyle = "#ffd06c";
+        ctx.fillRect(9 - pose.recoil * 2, -3, 3, 4);
+        ctx.fillStyle = "#513c2c";
+        ctx.fillRect(9 - pose.recoil * 2, -6, 4, 2);
+        ctx.restore();
+      }
+
       function drawTowerArt(type, tower, pose) {
         if (type === "small") drawTrailWarden(tower, pose);
         else if (type === "fast") drawGearshot(tower, pose);
         else if (type === "tall") drawAnvilSpire(tower, pose);
         else if (type === "wide") drawTwinFurnace(tower, pose);
+        else if (type === "ember") drawEmberBrewer(tower, pose);
         else throw new Error(`Missing artwork for tower type: ${type}`);
       }
 
@@ -864,6 +917,22 @@
           ctx.lineWidth = 2;
           ctx.stroke();
         }
+        if (enemy.burnEffects?.length) {
+          ctx.beginPath();
+          ctx.ellipse(x, y + enemy.radius * 0.65, enemy.radius * 0.65, 3, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = "#f48b43";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#ffb956";
+          ctx.beginPath();
+          ctx.moveTo(x + enemy.radius * 0.65, y - enemy.radius * 0.25);
+          ctx.lineTo(x + enemy.radius * 0.45, y - enemy.radius * 0.9);
+          ctx.lineTo(x + enemy.radius * 0.9, y - enemy.radius * 0.5);
+          ctx.lineTo(x + enemy.radius, y - enemy.radius);
+          ctx.lineTo(x + enemy.radius * 1.15, y - enemy.radius * 0.2);
+          ctx.closePath();
+          ctx.fill();
+        }
         const appearance = goblinAppearanceForLevel(enemy.level);
         const facing = goblinFacing(enemy.distance);
         if (facing === "up" || facing === "down") drawGoblin(enemy, x, y, appearance, facing === "up");
@@ -921,16 +990,17 @@
       function drawProjectiles(projectiles) {
         projectiles.forEach((projectile) => {
           const progress = 1 - projectile.life / projectile.maxLife;
+          if (projectile.burnTick) return;
           if (projectile.blastRadius) {
             ctx.save();
             ctx.beginPath();
             ctx.arc(projectile.targetX, projectile.targetY, projectile.blastRadius * (0.4 + progress * 0.6), 0, Math.PI * 2);
             ctx.globalAlpha = (1 - progress) * 0.7;
-            ctx.fillStyle = "#f08c62";
+            ctx.fillStyle = projectile.type === "ember" ? "#d8a2df" : "#f08c62";
             ctx.globalAlpha *= 0.2;
             ctx.fill();
             ctx.globalAlpha = (1 - progress) * 0.7;
-            ctx.strokeStyle = "#ffc17f";
+            ctx.strokeStyle = projectile.type === "ember" ? "#f1c6e8" : "#ffc17f";
             ctx.lineWidth = 2;
             ctx.stroke();
             ctx.restore();
@@ -947,7 +1017,8 @@
             return;
           }
           const x = projectile.x + (projectile.targetX - projectile.x) * progress;
-          const y = projectile.y + (projectile.targetY - projectile.y) * progress;
+          const y = projectile.y + (projectile.targetY - projectile.y) * progress -
+            (projectile.type === "ember" ? Math.sin(progress * Math.PI) * 24 : 0);
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(Math.atan2(projectile.targetY - projectile.y, projectile.targetX - projectile.x));
@@ -983,6 +1054,13 @@
             ctx.stroke();
             ctx.fillStyle = "#f0c16d";
             ctx.fillRect(-1, -1, 2, 2);
+          } else if (projectile.type === "ember") {
+            ctx.fillStyle = "#f08038";
+            ctx.fillRect(-3, -3, 7, 6);
+            ctx.fillStyle = "#ffd16b";
+            ctx.fillRect(-2, -2, 4, 4);
+            ctx.fillStyle = "#593c2b";
+            ctx.fillRect(4, -2, 2, 4);
           } else {
             ctx.shadowColor = "#ffd56d";
             ctx.shadowBlur = 7;

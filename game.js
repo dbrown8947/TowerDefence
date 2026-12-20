@@ -253,6 +253,7 @@
       selectedStats.textContent = `Damage ${simulation.towerDamage(selectedPlacedTower)} · Targets ${simulation.targetCount(selectedPlacedTower)} · Speed ${speed} · Range ${definition.range}`;
       const bonus = Math.round((speedMultiplier - 1) * 100);
       selectedEffect.textContent = [
+        upgrade ? null : definition.description,
         upgrade?.description,
         bonus ? `Attack speed bonus: +${bonus}%.` : null,
         Object.keys(options).length === 0 ? "No upgrades available yet." : null,
