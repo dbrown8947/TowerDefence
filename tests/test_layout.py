@@ -104,6 +104,69 @@ class LayoutTest(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_wave_panel_position_and_wave_twenty_controls(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height, beside in ((1920, 1080, True), (2560, 1440, True),
+                                               (1366, 768, False), (390, 844, False)):
+                    with self.subTest(width=width, height=height):
+                        page = self.open_game(browser, width, height)
+                        page.wait_for_function(
+                            "expected => document.querySelector('.game-layout').classList.contains('wave-in-sidebar') === expected",
+                            arg=beside)
+                        for wave in (0, 20):
+                            if wave:
+                                page.evaluate("""() => Object.assign(window.testSimulation.state,
+                                  {gameState: 'between', wave: 20})""")
+                                page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                            board = page.locator(".board-wrap").bounding_box()
+                            selected = page.locator(".selected-slot").bounding_box()
+                            panel = page.locator(".wave-panel").bounding_box()
+                            if beside:
+                                self.assertAlmostEqual(panel["x"], selected["x"], delta=1)
+                                self.assertGreaterEqual(panel["y"], selected["y"] + selected["height"])
+                                self.assertLessEqual(panel["y"] + panel["height"], height)
+                            else:
+                                self.assertGreaterEqual(panel["y"], board["y"] + board["height"])
+                            if width >= 1100:
+                                self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                            self.assertEqual(page.evaluate("""() => [...document.querySelectorAll(
+                              '.wave-panel, .wave-panel button, .wave-copy, .move-on-note'
+                            )].filter(el => el.getClientRects().length &&
+                              (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1))
+                              .map(el => el.outerHTML.slice(0, 120))"""), [])
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_wave_panel_reacts_to_resize_and_larger_text_without_losing_focus(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = self.open_game(browser, 1440, 1000)
+                page.wait_for_function("document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
+                page.locator("#reset-button").focus()
+                style = page.add_style_tag(content="""
+                  .tower-panel .tower-copy strong, .tower-panel .metric-label,
+                  .tower-panel .metric-value { font-size: 18px !important; }
+                """)
+                page.wait_for_function("!document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
+                self.assertEqual(page.evaluate("document.activeElement.id"), "reset-button")
+                self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), 1000)
+                style.evaluate("element => element.remove()")
+                page.wait_for_function("document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
+                page.set_viewport_size({"width": 1440, "height": 768})
+                page.wait_for_function("!document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
+                self.assertEqual(page.evaluate("document.activeElement.id"), "reset-button")
+                page.set_viewport_size({"width": 1440, "height": 1000})
+                page.wait_for_function("document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
+                self.assertEqual(page.evaluate("document.activeElement.id"), "reset-button")
+                page.close()
+            finally:
+                browser.close()
+
     def test_reset_confirmation_preserves_or_resets_game(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

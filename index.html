@@ -126,7 +126,7 @@
             </div>
           </div>
           <button class="primary-button" id="wave-button" type="button">Start first wave</button>
-          <div id="move-on-option" hidden>
+          <div class="move-on-option" id="move-on-option" hidden>
             <button class="move-on-button" type="button" aria-describedby="move-on-note">Move on</button>
             <p class="move-on-note" id="move-on-note">Start Map 2 with fresh defences and resources.</p>
           </div>
@@ -239,6 +239,7 @@
         </div>
         <div class="cutscene-audio-controls">
           <button type="button" class="cutscene-sound" id="cutscene-sound" aria-label="Sound: 100%">Sound 100%</button>
+          <label class="cutscene-voice-toggle"><input type="checkbox" id="cutscene-voice-enabled" autocomplete="off"> Enable voice acting</label>
           <p class="cutscene-audio-status" id="cutscene-audio-status" aria-live="polite"></p>
           <button type="button" class="cutscene-audio-retry" id="cutscene-audio-retry" hidden>Enable scene audio</button>
         </div>

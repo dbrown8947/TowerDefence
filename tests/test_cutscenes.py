@@ -196,7 +196,7 @@ class CutsceneTest(unittest.TestCase):
                     self.scene(page, "opening")
                     if width == 390 and url.startswith("file:"):
                         self.screenshot(page, "cutscene-opening-mobile.png")
-                    for selector in ("#cutscene-next", "#cutscene-skip", "#cutscene-text", "#cutscene-sound"):
+                    for selector in ("#cutscene-next", "#cutscene-skip", "#cutscene-text", "#cutscene-sound", "#cutscene-voice-enabled"):
                         bounds = page.locator(selector).bounding_box()
                         self.assertGreaterEqual(bounds["x"], 0)
                         self.assertGreaterEqual(bounds["y"], 0)
@@ -310,6 +310,7 @@ class CutsceneTest(unittest.TestCase):
           };
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.locator("#cutscene-voice-enabled").check()
         page.locator("#cutscene-next").click()
         page.wait_for_function(
             "document.querySelector('#cutscene-audio-status').textContent.includes('unavailable')")
@@ -363,6 +364,7 @@ class CutsceneTest(unittest.TestCase):
                   };
                 })();""" % path.name)
                 page.goto(url)
+                page.locator("#cutscene-voice-enabled").check()
                 page.locator("#cutscene-next").click()
                 page.wait_for_function("window.lastTestClip && !window.lastTestClip.paused")
                 self.assertEqual(page.locator("#cutscene-audio-status").inner_text(), "")
@@ -401,6 +403,7 @@ class CutsceneTest(unittest.TestCase):
                     self.assertGreater(duration, 0)
                     if url.startswith("file:"):
                         self.assertLess(duration, 15)
+                page.locator("#cutscene-voice-enabled").check()
                 for _ in range(4):
                     page.locator("#cutscene-next").click()
                 self.assertEqual(page.locator("#cutscene-speaker").inner_text(), "SMITH")
@@ -422,6 +425,7 @@ class CutsceneTest(unittest.TestCase):
           };
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.locator("#cutscene-voice-enabled").check()
         page.wait_for_function("!document.querySelector('#cutscene-audio-retry').hidden")
         self.assertIn("blocked", page.locator("#cutscene-audio-status").inner_text())
         page.locator("#cutscene-audio-retry").click()
@@ -436,6 +440,98 @@ class CutsceneTest(unittest.TestCase):
         self.assertIn("muted", page.locator("#cutscene-audio-status").inner_text())
         page.locator("#cutscene-skip").click()
         self.assertTrue(page.evaluate("window.testClips[1].paused"))
+
+    def test_voice_checkbox_session_and_pending_playback(self):
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            for width, height in ((1366, 768), (390, 844)):
+                with self.subTest(url=url, width=width):
+                    page = self.browser.new_page(viewport={"width": width, "height": height})
+                    self.addCleanup(page.close)
+                    page.add_init_script("""(() => {
+                      let Simulation;
+                      window.testClips = [];
+                      Object.defineProperty(window, 'TowerDefenceSimulation', {
+                        configurable: true,
+                        set(Base) { Simulation = class extends Base {
+                          constructor(...args) { super(...args); window.testSimulation = this; }
+                        }; },
+                        get() { return Simulation; },
+                      });
+                      window.Audio = class {
+                        constructor(url) {
+                          this.url = url; this.paused = true; this.ended = false;
+                          window.testClips.push(this);
+                        }
+                        addEventListener() {}
+                        play() {
+                          this.paused = false;
+                          return new Promise((resolve, reject) => {
+                            this.resolve = resolve; this.reject = reject;
+                          });
+                        }
+                        pause() { this.paused = true; }
+                      };
+                    })();""")
+                    page.goto(url)
+                    checkbox = page.get_by_role("checkbox", name="Enable voice acting")
+                    self.assertFalse(checkbox.is_checked())
+                    self.assertEqual(page.evaluate("window.testClips.length"), 0)
+                    page.locator("#cutscene-next").click()
+                    self.assertEqual(page.evaluate("window.testClips.length"), 0)
+                    checkbox.focus()
+                    page.keyboard.press("Space")
+                    self.assertTrue(checkbox.is_checked())
+                    self.assertEqual(page.evaluate("window.testClips.length"), 1)
+                    self.assertFalse(page.evaluate("window.testClips[0].paused"))
+                    checkbox.uncheck()
+                    self.assertTrue(page.evaluate("window.testClips[0].paused"))
+                    page.evaluate("""() => {
+                      window.testClips[0].paused = false;
+                      window.testClips[0].resolve();
+                    }""")
+                    page.wait_for_function("window.testClips[0].paused")
+                    self.assertTrue(page.locator("#cutscene-audio-retry").is_hidden())
+                    checkbox.check()
+                    self.assertEqual(page.evaluate("window.testClips.length"), 2)
+                    page.locator("#cutscene-next").click()
+                    self.assertTrue(page.evaluate("window.testClips[1].paused"))
+                    self.assertEqual(page.evaluate("window.testClips.length"), 3)
+                    page.evaluate("window.testClips[1].reject(new DOMException('blocked', 'NotAllowedError'))")
+                    page.wait_for_timeout(25)
+                    self.assertTrue(page.locator("#cutscene-audio-retry").is_hidden())
+                    self.assertEqual(page.locator("#cutscene-audio-status").inner_text(), "")
+                    page.locator("#cutscene-sound").click()
+                    self.assertEqual(page.evaluate("window.testClips[2].volume"), 0.5)
+                    page.locator("#cutscene-sound").click()
+                    self.assertEqual(page.evaluate("window.testClips[2].volume"), 0)
+                    checkbox.uncheck()
+                    count = page.evaluate("window.testClips.length")
+                    checkbox.check()
+                    self.assertEqual(page.evaluate("window.testClips.length"), count)
+                    self.assertIn("muted", page.locator("#cutscene-audio-status").inner_text())
+                    page.locator("#cutscene-sound").click()
+                    self.assertEqual(page.evaluate("window.testClips.length"), count + 1)
+                    page.locator("#cutscene-skip").click()
+                    self.clear_wave(page)
+                    page.locator(".move-on-button").click()
+                    self.scene(page, "stonehold")
+                    self.assertTrue(checkbox.is_checked())
+                    self.assertEqual(page.evaluate("window.testClips.at(-1).url"),
+                                     "audio/cutscenes/stonehold-goblins.ogg")
+                    page.locator("#cutscene-skip").click()
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.locator("#reset-button").click()
+                    page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+                    self.scene(page, "defeat")
+                    self.assertTrue(checkbox.is_checked())
+                    checkbox.uncheck()
+                    page.reload()
+                    self.scene(page, "opening")
+                    self.assertFalse(checkbox.is_checked())
+                    self.assertEqual(page.evaluate("window.testClips.length"), 0)
+                    page.close()
 
     def test_welcome_waits_for_opening_and_plays_once(self):
         for action in ("complete", "skip", "shortcut"):
@@ -487,7 +583,7 @@ class CutsceneTest(unittest.TestCase):
         def finish_scene(name):
             self.scene(page, name)
             while page.locator("#cutscene").evaluate("element => element.open"):
-                for selector in ("#cutscene-text", "#cutscene-skip", "#cutscene-next", "#cutscene-sound"):
+                for selector in ("#cutscene-text", "#cutscene-skip", "#cutscene-next", "#cutscene-sound", "#cutscene-voice-enabled"):
                     bounds = page.locator(selector).bounding_box()
                     self.assertGreaterEqual(bounds["x"], 0, (name, selector))
                     self.assertGreaterEqual(bounds["y"], 0, (name, selector))

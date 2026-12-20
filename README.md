@@ -6,7 +6,7 @@ A browser-based tower-defence game and AI experiment. Open `index.html` in a mod
 
 Choose a defence, place it off the road, and start a wave. Select placed towers to upgrade, change targeting, or sell them. Use the controls to adjust speed and sound or reset the current map.
 
-After Wave 20 on Map 1 or 2, choose **Move on** to start the next map with fresh resources, or keep playing the current map. Cutscenes pause gameplay; use **Next**, **Skip scene**, or Escape to continue. If autoplay is blocked, select **Enable scene audio**.
+After Wave 20 on Map 1 or 2, choose **Move on** to start the next map with fresh resources, or keep playing the current map. Cutscenes pause gameplay; use **Next**, **Skip scene**, or Escape to continue. Voice acting is muted by default; enable it with the scene checkbox. If autoplay is blocked, select **Enable scene audio**.
 
 ## Voice clips
 

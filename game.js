@@ -39,6 +39,8 @@
   const cutsceneAudioStatus = document.querySelector("#cutscene-audio-status");
   const cutsceneAudioRetry = document.querySelector("#cutscene-audio-retry");
   const cutsceneSound = document.querySelector("#cutscene-sound");
+  const cutsceneVoiceEnabled = document.querySelector("#cutscene-voice-enabled");
+  cutsceneVoiceEnabled.checked = false;
   const cutsceneNext = document.querySelector("#cutscene-next");
   const cutsceneSkip = document.querySelector("#cutscene-skip");
 
@@ -155,7 +157,7 @@
     stopSceneVoice();
     cutsceneAudioStatus.textContent = "";
     cutsceneAudioRetry.hidden = true;
-    if (!voiceId) return;
+    if (!cutsceneVoiceEnabled.checked || !voiceId) return;
     if (!Object.hasOwn(window.TowerDefenceVoices, voiceId)) {
       console.error(`Missing cutscene voice mapping: ${voiceId}`);
       cutsceneAudioStatus.textContent = "Voice mapping missing; captions are available.";
@@ -187,7 +189,9 @@
       }
     }
     clip.addEventListener("error", () => reportFailure(clip.error));
-    clip.play().catch(reportFailure);
+    clip.play().then(() => {
+      if (generation !== voiceGeneration) clip.pause();
+    }).catch(reportFailure);
   }
 
   function finishScene(event) {
@@ -217,6 +221,17 @@
     }
   });
   cutsceneSkip.addEventListener("click", finishScene);
+  cutsceneVoiceEnabled.addEventListener("change", (event) => {
+    if (cutsceneVoiceEnabled.checked) {
+      audio.unlock(event);
+      const [speaker, , voiceId] = activeScene.beats[sceneIndex];
+      playSceneVoice(voiceId, Boolean(speaker));
+    } else {
+      stopSceneVoice();
+      cutsceneAudioStatus.textContent = "";
+      cutsceneAudioRetry.hidden = true;
+    }
+  });
   cutsceneAudioRetry.addEventListener("click", (event) => {
     audio.unlock(event);
     const [speaker, , voiceId] = activeScene.beats[sceneIndex];
@@ -585,13 +600,46 @@
   cutsceneSound.addEventListener("click", changeSound);
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
+  const gameLayout = document.querySelector(".game-layout");
+  const sidebar = document.querySelector(".sidebar");
+  const wavePanel = document.querySelector(".wave-panel");
+
+  function updateWaveLayout() {
+    let fits = false;
+    if (window.matchMedia("(min-width: 1100px)").matches) {
+      const measure = wavePanel.cloneNode(true);
+      measure.classList.add("sidebar-wave", "sidebar-wave-measure");
+      measure.querySelector("#move-on-option").hidden = false;
+      measure.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+      measure.setAttribute("aria-hidden", "true");
+      measure.inert = true;
+      document.body.append(measure);
+      const gap = parseFloat(getComputedStyle(sidebar).rowGap);
+      const scale = sidebar.getBoundingClientRect().width / sidebar.offsetWidth;
+      const top = sidebar.offsetHeight + gap;
+      const height = measure.offsetHeight;
+      fits = sidebar.getBoundingClientRect().bottom + gap * scale
+        + measure.getBoundingClientRect().height + 8 * scale <= window.innerHeight;
+      measure.remove();
+      gameLayout.style.setProperty("--wave-top", `${top}px`);
+      gameLayout.style.setProperty("--wave-height", `${height}px`);
+    }
+    gameLayout.classList.toggle("wave-in-sidebar", fits);
+    wavePanel.classList.toggle("sidebar-wave", fits);
+  }
+
   window.addEventListener("resize", () => {
     graphics.resize();
     if (!announcement.hidden) updateAnnouncementTravel();
+    updateWaveLayout();
   });
   if (typeof ResizeObserver !== "undefined") {
     new ResizeObserver(() => graphics.resize()).observe(canvas);
+    const layoutObserver = new ResizeObserver(updateWaveLayout);
+    layoutObserver.observe(sidebar);
+    layoutObserver.observe(wavePanel);
   }
+  updateWaveLayout();
   canvas.addEventListener("click", (event) => {
     if (activeScene) return;
     audio.unlock(event);
