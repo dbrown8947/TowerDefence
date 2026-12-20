@@ -563,8 +563,12 @@ class GameSmokeTest(unittest.TestCase):
                             page.evaluate("document.documentElement.scrollWidth"),
                             page.evaluate("document.documentElement.clientWidth"),
                         )
-                        self.assertEqual(board.get_attribute("width"), "900")
-                        self.assertEqual(board.get_attribute("height"), "560")
+                        dimensions = board.evaluate("el => [el.width, el.height]")
+                        scale = dimensions[0] / 900
+                        self.assertGreaterEqual(scale, 1)
+                        self.assertLessEqual(scale, 2)
+                        self.assertEqual(dimensions[1], 560 * scale)
+                        self.assertGreaterEqual(dimensions[0], min(size["width"], 1800))
                         page.locator('[data-tower="small"]').click()
                         board.click(position={
                             "x": size["width"] * 160 / 900,
@@ -575,6 +579,87 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertEqual(page.locator("#coins").inner_text(), "70")
                         self.assertTrue(page.locator("#wave-button").is_visible())
                         page.close()
+            finally:
+                browser.close()
+
+    def test_board_and_terrain_resolution_follow_display_and_dpr(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height, dpr in ((1920, 1080, 1), (390, 844, 3)):
+                    with self.subTest(width=width, dpr=dpr):
+                        page = browser.new_page(viewport={"width": width, "height": height},
+                                                device_scale_factor=dpr)
+                        page.add_init_script("""(() => {
+                          const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+                          const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
+                          window.terrainGenerations = 0;
+                          CanvasRenderingContext2D.prototype.createLinearGradient = function(...args) {
+                            if (!this.canvas.id) window.terrainGenerations++;
+                            return gradient.apply(this, args);
+                          };
+                          CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+                            if (this.canvas.id === "board") {
+                              window.terrainDraw = {width: image.width, height: image.height,
+                                boardWidth: this.canvas.width, boardHeight: this.canvas.height,
+                                transform: this.getTransform().a, args};
+                            }
+                            return drawImage.call(this, image, ...args);
+                          };
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.wait_for_function("() => window.terrainDraw !== undefined")
+                        board = page.locator("#board")
+                        size = board.bounding_box()
+                        data = page.evaluate("window.terrainDraw")
+                        self.assertEqual((data["width"], data["height"]),
+                                         (data["boardWidth"], data["boardHeight"]))
+                        self.assertGreater(data["boardWidth"], 900)
+                        self.assertGreaterEqual(data["boardWidth"], min(size["width"] * dpr, 1800))
+                        self.assertLessEqual(data["boardWidth"], 1800)
+                        self.assertEqual(data["transform"], data["boardWidth"] / 900)
+                        self.assertEqual(data["args"], [0, 0, 900, 560])
+                        initial = page.evaluate("window.terrainGenerations")
+                        page.wait_for_timeout(150)
+                        self.assertEqual(page.evaluate("window.terrainGenerations"), initial)
+                        page.set_viewport_size({"width": 1920 if width == 390 else 390, "height": 900})
+                        page.wait_for_function("old => window.terrainDraw.boardWidth !== old", arg=data["boardWidth"])
+                        resized = page.evaluate("window.terrainDraw")
+                        self.assertEqual((resized["width"], resized["height"]),
+                                         (resized["boardWidth"], resized["boardHeight"]))
+                        self.assertLessEqual(resized["boardWidth"], 1800)
+                        after_resize = page.evaluate("window.terrainGenerations")
+                        self.assertEqual(after_resize, initial + 1)
+                        page.wait_for_timeout(150)
+                        self.assertEqual(page.evaluate("window.terrainGenerations"), after_resize)
+                        board.click(position={"x": board.bounding_box()["width"] * 160 / 900,
+                                              "y": board.bounding_box()["height"] * 200 / 560})
+                        self.assertEqual(page.locator("#coins").inner_text(), "70")
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_device_pixel_ratio_change_keeps_placed_tower_aligned(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
+                page.goto((ROOT / "index.html").as_uri())
+                board = page.locator("#board")
+                box = board.bounding_box()
+                point = {"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560}
+                board.click(position=point)
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                original_width = board.evaluate("el => el.width")
+                page.evaluate("""() => {
+                  Object.defineProperty(window, "devicePixelRatio", {configurable: true, value: 2});
+                  window.dispatchEvent(new Event("resize"));
+                }""")
+                page.wait_for_function("old => document.querySelector('#board').width > old", arg=original_width)
+                self.assertEqual(board.evaluate("el => [el.width, el.height]"), [1800, 1120])
+                board.click(position=point)
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                self.assertEqual(page.locator("#coins").inner_text(), "70")
             finally:
                 browser.close()
 

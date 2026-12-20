@@ -365,7 +365,7 @@ class AnnouncementTest(unittest.TestCase):
                   });
                   window.nextFrame(1000);
                   window.nextFrame(1050);
-                  return {texts, scale: board.getBoundingClientRect().width / board.width};
+                  return {texts, scale: board.getBoundingClientRect().width / TowerDefenceDefinitions.map.width};
                 }""")
                 self.assertEqual([text["value"] for text in result["texts"]], ["-1", "-3"])
                 self.assertGreaterEqual(result["texts"][0]["fontSize"] * result["scale"], 10.99)

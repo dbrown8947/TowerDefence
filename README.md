@@ -24,6 +24,8 @@ Goblin colors change for each level through level 11, the highest level reached 
 
 Game definitions live in `definitions.js`; `simulation.js` runs deterministic gameplay independently of the interface. `game.js` connects the simulation to the controls, and `audio.js` supplies synthesized cues. `graphics.js` coordinates rendering and animation state, while `graphics-map.js`, `graphics-towers.js`, `graphics-goblins.js`, and `graphics-projectiles.js` draw their respective parts of the scene. The game itself requires no build step or dependencies.
 
+The board and cached terrain render at the displayed size and device pixel ratio, in quarter-scale steps capped at twice the logical map resolution. Terrain is regenerated only when that scale changes; gameplay coordinates remain unchanged.
+
 To add a tower, define its existing-style type and stats in `definitions.js`, implement its combat effects in `simulation.js`, add its artwork and projectile to the appropriate graphics files, and map a synthesized cue in `audio.js`. The interface builds its tower cards from the definitions.
 
 Upgrade choices are defined in `towerUpgrades` by tower type and branch, including each choice's name, price and description. The interface and purchase/refund handling use these definitions; branch-specific combat effects and artwork belong in `simulation.js` and `graphics-towers.js`. Keep scripts in `index.html` in dependency order and add focused tests for new behavior.

@@ -387,8 +387,12 @@
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
   window.addEventListener("resize", () => {
+    graphics.resize();
     if (!announcement.hidden) updateAnnouncementTravel();
   });
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => graphics.resize()).observe(canvas);
+  }
   canvas.addEventListener("click", (event) => {
     audio.unlock(event);
     const point = canvasPoint(event);

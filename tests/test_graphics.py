@@ -56,6 +56,36 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_map_gates_mark_route_edges_and_leave_road_open(self):
+        result = self.page.evaluate("""() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 900; canvas.height = 560;
+          const ctx = canvas.getContext("2d");
+          const original = CanvasRenderingContext2D.prototype.fillText;
+          const labels = [];
+          CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...rest) {
+            if (text === "IN" || text === "OUT") labels.push({text, x, y, scale: this.getTransform().a});
+            return original.call(this, text, x, y, ...rest);
+          };
+          try {
+            const map = createMapGraphics({ctx, ...TowerDefenceDefinitions.map});
+            map.setResolution(2);
+            map.drawBackground();
+          } finally {
+            CanvasRenderingContext2D.prototype.fillText = original;
+          }
+          return {labels, road: [[20, 92], [880, 500]].map(([x, y]) =>
+            Array.from(ctx.getImageData(x, y, 1, 1).data))};
+        }""")
+        self.assertEqual(result["labels"], [
+            {"text": "IN", "x": 19, "y": 49, "scale": 2},
+            {"text": "OUT", "x": 881, "y": 457, "scale": 2},
+        ])
+        for red, green, blue, alpha in result["road"]:
+            self.assertGreater(red, green)
+            self.assertGreater(green, blue)
+            self.assertEqual(alpha, 255)
+
     def test_ember_upgrades_burn_cue_and_damage_tick(self):
         result = self.page.evaluate("""() => {
           const tower = {x: 400, y: 200, type: "ember"};
@@ -206,7 +236,7 @@ class GraphicsTest(unittest.TestCase):
           }
           return text;
         }""")
-        self.assertEqual(labels, ["IN", "OUT"] * 4)
+        self.assertEqual(labels, [])
 
     def test_damage_text_covers_lethal_and_multi_target_hits_and_expires(self):
         result = self.page.evaluate("""() => {

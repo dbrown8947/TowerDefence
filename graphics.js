@@ -1,6 +1,9 @@
 "use strict";
 
 (() => {
+  const maxBackingScale = 2;
+  const resolutionSteps = 4;
+
   class TowerDefenceGraphics {
     constructor({ canvas, path, grid, roadWidth, roadInnerWidth, towers, towerCards, goblinPalette }) {
       const ctx = canvas.getContext("2d");
@@ -8,7 +11,7 @@
 
       const width = canvas.width;
       const height = canvas.height;
-      const { drawBackground } = createMapGraphics({ ctx, path, grid, roadWidth, roadInnerWidth, width, height });
+      const { drawBackground, setResolution } = createMapGraphics({ ctx, path, grid, roadWidth, roadInnerWidth, width, height });
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
       const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
       const { drawProjectiles } = createProjectileGraphics(ctx);
@@ -18,6 +21,19 @@
       const damageDuration = 0.65;
       const damageOffsets = [0, -1, 1, -2, 2];
       let damageEffects = [];
+      let backingScale = 0;
+
+      this.resize = () => {
+        const displayWidth = canvas.getBoundingClientRect().width || width;
+        const requiredScale = displayWidth * (window.devicePixelRatio || 1) / width;
+        const scale = Math.min(maxBackingScale, Math.max(1, Math.ceil(requiredScale * resolutionSteps) / resolutionSteps));
+        if (backingScale === scale) return;
+        backingScale = scale;
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        setResolution(scale);
+      };
 
       function towerKey(tower) {
         return `${tower.type}:${tower.x}:${tower.y}`;
@@ -181,6 +197,7 @@
         if (placementPreview) drawPlacementPreview(placementPreview);
       };
 
+      this.resize();
       drawTowerIcons();
     }
   }
