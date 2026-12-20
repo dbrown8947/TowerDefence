@@ -24,6 +24,7 @@ class GraphicsTest(unittest.TestCase):
         self.page.add_script_tag(path=str(ROOT / "simulation.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics-anvil-art.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics-ember-art.js"))
+        self.page.add_script_tag(path=str(ROOT / "graphics-furnace-art.js"))
         for module in ("map", "towers", "goblins", "projectiles"):
             self.page.add_script_tag(path=str(ROOT / f"graphics-{module}.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics.js"))
@@ -958,7 +959,7 @@ class GraphicsTest(unittest.TestCase):
           // Keep the weapons in the same position so the comparison isolates the dwarf.
           graphicsContext.rotate = () => {};
           const directions = [[-100, 0], [100, 0], [0, -100], [0, 100]];
-          return ["small", "fast", "tall", "wide", "ember"].map(type => {
+          return ["small", "fast", "tall", "ember"].map(type => {
             const tower = {x: 400, y: 200, type};
             testGraphics.clearAnimations();
             drawScene([tower], [], 1260);
@@ -1020,6 +1021,80 @@ class GraphicsTest(unittest.TestCase):
         self.assertTrue(all(view["marks"][1] == result[3]["marks"][0] for view in result[:3]))
         self.assertNotEqual(result[1]["pixels"], result[2]["pixels"])
         self.assertNotEqual(result[0]["pixels"], result[3]["pixels"])
+
+    def test_furnace_mounts_aim_independently_and_layer_behind_the_forge(self):
+        result = self.page.evaluate("""() => {
+          return [null, 'fourfold', 'explosive'].map(upgrade => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+            const rotate = ctx.rotate.bind(ctx), drawImage = ctx.drawImage.bind(ctx);
+            const events = [];
+            ctx.rotate = angle => { events.push(angle); rotate(angle); };
+            ctx.drawImage = (...args) => { events.push('body'); drawImage(...args); };
+            const art = createTowerGraphics(ctx);
+            art.drawTowerArt('wide', {x: 48, y: 48, upgrade},
+              {angles: [0, -Math.PI / 2, Math.PI, Math.PI / 2], recoil: 0.5, idle: 0});
+            const fired = events.slice();
+            events.length = 0;
+            art.drawTowerArt('wide', {x: 48, y: 48, upgrade},
+              {angles: [0], recoil: 0, idle: 0});
+            return {upgrade, fired, idle: events};
+          });
+        }""")
+        for variant in result:
+            count = 4 if variant["upgrade"] == "fourfold" else 2
+            expected = [-1.5707963267948966, "body", 0]
+            if count == 4:
+                expected += [3.141592653589793, 1.5707963267948966]
+            self.assertEqual(variant["fired"], expected)
+            self.assertEqual(variant["idle"], ["body"] + [0] * count)
+
+    def test_furnace_variants_do_not_overlap_at_minimum_spacing(self):
+        overlap = self.page.evaluate("""() => {
+          const shapes = [];
+          for (const upgrade of [null, 'fourfold', 'explosive']) {
+            for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+              for (const recoil of [0, 1]) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 96;
+                const ctx = canvas.getContext('2d');
+                createTowerGraphics(ctx).drawTowerArt('wide', {x: 48, y: 48, upgrade},
+                  {angles: [angle, angle, angle, angle], recoil, idle: 0});
+                const pixels = ctx.getImageData(0, 0, 96, 96).data;
+                const points = [];
+                for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+                  if (pixels[(y * 96 + x) * 4 + 3] > 16) points.push([x - 48, y - 48]);
+                }
+                shapes.push(points);
+              }
+            }
+          }
+          let worst = 0;
+          for (const first of shapes) {
+            const occupied = new Set(first.map(([x, y]) => `${x},${y}`));
+            for (const second of shapes) for (const [dx, dy] of [[32, 0], [0, 32]]) {
+              worst = Math.max(worst, second.filter(([x, y]) => occupied.has(`${x + dx},${y + dy}`)).length);
+            }
+          }
+          return worst;
+        }""")
+        self.assertEqual(overlap, 0)
+
+    def test_furnace_directions_and_upgrades_remain_visible(self):
+        samples = self.page.evaluate("""() => [null, 'fourfold', 'explosive'].map(upgrade =>
+          [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            createTowerGraphics(canvas.getContext('2d')).drawTowerArt('wide',
+              {x: 32, y: 32, upgrade}, {angles: [angle, angle, angle, angle], recoil: 0, idle: 0});
+            return canvas.toDataURL();
+          }));
+        """)
+        for variant in samples:
+            self.assertEqual(len(set(variant)), 4)
+        for direction in zip(*samples):
+            self.assertEqual(len(set(direction)), 3)
 
     def test_upgrades_and_slow_have_distinct_visual_cues(self):
         result = self.page.evaluate("""() => {
@@ -1219,8 +1294,8 @@ class GraphicsTest(unittest.TestCase):
             blasts: circles.filter(circle => Math.abs(circle.radius - 28) < 1e-8).map(circle => [circle.x, circle.y]),
             splash: circles.some(circle => circle.x === 360 && circle.y === 100 && circle.radius === 7.5)};
         }""")
-        self.assertAlmostEqual(result["rotations"][0], 0)
-        self.assertAlmostEqual(result["rotations"][1], -1.57079632679, places=5)
+        self.assertAlmostEqual(result["rotations"][0], -1.57079632679, places=5)
+        self.assertAlmostEqual(result["rotations"][1], 0)
         self.assertEqual(result["texts"], ["-1", "-1", "-1"])
         self.assertEqual(result["blasts"], [[450, 200], [400, 100]])
         self.assertTrue(result["splash"])

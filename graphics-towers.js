@@ -5,6 +5,8 @@
   const anvilSpriteCache = new Map();
   const emberPathCache = new Map();
   const emberSpriteCache = new Map();
+  const furnacePathCache = new Map();
+  const furnaceSpriteCache = new Map();
   globalThis.createTowerGraphics = (ctx, { anvilVector = false, emberVector = false } = {}) => {
     function withTowerHead(pose, draw) {
       const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
@@ -643,68 +645,94 @@
     }
 
     function drawTwinFurnace(tower, pose) {
-      const { x, y } = tower;
       const fourfold = tower.upgrade === "fourfold";
       const explosive = tower.upgrade === "explosive";
-      const accent = fourfold ? "#81d8cb" : "#f08c62";
-      drawTowerPolygon([
-        [x - 13, y + 8], [x - 11, y - 1], [x - 7, y - 5], [x + 8, y - 5],
-        [x + 12, y - 1], [x + 13, y + 8],
-      ], "#536058");
-      ctx.fillStyle = "#a36a3c";
-      ctx.fillRect(x - 9, y + 1, 18, 5);
-      ctx.fillStyle = "#4a4134";
-      ctx.fillRect(x - 7, y + 4, 14, 4);
-
-      [-7, 6].forEach((offset, index) => {
-        ctx.fillStyle = "#956432";
-        ctx.fillRect(x + offset, y - 14, 6, 12);
-        ctx.fillStyle = "#d7ad62";
-        ctx.fillRect(x + offset - 1, y - 15, 8, 3);
-        if (fourfold || explosive) {
-          ctx.fillStyle = accent;
-          ctx.fillRect(x + offset - 1, y - 15, 8, 2);
-        }
-        ctx.fillStyle = "#594333";
-        ctx.fillRect(x + offset + 1, y - 12, 3, 2);
-        const flicker = Math.sin(pose.idle * 3 + index * 1.7 + pose.recoil * 4);
-        ctx.fillStyle = flicker > 0 ? "#ffd56d" : "#f2a34e";
-        ctx.fillRect(x + offset + 2, y - 10 + (flicker > 0 ? 0 : 1), 2, 3);
-      });
-
-      withTowerHead(pose, (side, rear) => {
-        ctx.fillStyle = rear ? "#70513a" : "#d3aa76";
-        ctx.fillRect(x - 2, y - 5, 6, 5);
-        if (side) ctx.fillRect(x + (side > 0 ? 4 : -4), y - 3, 2, 2);
-        ctx.fillStyle = "#607645";
-        ctx.fillRect(x - 3, y - 7, 8, 3);
-        if (!rear) {
-          ctx.fillStyle = "#292a25";
-          if (side) ctx.fillRect(x + (side > 0 ? 2 : -1), y - 3, 1.5, 1.5);
-          else {
-            ctx.fillRect(x - 1, y - 3, 1.5, 1.5);
-            ctx.fillRect(x + 3, y - 3, 1.5, 1.5);
+      const variant = fourfold ? "fourfold" : explosive ? "explosive" : "base";
+      if (!furnaceSpriteCache.has(variant)) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 192;
+        const artContext = canvas.getContext("2d");
+        if (!artContext) throw new Error("Could not create Twin-Furnace artwork canvas.");
+        artContext.setTransform(0.4, 0, 0, 0.4, 40, 28.8);
+        globalThis.TwinFurnaceArt[variant].forEach(([d, fill, stroke, width, opacity, x, y, cap, bounds]) => {
+          let path = furnacePathCache.get(d);
+          if (!path) {
+            path = new Path2D(d);
+            furnacePathCache.set(d, path);
           }
-        }
-      });
-      ctx.fillStyle = "#c99b59";
-      ctx.fillRect(x - 6, y + 1, 12, 3);
-      if (fourfold || explosive) {
-        ctx.fillStyle = accent;
-        ctx.fillRect(x - 6, y + 1, 12, 2);
+          artContext.save();
+          artContext.translate(x, y);
+          artContext.globalAlpha = opacity;
+          if (fill !== "none") {
+            if (bounds) {
+              const [bx, by, bw, bh] = bounds;
+              const name = fill.slice(5, -1);
+              const styles = {
+                stone: [0.85, ["#766052", "#49372e", "#291f1b"], [0, 0.48, 1]],
+                iron: [1, ["#927867", "#5a4235", "#392a23", "#211b18"], [0, 0.27, 0.62, 1]],
+                bronze: [1, ["#c59a68", "#895834", "#5e3826", "#33221b"], [0, 0.35, 0.7, 1]],
+                fire: [0, ["#f6bf66", "#c05c32", "#582d25"], [0, 0.48, 1]],
+              };
+              const [dx, colors, stops] = styles[name];
+              const gradient = artContext.createLinearGradient(bx, by, bx + bw * dx, by + bh);
+              colors.forEach((color, i) => gradient.addColorStop(stops[i], color));
+              artContext.fillStyle = gradient;
+            } else artContext.fillStyle = fill;
+            artContext.fill(path);
+          }
+          if (stroke) {
+            artContext.strokeStyle = stroke;
+            artContext.lineWidth = width;
+            artContext.lineCap = cap || "butt";
+            artContext.stroke(path);
+          }
+          artContext.restore();
+        });
+        furnaceSpriteCache.set(variant, canvas);
       }
-      ctx.fillStyle = "#e3c36f";
-      ctx.fillRect(x - 1, y + 1, 3, 3);
-      pose.angles.slice(0, 2).forEach((angle, index) => {
+
+      const mounts = fourfold ? [[-5.5, 1.5], [5.5, 1.5], [-6.5, -1.3], [6.5, -1.3]]
+        : [[-5.5, 1.5], [5.5, 1.5]];
+      const angles = mounts.map((_, index) => pose.angles[index] ?? pose.angles[0] ?? 0);
+      function weapon(index, behindOverlay = false) {
+        const [x, y] = mounts[index];
         ctx.save();
-        ctx.translate(x + (index === 0 ? -4 : 4), y + 2);
-        ctx.rotate(angle);
-        ctx.fillStyle = "#6e4a31";
-        ctx.fillRect(0, -1.5, 9 - pose.recoil * 2, 3);
-        ctx.fillStyle = pose.recoil > 0.2 ? "#ffe08a" : "#c99b59";
-        ctx.fillRect(7 - pose.recoil * 2, -2, 3, 4);
+        ctx.translate(x, y);
+        if (behindOverlay) {
+          ctx.beginPath();
+          ctx.arc(0, 0, index >= 2 ? 2 : 2.5, 0, Math.PI * 2);
+          ctx.clip();
+          const cosine = Math.cos(angles[index]), sine = Math.sin(angles[index]);
+          ctx.transform(cosine, sine, -sine, cosine, 0, 0);
+        } else ctx.rotate(angles[index]);
+        ctx.translate(index < pose.angles.length ? -(pose.recoil ?? 0) * 1.2 : 0, 0);
+        ctx.scale(explosive ? 0.125 : index >= 2 ? 0.08 : 0.1,
+          explosive ? 0.125 : index >= 2 ? 0.08 : 0.1);
+        drawTowerPolygon([[-15, 2], [-10, -10], [3, -13], [12, -6], [28, -7],
+          [32, -3], [32, 4], [12, 6], [6, 12], [-7, 12]], "#202c29", "#111d1b", 4);
+        drawTowerPolygon([[0, -8], [13, -5], [25, -5], [25, 3], [12, 3],
+          [5, 8], [-4, 8]], "#895834", "#d1ab70", 1.5);
+        drawTowerPolygon([[25, -8], [34, -8], [34, 6], [25, 6]], "#34413b", "#c09a5e", 2);
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#8a7651";
+        ctx.fill();
+        ctx.strokeStyle = "#202c29";
+        ctx.lineWidth = 3;
+        ctx.stroke();
         ctx.restore();
-      });
+      }
+
+      ctx.save();
+      ctx.translate(tower.x, tower.y);
+      mounts.forEach((_, index) => { if (Math.sin(angles[index]) < -0.001) weapon(index); });
+      ctx.drawImage(furnaceSpriteCache.get(variant), -24, -24, 48, 48);
+      ctx.fillStyle = `rgba(255, 192, 98, ${0.1 + (Math.sin((pose.idle ?? 0) * 3) + 1) * 0.06})`;
+      ctx.fillRect(-6.1, -3.6, 1, 1.2);
+      ctx.fillRect(5.1, -3.6, 1, 1.2);
+      mounts.forEach((_, index) => { if (Math.sin(angles[index]) < -0.001) weapon(index, true); });
+      mounts.forEach((_, index) => { if (Math.sin(angles[index]) >= -0.001) weapon(index); });
+      ctx.restore();
     }
 
     const emberGradients = new Map();
