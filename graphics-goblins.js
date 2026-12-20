@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  globalThis.createGoblinGraphics = ({ ctx, path, goblinPalette }) => {
+  globalThis.createGoblinGraphics = ({ ctx, path, goblinPalette, showHealthBars = true }) => {
     const pathSegments = path.slice(1).map((point, index) => {
       const dx = point.x - path[index].x;
       const dy = point.y - path[index].y;
@@ -270,12 +270,14 @@
       const size = enemy.radius * 0.31 / 12;
       drawGoblin(enemy, x, y, appearance, goblinFacing(enemy.distance), size);
 
-      const barWidth = 26;
-      const barY = y - Math.max(enemy.radius + 9, 72 * size + 5);
-      ctx.fillStyle = "rgba(18, 27, 26, .8)";
-      ctx.fillRect(x - barWidth / 2, barY, barWidth, 4);
-      ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
-      ctx.fillRect(x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp) / enemy.maxHp, 4);
+      if (showHealthBars) {
+        const barWidth = 26;
+        const barY = y - Math.max(enemy.radius + 9, 72 * size + 5);
+        ctx.fillStyle = "rgba(18, 27, 26, .8)";
+        ctx.fillRect(x - barWidth / 2, barY, barWidth, 4);
+        ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
+        ctx.fillRect(x - barWidth / 2, barY, barWidth * Math.max(0, enemy.hp) / enemy.maxHp, 4);
+      }
       ctx.restore();
     }
 

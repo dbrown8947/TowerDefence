@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a22">
+    <title>Art Gallery | Tower Defence</title>
+    <link rel="stylesheet" href="tower-gallery.css">
+    <script src="definitions.js" defer></script>
+    <script src="graphics-map.js" defer></script>
+    <script src="graphics-anvil-art.js" defer></script>
+    <script src="graphics-towers.js" defer></script>
+    <script src="graphics-goblins.js" defer></script>
+    <script src="tower-gallery.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">Tower Defence / Art reference</p>
+        <h1>Tower, goblin and map art gallery</h1>
+        <p>Every tower and upgrade, rendered by the game in four directions at the same 4x board scale.</p>
+        <p>Static, resting poses. Directional details appear where supported by the renderer; this page does not run the game.</p>
+        <p>All artwork is visible below. Scroll to compare; refresh to pick up renderer changes.</p>
+        <nav id="tower-navigation" aria-label="Jump to tower"></nav>
+        <nav aria-label="Jump to gallery section"><a href="#goblin-gallery">Goblins</a><a href="#map-gallery">Clean maps</a><a href="index.html">Open game</a></nav>
+        <nav id="map-navigation" aria-label="Jump to clean map artwork"></nav>
+        <p id="gallery-status" role="status"></p>
+        <noscript>Enable JavaScript to render the tower artwork.</noscript>
+      </header>
+      <div id="tower-gallery"></div>
+      <section id="goblin-gallery" aria-labelledby="goblin-heading">
+        <h2 id="goblin-heading">Goblin artwork</h2>
+        <p id="goblin-description"></p>
+      </section>
+      <section id="map-gallery" aria-labelledby="map-heading">
+        <h2 id="map-heading">Clean map artwork</h2>
+        <p>Terrain and roads only, drawn by the game renderer. No towers, enemies, HUD, or placement overlays.</p>
+      </section>
+    </main>
+  </body>
+</html>
