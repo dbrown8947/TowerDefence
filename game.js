@@ -11,7 +11,6 @@
   const waveButton = document.querySelector("#wave-button");
   const resetButton = document.querySelector("#reset-button");
   const soundToggle = document.querySelector("#sound-toggle");
-  const boardMessage = document.querySelector("#board-message");
   const announcement = document.querySelector("#board-announcement");
   const announcementPlaque = announcement.querySelector(".announcement-plaque");
   const announcementTitle = document.querySelector("#announcement-title");
@@ -391,7 +390,6 @@
     livesDisplay.textContent = String(game.lives);
     coinsDisplay.textContent = String(game.coins);
     waveDisplay.textContent = String(game.wave);
-    boardMessage.textContent = game.message;
     moveOnOption.hidden = game.gameState !== "between" || game.wave < 20;
     moveOnButton.disabled = mapIndex + 1 >= maps.length;
     moveOnNote.textContent = moveOnButton.disabled

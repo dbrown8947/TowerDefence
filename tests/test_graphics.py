@@ -22,6 +22,7 @@ class GraphicsTest(unittest.TestCase):
         self.page = self.browser.new_page()
         self.page.add_script_tag(path=str(ROOT / "definitions.js"))
         self.page.add_script_tag(path=str(ROOT / "simulation.js"))
+        self.page.add_script_tag(path=str(ROOT / "graphics-anvil-art.js"))
         for module in ("map", "towers", "goblins", "projectiles"):
             self.page.add_script_tag(path=str(ROOT / f"graphics-{module}.js"))
         self.page.add_script_tag(path=str(ROOT / "graphics.js"))
@@ -784,36 +785,34 @@ class GraphicsTest(unittest.TestCase):
                 self.assertEqual(result["secondary"], 0)
                 self.assertEqual(result["reset"], 0)
 
-    def test_anvil_smith_facing_is_visible_in_front_of_hammer(self):
+    def test_anvil_facing_and_hammer_layering(self):
         result = self.page.evaluate("""() => {
-          const ctx = graphicsContext;
-          const originalFillRect = ctx.fillRect.bind(ctx);
-          let marks = [];
-          ctx.fillRect = (x, y, width, height) => {
-            const matrix = ctx.getTransform();
-            marks.push({color: ctx.fillStyle, x: matrix.a * x + matrix.c * y + matrix.e,
-                        width, height});
-            originalFillRect(x, y, width, height);
-          };
-          const tower = {x: 400, y: 200, type: "tall"};
-          return [[-100, 0], [100, 0], [0, -100], [0, 100]].map(([dx, dy]) => {
-            testGraphics.clearAnimations();
-            testGraphics.observeProjectiles([{
-              ...tower, damage: 3, targetX: 400 + dx, targetY: 200 + dy,
-            }], 1000);
-            marks = [];
-            drawScene([tower], [], 1130);
-            const headIndex = marks.findIndex(mark =>
-              ["#d5ad79", "#70513a"].includes(mark.color) && mark.width === 8 && mark.height === 7);
-            const hammerIndex = marks.findIndex(mark => mark.color === "#41464a");
-            return {head: marks[headIndex], aboveHammer: headIndex > hammerIndex && hammerIndex >= 0,
-                    eyes: marks.filter(mark => mark.color === "#413329" && mark.width === 2).length};
+          const ids = new WeakMap(); let nextId = 0;
+          return [Math.PI / 2, 0, Math.PI, -Math.PI / 2].map(angle => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+            const drawImage = ctx.drawImage.bind(ctx), rotate = ctx.rotate.bind(ctx);
+            const marks = [], rotations = [];
+            ctx.drawImage = (image, ...args) => {
+              if (!ids.has(image)) ids.set(image, ++nextId);
+              marks.push(ids.get(image));
+              drawImage(image, ...args);
+            };
+            ctx.rotate = value => { rotations.push(value); rotate(value); };
+            createTowerGraphics(ctx).drawTowerArt('tall', {x: 48, y: 48},
+              {angles: [angle], facing: angle, recoil: 0.5, idle: 0});
+            return {marks, rotations,
+                    pixels: Array.from(ctx.getImageData(28, 28, 40, 40).data)};
           });
         }""")
-        self.assertTrue(all(view["aboveHammer"] for view in result))
-        self.assertLess(result[0]["head"]["x"], result[1]["head"]["x"])
-        self.assertEqual(result[2]["head"]["color"], "#70513a")
-        self.assertEqual([view["eyes"] for view in result], [1, 1, 0, 2])
+        for index, view in enumerate(result):
+            self.assertAlmostEqual(view["rotations"][0], [1.57079632679, 0, 3.14159265359, -1.57079632679][index])
+        self.assertTrue(all(len(view["marks"]) == 3 for view in result[:3]))
+        self.assertEqual(len(result[3]["marks"]), 2)
+        self.assertTrue(all(view["marks"][1] == result[3]["marks"][0] for view in result[:3]))
+        self.assertNotEqual(result[1]["pixels"], result[2]["pixels"])
+        self.assertNotEqual(result[0]["pixels"], result[3]["pixels"])
 
     def test_upgrades_and_slow_have_distinct_visual_cues(self):
         result = self.page.evaluate("""() => {
@@ -880,6 +879,106 @@ class GraphicsTest(unittest.TestCase):
         self.assertGreater(result["crusher"], 500)
         self.assertGreater(result["shockwave"], 500)
         self.assertGreater(result["branches"], 500)
+
+    def test_anvil_has_boots_but_no_stone_platform_in_any_view(self):
+        results = self.page.evaluate("""() => {
+          return [null, 'crusher', 'shockwave'].flatMap(upgrade =>
+            [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 96;
+              const ctx = canvas.getContext('2d'), images = [];
+              const drawImage = ctx.drawImage.bind(ctx);
+              ctx.drawImage = (image, ...args) => { images.push(image); drawImage(image, ...args); };
+              createTowerGraphics(ctx).drawTowerArt('tall', {x: 48, y: 48, upgrade},
+                {angles: [angle], facing: angle, recoil: 0, idle: 0});
+              const smith = images[angle === -Math.PI / 2 ? 1 : 0];
+              const pixels = smith.getContext('2d').getImageData(0, 0, 192, 192).data;
+              function count(left, right, top, bottom) {
+                let result = 0;
+                for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+                  if (pixels[(y * 192 + x) * 4 + 3] > 16) result++;
+                }
+                return result;
+              }
+              return {upgrade, angle,
+                edges: count(24, 44, 128, 148) + count(148, 168, 128, 148),
+                boots: count(64, 128, 128, 140)};
+            }));
+        }""")
+        for result in results:
+            self.assertEqual(result["edges"], 0, result)
+            self.assertGreater(result["boots"], 0, result)
+
+    def test_anvil_upgrade_appearance_and_swing_in_every_facing(self):
+        results = self.page.evaluate("""() => {
+          function frame(upgrade, angle, recoil) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            createTowerGraphics(ctx).drawTowerArt('tall', {x: 32, y: 32, upgrade},
+              {angles: [angle], facing: angle, recoil, idle: 0});
+            return Array.from(ctx.getImageData(0, 0, 64, 64).data);
+          }
+          return [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => {
+            const frames = [null, 'crusher', 'shockwave'].map(upgrade => frame(upgrade, angle, 0));
+            return {
+              upgrades: [difference(frames[0], frames[1]), difference(frames[0], frames[2]),
+                difference(frames[1], frames[2])],
+              swings: [null, 'crusher', 'shockwave'].map((upgrade, i) =>
+                difference(frames[i], frame(upgrade, angle, 1))),
+            };
+          });
+        }""")
+        for result in results:
+            self.assertTrue(all(value > 100 for value in result["upgrades"]), result)
+            self.assertTrue(all(value > 100 for value in result["swings"]), result)
+
+    def test_anvil_variants_fit_among_existing_towers(self):
+        result = self.page.evaluate("""() => {
+          const shapes = {small: [], fast: [], tall: []}, sizes = {};
+          for (const [type, upgrades] of [
+            ['small', [null, 'captain', 'trapper']], ['fast', [null, 'overclock', 'ricochet']],
+            ['tall', [null, 'crusher', 'shockwave']],
+          ]) for (const upgrade of upgrades) for (let direction = 0; direction < 8; direction++) {
+            const angle = direction * Math.PI / 4;
+            for (const recoil of [0, 1]) for (const idle of [-0.6, 0.6]) {
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 96;
+              const ctx = canvas.getContext('2d');
+              ctx.translate(0, ['fast', 'tall'].includes(type) ? idle * 0.25 + recoil * 0.15 : idle + recoil * 0.8);
+              createTowerGraphics(ctx, {grassland: true}).drawTowerArt(type, {x: 48, y: 48, upgrade},
+                {angles: upgrade === 'ricochet' ? [angle, angle + Math.PI / 2] : [angle],
+                 facing: angle, recoil, idle});
+              const pixels = ctx.getImageData(0, 0, 96, 96).data, points = [];
+              for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+                if (pixels[(y * 96 + x) * 4 + 3] > 16) points.push([x - 48, y - 48]);
+              }
+              shapes[type].push({points, type, upgrade, direction, recoil, idle});
+              if (!upgrade && direction % 2 === 0 && !recoil && idle < 0) {
+                (sizes[type] ??= []).push(points.filter(([, y]) => y < 7).length);
+              }
+            }
+          }
+          function worst(firstShapes, secondShapes) {
+            let max = 0, detail;
+            for (const first of firstShapes) {
+              const occupied = new Set(first.points.map(([x, y]) => `${x},${y}`));
+              for (const second of secondShapes) for (const [dx, dy] of [[32, 0], [0, 32], [-32, 0], [0, -32]]) {
+                const count = second.points.filter(([x, y]) => occupied.has(`${x + dx},${y + dy}`)).length;
+                if (count > max) {
+                  max = count;
+                  detail = {first: {...first, points: undefined}, second: {...second, points: undefined}, dx, dy};
+                }
+              }
+            }
+            return {max, detail};
+          }
+          return {sizes, anvil: worst(shapes.tall, [...shapes.tall, ...shapes.small, ...shapes.fast]),
+                  warden: worst(shapes.small, shapes.small)};
+        }""")
+        for anvil, warden in zip(result["sizes"]["tall"], result["sizes"]["small"]):
+            self.assertGreaterEqual(anvil / warden, 0.65, result)
+        self.assertLessEqual(result["anvil"]["max"], result["warden"]["max"], result)
 
     def test_twin_furnace_upgrades_have_distinct_colors_and_stable_portrait(self):
         result = self.page.evaluate("""() => {

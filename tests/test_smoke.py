@@ -560,7 +560,7 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertEqual(page.evaluate("window.selectedPosition"), [320, 160])
                         self.assertEqual(page.locator("#coins").inner_text(), "40")
                         click_board(120, 92)
-                        self.assertIn("road", page.locator("#board-message").inner_text())
+                        self.assertIn("road", page.locator("#game-announcer").inner_text())
                         self.assertTrue(page.locator("#selected-panel").is_visible())
                         self.assertEqual(page.evaluate("window.selectedPosition"), [320, 160])
                         page.locator("#sell-button").click()
@@ -837,7 +837,8 @@ class GameSmokeTest(unittest.TestCase):
                     "y": size["height"] * 200 / 560,
                 })
                 self.assertEqual(page.locator("#coins").inner_text(), "70")
-                self.assertIn("Trail Warden tower built", page.locator("#board-message").inner_text())
+                self.assertEqual(page.locator("#board-message").count(), 0)
+                self.assertIn("Trail Warden tower built", page.locator("#game-announcer").inner_text())
 
                 page.evaluate("""() => {
                     window.playedCues = [];

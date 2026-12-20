@@ -294,7 +294,7 @@ class MapsTest(unittest.TestCase):
                                      [1125, 700] if width == 390 else [900, 560])
 
                     click_board(160, 180)
-                    self.assertIn("road", page.locator("#board-message").inner_text())
+                    self.assertIn("road", page.locator("#game-announcer").inner_text())
                     click_board(80, 80)
                     self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
                     self.assertEqual(page.locator("#coins").inner_text(), "70")
@@ -387,7 +387,7 @@ class MapsTest(unittest.TestCase):
                     self.assertEqual(board.evaluate("e => [e.width, e.height]"),
                                      [1125, 700] if width == 390 else [900, 560])
                     click_board(240, 200)
-                    self.assertIn("road", page.locator("#board-message").inner_text())
+                    self.assertIn("road", page.locator("#game-announcer").inner_text())
                     click_board(80, 120)
                     self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
                     self.assertEqual(page.locator("#coins").inner_text(), "70")

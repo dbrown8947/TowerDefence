@@ -1,7 +1,9 @@
 "use strict";
 
 (() => {
-  globalThis.createTowerGraphics = (ctx, { grassland = false } = {}) => {
+  const anvilPathCache = new Map();
+  const anvilSpriteCache = new Map();
+  globalThis.createTowerGraphics = (ctx, { grassland = false, anvilVector = false } = {}) => {
     function withTowerHead(pose, draw) {
       const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
       const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
@@ -531,97 +533,165 @@
       ctx.restore();
     }
 
-    function drawAnvilSpire(tower, pose) {
-      const { x, y } = tower;
-      const crusher = tower.upgrade === "crusher";
-      const shockwave = tower.upgrade === "shockwave";
-      drawTowerPolygon([
-        [x - 10, y + 9], [x - 8, y + 3], [x - 6, y - 4], [x + 5, y - 4],
-        [x + 8, y + 3], [x + 10, y + 9],
-      ], "#777268");
-      ctx.fillStyle = "#4d473e";
-      ctx.fillRect(x - 8, y + 4, 16, 5);
-      ctx.fillStyle = "#8a6140";
-      ctx.fillRect(x - 3, y - 10, 6, 15);
-      ctx.fillStyle = "#c09258";
-      ctx.fillRect(x - 5, y - 1, 10, 3);
-      if (crusher || shockwave) {
-        ctx.fillStyle = crusher ? "#e5aa66" : "#83c6e5";
-        ctx.fillRect(x - 8, y + 6, 16, 2);
-      }
-
-      function drawHammer() {
+    const anvilGradients = new Map();
+    function drawAnvilPaths(paths) {
+      ctx.lineJoin = "round";
+      for (const [d, fill, stroke, width, opacity, strokeOpacity, bounds, cap] of paths) {
+        let path = anvilPathCache.get(d);
+        if (!path) {
+          path = new Path2D(d);
+          anvilPathCache.set(d, path);
+        }
         ctx.save();
-        ctx.translate(x + 1, y - 5);
-        ctx.rotate(pose.angles[0] - 0.45 + pose.recoil * 0.9);
-        ctx.fillStyle = "#684a32";
-        ctx.fillRect(-2, -1, 17, 3);
-        ctx.fillStyle = crusher ? "#a25c3b" : shockwave ? "#4c7c97" : "#41464a";
-        ctx.fillRect(11, -5, 8, 11);
-        ctx.fillStyle = crusher ? "#f0c083" : shockwave ? "#b9e8f4" : "#94999a";
-        ctx.fillRect(12, -4, 2, 8);
-        ctx.fillStyle = "#c59b5b";
-        ctx.fillRect(-7, -4, 6, 8);
+        ctx.globalAlpha *= opacity;
+        if (fill !== "none") {
+          if (bounds) {
+            const key = `${fill}:${bounds.join(",")}`;
+            let gradient = anvilGradients.get(key);
+            if (!gradient) {
+              const [x, y, w, h] = bounds;
+              const name = fill.slice(5, -1);
+              const stops = {
+                iron: [[0, "#8b8b7d"], [0.35, "#525851"], [1, "#292e2d"]],
+                steel: [[0, "#9e9b86"], [0.2, "#60655e"], [0.7, "#363d39"], [1, "#242b29"]],
+                leather: [[0, "#835837"], [1, "#382d26"]],
+              }[name];
+              gradient = ctx.createLinearGradient(x, y, x + w * (name === "iron" ? 0.8 : name === "leather" ? 0.7 : 1), y + h);
+              stops.forEach(([position, color]) => gradient.addColorStop(position, color));
+              anvilGradients.set(key, gradient);
+            }
+            ctx.fillStyle = gradient;
+          } else ctx.fillStyle = fill;
+          ctx.fill(path);
+        }
+        if (stroke) {
+          ctx.globalAlpha *= strokeOpacity;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = width;
+          ctx.lineCap = cap || "butt";
+          ctx.stroke(path);
+        }
         ctx.restore();
       }
+    }
 
-      if (pose.facing == null) {
-        ctx.fillStyle = "#d5ad79";
-        ctx.fillRect(x - 7, y - 7, 6, 5);
-        ctx.fillStyle = "#4a5e3b";
-        ctx.fillRect(x - 8, y - 9, 8, 3);
-        if (crusher || shockwave) {
-          ctx.fillStyle = crusher ? "#e5aa66" : "#83c6e5";
-          ctx.fillRect(x - 8, y - 9, 8, 1.5);
+    function anvilDetail(d, fill, stroke = null, width = 1) {
+      drawAnvilPaths([[d, fill, stroke, width, 1, 1, null, null]]);
+    }
+
+    function drawAnvilSpire(tower, pose) {
+      const art = globalThis.AnvilSpireArt;
+      const crusher = tower.upgrade === "crusher";
+      const shockwave = tower.upgrade === "shockwave";
+      const dx = pose.facing == null ? 0 : Math.cos(pose.facing);
+      const dy = pose.facing == null ? 1 : Math.sin(pose.facing);
+      const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
+      const rear = !side && dy < 0;
+
+      if (!anvilVector) {
+        function sprite(layer) {
+          const variant = layer === "hands" ? "" : tower.upgrade || "";
+          const direction = layer === "hammer" ? 0 : side || (rear ? -2 : 2);
+          const key = `${layer}:${variant}:${direction}`;
+          if (!anvilSpriteCache.has(key)) {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 192;
+            const spriteContext = canvas.getContext("2d");
+            if (!spriteContext) throw new Error("Could not create Anvil Spire artwork canvas.");
+            spriteContext.setTransform(4, 0, 0, 4, 96, 96);
+            const facing = direction === -2 ? -Math.PI / 2 : direction === 2 ? Math.PI / 2
+              : direction < 0 ? Math.PI : 0;
+            createTowerGraphics(spriteContext, { anvilVector: true }).drawTowerArt(
+              "tall", { x: 0, y: 0, upgrade: variant },
+              { angles: [0], facing, recoil: 0, idle: 0, layer });
+            anvilSpriteCache.set(key, canvas);
+          }
+          return anvilSpriteCache.get(key);
         }
-        ctx.fillStyle = "#413329";
-        ctx.fillRect(x - 6, y - 6, 1.5, 1.5);
-        drawTowerPolygon([
-          [x - 8, y - 2], [x - 2, y - 2], [x - 1, y + 4], [x - 8, y + 3],
-        ], "#627847");
-        drawHammer();
+        function image(layer) {
+          ctx.drawImage(sprite(layer), -24, -24, 48, 48);
+        }
+        function rotatedHammer() {
+          ctx.save();
+          ctx.rotate(pose.angles[0] - 0.45 + pose.recoil * 0.9);
+          image("hammer");
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.translate(tower.x, tower.y);
+        if (rear) rotatedHammer();
+        image("smith");
+        if (!rear) {
+          rotatedHammer();
+          image("hands");
+        }
+        ctx.restore();
         return;
       }
 
-      // Keep the hammer behind the smith so his facing remains readable mid-swing.
-      drawHammer();
-      const dx = Math.cos(pose.facing);
-      const dy = Math.sin(pose.facing);
-      const side = Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0;
-      const rear = !side && dy < 0;
-      const headX = x + side * 4;
-      drawTowerPolygon([
-        [headX - 6, y + 7], [headX - 6, y - 1], [headX - 4, y - 4],
-        [headX + 4, y - 4], [headX + 6, y - 1], [headX + 6, y + 7],
-      ], "#627847");
-      ctx.fillStyle = "#453a2d";
-      ctx.fillRect(headX - 6, y + 4, 12, 3);
-      ctx.fillStyle = rear ? "#70513a" : "#d5ad79";
-      ctx.fillRect(headX - 4, y - 11, 8, 7);
-      if (side) ctx.fillRect(headX + (side > 0 ? 4 : -6), y - 8, 2, 3);
-      ctx.fillStyle = "#4a5e3b";
-      ctx.fillRect(headX - 5, y - 13, 10, 4);
-      if (crusher || shockwave) {
-        ctx.fillStyle = crusher ? "#e5aa66" : "#83c6e5";
-        ctx.fillRect(headX - 5, y - 13, 10, 2);
+      function hammer() {
+        ctx.save();
+        anvilDetail("M-8 -1.7 3 -1.7 3 1.7 -8 1.7Z", "#876441", "#1e2220", 1.3);
+        anvilDetail("M-4 -1 3 -1", "none", "#c5a06a", 0.7);
+        ctx.translate(1.2, -5.3);
+        ctx.scale(0.049, 0.049);
+        drawAnvilPaths(art.hammer);
+        if (crusher) drawAnvilPaths(art.crusherHammer);
+        if (shockwave) drawAnvilPaths(art.shockwaveHammer);
+        ctx.restore();
       }
-      if (rear) {
-        ctx.fillStyle = "#9c794f";
-        ctx.fillRect(headX - 4, y - 6, 8, 3);
-        ctx.fillStyle = "#bca078";
-        ctx.fillRect(headX - 1, y - 2, 2, 6);
-      } else {
-        ctx.fillStyle = "#413329";
-        if (side) ctx.fillRect(headX + (side > 0 ? 2 : -3), y - 9, 2, 2);
-        else {
-          ctx.fillRect(headX - 3, y - 9, 2, 2);
-          ctx.fillRect(headX + 1, y - 9, 2, 2);
+
+      function smith() {
+        ctx.save();
+        if (side < 0) ctx.scale(-1, 1);
+        ctx.scale(0.0735, 0.046);
+        ctx.translate(-310, -445);
+        if (side) {
+          drawAnvilPaths(art.profile);
+          if (crusher) drawAnvilPaths(art.crusherProfile.concat(art.crusher));
+          if (shockwave) drawAnvilPaths(art.shockwaveProfile.concat(art.shockwave));
+        } else {
+          drawAnvilPaths(art.body);
+          if (rear) {
+            anvilDetail("M219 310 256 289 365 288 406 313 428 435 405 568 363 606 251 604 210 565 196 433Z", "#42483b", "#1c211d", 11);
+            anvilDetail("M230 313 253 298 387 450 370 472Z M382 312 359 298 223 452 241 472Z", "#755037", "#272a22", 6);
+            anvilDetail("M211 455 408 454 414 483 209 485Z", "#352a22", "#1a1e1a", 7);
+            anvilDetail("M240 485 382 483 407 612 381 644 251 642 220 607Z", "#503b2d", "#1b201c", 10);
+            anvilDetail("M257 501 276 614 M349 499 372 615 M250 625 380 629", "none", "#98704e", 5);
+            anvilDetail("M245 190 265 159 354 158 383 189 387 272 369 317 323 340 274 320 241 275Z", "#3b2e26", "#1b201c", 10);
+            anvilDetail("M257 211 266 281 288 308 M282 208 293 298 312 323 M316 208 319 315 M347 207 340 298 327 321 M370 208 359 282", "none", "#765842", 6);
+            anvilDetail("M237 203 241 167 266 140 357 136 389 166 394 203 369 215 257 216Z", "#3b413a", "#1c211e", 10);
+            anvilDetail("M246 176 271 147 354 144 379 167 350 162 275 169Z", "#777a6d");
+            anvilDetail("M238 193 280 181 355 178 394 191 391 210 353 199 280 202 241 213Z", "#67685c", "#242a25", 7);
+            if (crusher || shockwave) {
+              const trim = crusher ? "#d59b60" : "#8bdde7";
+              anvilDetail("M211 455 408 454 410 463 211 464Z", trim);
+              anvilDetail("M238 193 280 181 355 178 394 191 393 199 355 188 280 191 239 202Z", trim);
+            }
+          } else {
+            drawAnvilPaths(art.front);
+            drawAnvilPaths(art.embers.slice(0, 1));
+            if (crusher) drawAnvilPaths(art.crusherFront.concat(art.crusher));
+            if (shockwave) drawAnvilPaths(art.shockwaveFront.concat(art.shockwave));
+          }
         }
-        drawTowerPolygon([
-          [headX - 4, y - 5], [headX + 4, y - 5], [headX + 3, y],
-          [headX, y + 2], [headX - 3, y],
-        ], "#aa8357", "#513c2c", 1);
+        ctx.restore();
       }
+
+      ctx.save();
+      ctx.translate(tower.x, tower.y);
+      if (pose.layer === "hammer") hammer();
+      else if (pose.layer === "smith") smith();
+      else if (pose.layer === "hands") {
+        ctx.save();
+        if (side < 0) ctx.scale(-1, 1);
+        ctx.scale(0.0735, 0.046);
+        ctx.translate(-310, -445);
+        if (!side) drawAnvilPaths(art.hands);
+        else drawAnvilPaths(art.profile.slice(-7, -1));
+        ctx.restore();
+      }
+      ctx.restore();
     }
 
     function drawTwinFurnace(tower, pose) {

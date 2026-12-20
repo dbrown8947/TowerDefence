@@ -23,3 +23,11 @@ per frame, compared with 0.7 ms for the previous renderer; for 30, it took
 about 2.6 ms versus 0.5 ms. Full-game and real-device performance, including
 mobile, remain unmeasured. The approved standalone concept is also separate
 from the gameplay renderer, so the two could drift as they change.
+
+## Detailed Anvil Spire rendering
+
+One headless Chromium draw-only measurement after warming the artwork cache took
+about 6.3 ms per frame for 60 Anvil Spires, versus 2.9 ms for the previous
+placeholder; for 30, it took about 3.5 ms versus 1.3 ms. Full-game and
+real-device performance, including mobile, remain unmeasured. The approved
+concept is a separate prototype, so its artwork and the runtime can drift.
