@@ -90,6 +90,61 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["actions"], [None, False, False, False])
         self.assertEqual(result["events"].count("waveEnd"), 1)
 
+    def test_tower_totals_count_actual_direct_splash_and_lethal_damage(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(160, 200, "tall");
+          tower.upgrade = "shockwave";
+          sim.state.enemies = [
+            {distance: 80, hp: 2, level: 1},
+            {distance: 60, hp: 1, level: 1},
+          ];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          const totals = [tower.kills, tower.damageDealt];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          sim.state.gameState = "playing";
+          sim.state.spawnRemaining = 1;
+          sim.state.spawnTimer = 100;
+          sim.update(1 / 60);
+          return {totals, after: [tower.kills, tower.damageDealt], kills: sim.state.kills};
+        }""")
+        self.assertEqual(result, {"totals": [2, 3], "after": [2, 3], "kills": 2})
+
+    def test_burn_totals_follow_strongest_and_latest_equal_strength_source(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const a = sim.addTower(160, 200, "ember"), b = sim.addTower(200, 200, "ember");
+          const enemy = {distance: 80, hp: 3, level: 1};
+          sim.applyBurn(enemy, 1, 4, a);
+          sim.applyBurn(enemy, 2, 1.5, b);
+          sim.advanceBurn(enemy, 2);
+          const refresh = {distance: 80, hp: 1, level: 1};
+          sim.applyBurn(refresh, 1, 2, a);
+          sim.applyBurn(refresh, 1, 2, b);
+          sim.advanceBurn(refresh, 1);
+          return {a: [a.kills, a.damageDealt], b: [b.kills, b.damageDealt],
+                  hp: [enemy.hp, refresh.hp]};
+        }""")
+        self.assertEqual(result, {"a": [1, 1], "b": [1, 3], "hp": [0, 0]})
+
+    def test_wildfire_burn_kills_credit_the_tower_that_applied_them(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(80, 200, "ember");
+          tower.upgrade = "wildfire";
+          sim.state.enemies = [
+            {distance: 80, hp: 2, level: 1},
+            {distance: 60, hp: 1, level: 1},
+          ];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.ember);
+          sim.state.enemies.forEach(enemy => sim.advanceBurn(enemy, 1));
+          return [tower.kills, tower.damageDealt, ...sim.state.enemies.map(enemy => enemy.hp)];
+        }""")
+        self.assertEqual(result, [2, 3, 0, 0])
+
     def test_ember_burn_tick_boundaries_refresh_and_expiration(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();

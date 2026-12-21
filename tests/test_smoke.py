@@ -94,6 +94,7 @@ class GameSmokeTest(unittest.TestCase):
                             self.assertEqual(page.locator("#selected-flavor").text_content(), definition["flavor"])
                             self.assertIn(f'Need {definition["price"]} more coins', page.locator("#selected-instruction").inner_text())
                             self.assertIn(f'Damage {definition["damage"]}', page.locator("#selected-stats").inner_text())
+                            self.assertNotIn("Kills", page.locator("#selected-stats").inner_text())
                             self.assertEqual(page.locator("#upgrade-options [data-upgrade]").count(), 2)
                             self.assertEqual(page.locator("#upgrade-options [data-upgrade]:disabled").count(), 2)
                             self.assertEqual(page.locator(".upgrade-action").all_text_contents(), ["Preview", "Preview"])
@@ -106,6 +107,7 @@ class GameSmokeTest(unittest.TestCase):
                         box = board.bounding_box()
                         board.click(position={"x": box["width"] * 100 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
+                        self.assertIn("Kills 0 · Damage dealt 0", page.locator("#selected-stats").inner_text())
                         self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "false")
                         self.assertTrue(page.locator('[data-upgrade="captain"]').is_enabled())
                         page.evaluate("""() => testSimulation.state.towers.push({
@@ -125,6 +127,39 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertTrue(page.locator(".target-control").is_visible())
                         self.assertTrue(page.locator("#sell-button").is_visible())
                         page.close()
+            finally:
+                browser.close()
+
+    def test_selected_tower_displays_its_own_combat_totals(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900})
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("testSimulation.state.coins = 1000")
+                board = page.locator("#board")
+                box = board.bounding_box()
+                def click_board(x, y):
+                    board.click(position={"x": box["width"] * x / 900, "y": box["height"] * y / 560})
+                click_board(160, 200)
+                page.evaluate("""() => {
+                  const sim = testSimulation, tower = sim.state.towers[0];
+                  const enemy = {distance: 80, hp: 2, level: 1};
+                  sim.hitEnemy(tower, TowerDefenceDefinitions.towers.small, enemy, sim.enemyPosition(enemy), 3);
+                }""")
+                page.wait_for_function("document.querySelector('#selected-stats').textContent.includes('Kills 1 · Damage dealt 2')")
+                page.locator('[data-upgrade="captain"]').click()
+                self.assertIn("Kills 1 · Damage dealt 2", page.locator("#selected-stats").inner_text())
+                page.locator('[data-tower="fast"]').click()
+                self.assertNotIn("Kills", page.locator("#selected-stats").inner_text())
+                click_board(120, 200)
+                self.assertIn("Kills 0 · Damage dealt 0", page.locator("#selected-stats").inner_text())
+                click_board(160, 200)
+                self.assertIn("Kills 1 · Damage dealt 2", page.locator("#selected-stats").inner_text())
+                page.close()
             finally:
                 browser.close()
 

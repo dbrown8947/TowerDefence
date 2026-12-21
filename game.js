@@ -592,7 +592,8 @@
       const speed = Number((definition.speed * speedMultiplier).toFixed(2));
       const damage = preview ? definition.damage : simulation.towerDamage(selectedPlacedTower);
       const targets = preview ? definition.targets : simulation.targetCount(selectedPlacedTower);
-      selectedStats.textContent = `Damage ${damage} · Targets ${targets} · Speed ${speed} · Range ${definition.range}`;
+      selectedStats.textContent = `Damage ${damage} · Targets ${targets} · Speed ${speed} · Range ${definition.range}` +
+        (preview ? "" : ` · Kills ${selectedPlacedTower.kills} · Damage dealt ${selectedPlacedTower.damageDealt}`);
       const bonus = Math.round((speedMultiplier - 1) * 100);
       selectedEffect.textContent = [
         upgrade ? null : definition.description,

@@ -6,6 +6,7 @@
     enemySpawnIntervalForWave, killRewardForLevel, lavaPoolOutline,
   } = globalThis.TowerDefenceDefinitions;
   const splashBoundaryTolerance = 1e-9;
+  const burnSources = new WeakMap();
 
   function distanceToSegment(x, y, a, b) {
     const dx = b.x - a.x;
@@ -29,8 +30,13 @@
 
   function refreshStatusEffect(effects, strength, duration) {
     const existing = effects.find((effect) => effect.strength === strength);
-    if (existing) existing.remaining = duration;
-    else effects.push({ strength, remaining: duration });
+    if (existing) {
+      existing.remaining = duration;
+      return existing;
+    }
+    const effect = { strength, remaining: duration };
+    effects.push(effect);
+    return effect;
   }
 
   class TowerDefenceSimulation {
@@ -134,7 +140,8 @@
         return null;
       }
       game.coins -= definition.price;
-      const tower = { x, y, type, cooldown: 0.15, spent: definition.price, targetPriority: "first" };
+      const tower = { x, y, type, cooldown: 0.15, spent: definition.price, targetPriority: "first",
+        kills: 0, damageDealt: 0 };
       game.towers.push(tower);
       game.message = `${definition.name} tower built. It will fire automatically when enemies enter range.`;
       return tower;
@@ -204,10 +211,20 @@
       refreshStatusEffect(effects, strength, duration);
     }
 
-    applyBurn(enemy, strength, duration) {
+    applyBurn(enemy, strength, duration, tower) {
       const effects = enemy.burnEffects ?? (enemy.burnEffects = []);
-      refreshStatusEffect(effects, strength, duration);
+      const effect = refreshStatusEffect(effects, strength, duration);
+      if (tower) burnSources.set(effect, tower);
+      else burnSources.delete(effect);
       enemy.burnTickRemaining ??= 1;
+    }
+
+    damageEnemy(tower, enemy, damage) {
+      const previousHp = Math.max(0, enemy.hp);
+      enemy.hp -= damage;
+      if (!tower || previousHp === 0) return;
+      tower.damageDealt = (tower.damageDealt ?? 0) + Math.min(previousHp, damage);
+      if (enemy.hp <= 0) tower.kills = (tower.kills ?? 0) + 1;
     }
 
     advanceBurn(enemy, delta) {
@@ -220,8 +237,9 @@
         enemy.burnTickRemaining -= step;
         effects.forEach((effect) => { effect.remaining -= step; });
         if (enemy.burnTickRemaining <= epsilon) {
-          const damage = Math.max(...effects.map((effect) => effect.strength));
-          enemy.hp -= damage;
+          const strongest = effects.reduce((best, effect) => effect.strength > best.strength ? effect : best);
+          const damage = strongest.strength;
+          this.damageEnemy(burnSources.get(strongest), enemy, damage);
           const position = this.enemyPosition(enemy);
           this.state.projectiles.push({
             targetX: position.x, targetY: position.y, type: "ember", damage,
@@ -289,13 +307,13 @@
     }
 
     hitEnemy(tower, definition, enemy, position, damage, splash = false, blastRadius = 0) {
-      enemy.hp -= damage;
+      this.damageEnemy(tower, enemy, damage);
       if (tower.type === "small" && tower.upgrade === "trapper") {
         this.applySlow(enemy, towerUpgrades.small.trapper.slow, towerUpgrades.small.trapper.duration);
       }
       if (tower.type === "ember" && enemy.hp > 0) {
         const strength = tower.upgrade === "forgefire" ? towerUpgrades.ember.forgefire.burnDamage : definition.burnDamage;
-        this.applyBurn(enemy, strength, definition.burnDuration);
+        this.applyBurn(enemy, strength, definition.burnDuration, tower);
       }
       this.state.projectiles.push({
         x: tower.x, y: tower.y, targetX: position.x, targetY: position.y,
@@ -327,7 +345,7 @@
         this.hitEnemy(tower, definition, enemy, position, this.towerDamage(tower, definition), false, blastRadius);
         if (wildfire) {
           this.forEachNearbyEnemy(position, blastRadius, new Set([enemy]), (other) => {
-            this.applyBurn(other, definition.burnDamage, definition.burnDuration);
+            this.applyBurn(other, definition.burnDamage, definition.burnDuration, tower);
           });
         }
         if (tower.type === "tall" && tower.upgrade === "shockwave") {
