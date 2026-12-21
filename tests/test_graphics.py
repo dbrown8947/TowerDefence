@@ -552,14 +552,17 @@ class GraphicsTest(unittest.TestCase):
           };
           const normal = {x: 300, y: 200, type: 'small'};
           const captain = {x: 600, y: 200, type: 'small', upgrade: 'captain'};
-          function ranges(selectedTower) {
+          function ranges(selectedTower, hoveredTower = null) {
             records = [];
             testGraphics.render({towers: [normal, captain], enemies: [], projectiles: [],
-              placementPreview: null, selectedTower, enemyPosition: () => ({}), time: 0});
-            return records.filter(r => r.y === 200 && r.radius === TowerDefenceDefinitions.towers.small.range &&
+              placementPreview: null, selectedTower, hoveredTower, enemyPosition: () => ({}), time: 0});
+            return records.filter(r => r.y === 200 &&
+              (r.radius === TowerDefenceDefinitions.towers.small.range || r.radius === 20) &&
               (r.x === 300 || r.x === 600));
           }
-          return {unselected: ranges(null), normal: ranges(normal), captain: ranges(captain)};
+          return {unselected: ranges(null), normal: ranges(normal).filter(r => r.radius !== 20),
+            captain: ranges(captain).filter(r => r.radius !== 20), hover: ranges(null, normal),
+            selectedHover: ranges(normal, normal)};
         }""")
         self.assertEqual(len(result["unselected"]), 2)
         self.assertTrue(all(record["x"] == 600 for record in result["unselected"]))
@@ -569,6 +572,9 @@ class GraphicsTest(unittest.TestCase):
         self.assertEqual(len(result["captain"]), 3)
         self.assertTrue(any(record["x"] == 300 and record["action"] == "stroke" for record in result["normal"]))
         self.assertTrue(all(record["x"] == 600 for record in result["captain"]))
+        self.assertEqual(len([record for record in result["hover"] if record["x"] == 300 and record["radius"] == 20]), 2)
+        self.assertFalse(any(record["x"] == 300 and record["radius"] != 20 for record in result["hover"]))
+        self.assertEqual(len([record for record in result["selectedHover"] if record["x"] == 300 and record["radius"] == 20]), 1)
 
     def test_captain_aura_union_and_simulation_animation(self):
         result = self.page.evaluate("""() => {

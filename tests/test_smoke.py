@@ -426,6 +426,96 @@ class GameSmokeTest(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_hover_highlights_towers_without_selecting_and_clears_after_leave_sell_reset(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width in (1440, 390):
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width":width, "height":900}, reduced_motion="reduce")
+                        page.add_init_script(CAPTURE_SIMULATION)
+                        page.add_init_script("""(() => {
+                          let Graphics;
+                          Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                            set(Base) { Graphics = class extends Base {
+                              constructor(...args) {
+                                super(...args);
+                                const render = this.render;
+                                this.render = scene => { window.lastScene = scene; render(scene); };
+                              }
+                            }; }, get() { return Graphics; }});
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#start-game").click()
+                        page.locator("#cutscene-skip").click()
+                        page.evaluate("testSimulation.state.coins = 1000")
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        point = {"x":box["width"] * 160 / 900, "y":box["height"] * 200 / 560}
+                        board.click(position=point)
+                        page.locator('[data-tower="fast"]').click()
+                        title = page.locator("#selected-title").inner_text()
+                        board.hover(position=point)
+                        page.wait_for_function("lastScene.hoveredTower === testSimulation.state.towers[0]")
+                        self.assertEqual(page.locator("#selected-title").inner_text(), title)
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
+                        self.assertIsNone(page.evaluate("lastScene.selectedTower"))
+                        self.assertIsNone(page.evaluate("lastScene.placementPreview"))
+                        self.assertEqual(board.evaluate("el => el.style.cursor"), "pointer")
+                        page.mouse.move(1, 1)
+                        page.wait_for_function("!lastScene.hoveredTower")
+                        board.click(position=point)
+                        page.wait_for_function("lastScene.selectedTower === testSimulation.state.towers[0]")
+                        board.hover(position=point)
+                        page.evaluate("document.querySelector('#sell-button').click()")
+                        page.wait_for_function("!lastScene.hoveredTower")
+                        self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 0)
+                        page.locator('[data-tower="small"]').click()
+                        board.click(position=point)
+                        board.hover(position=point)
+                        page.once("dialog", lambda dialog: dialog.accept())
+                        page.evaluate("document.querySelector('#reset-button').click()")
+                        page.wait_for_function("!lastScene.hoveredTower")
+                        self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 0)
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_hover_and_keyboard_focus_feedback_respect_disabled_and_pressed_upgrades(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width":1440, "height":900}, reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                sound = page.locator("#sound-toggle")
+                sound.hover()
+                self.assertIn("brightness", sound.evaluate("el => getComputedStyle(el).filter"))
+                page.keyboard.press("Tab")
+                sound.focus()
+                self.assertTrue(sound.evaluate("el => el.matches(':focus-visible')"))
+                self.assertNotEqual(sound.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+                page.evaluate("testSimulation.state.coins = 1000")
+                page.locator('[data-tower="small"]').click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                board.click(position={"x":box["width"] * 160 / 900, "y":box["height"] * 200 / 560})
+                upgrade = page.locator('[data-upgrade="captain"]')
+                upgrade.hover()
+                self.assertIn("brightness", upgrade.evaluate("el => getComputedStyle(el).filter"))
+                upgrade.click()
+                self.assertTrue(upgrade.is_disabled())
+                self.assertEqual(upgrade.get_attribute("aria-pressed"), "true")
+                page.mouse.move(1, 1)
+                before = upgrade.evaluate("el => [getComputedStyle(el).filter, getComputedStyle(el).backgroundImage]")
+                upgrade.hover()
+                after = upgrade.evaluate("el => [getComputedStyle(el).filter, getComputedStyle(el).backgroundImage]")
+                self.assertEqual(after, before)
+            finally:
+                browser.close()
+
     def test_free_placement_tracks_pointer_and_selects_nearest_on_mouse_and_touch(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

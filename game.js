@@ -122,6 +122,7 @@
   let lastFrame = 0;
   let simulationAccumulator = 0;
   let pointer = null;
+  let hoverPointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
   let displayedUpgradeType = null;
@@ -379,6 +380,7 @@
     selectedTower = "small";
     selectedPlacedTower = null;
     pointer = null;
+    hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
     finalVictorySeen = false;
@@ -491,12 +493,15 @@
   }
 
   function render(time = performance.now()) {
+    const hoveredTower = !activeScene && !openingPending && hoverPointer ? towerAt(hoverPointer) : null;
+    canvas.style.cursor = hoveredTower ? "pointer" : selectedTower ? "crosshair" : "default";
     graphics.render({
       towers: game.towers,
       enemies: game.enemies,
       projectiles: game.projectiles,
       placementPreview: getPlacementPreview(),
       selectedTower: selectedPlacedTower,
+      hoveredTower,
       enemyPosition: (enemy) => simulation.enemyPosition(enemy),
       time,
     });
@@ -866,8 +871,14 @@
     startGate.close();
     updateInterface();
   });
-  canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
-  canvas.addEventListener("pointerleave", () => { pointer = null; });
+  canvas.addEventListener("pointermove", (event) => {
+    pointer = canvasPoint(event);
+    hoverPointer = event.pointerType === "touch" ? null : pointer;
+  });
+  canvas.addEventListener("pointerleave", () => { pointer = hoverPointer = null; });
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") hoverPointer = null;
+  });
   const gameLayout = document.querySelector(".game-layout");
   const sidebar = document.querySelector(".sidebar");
   const wavePanel = document.querySelector(".wave-panel");

@@ -363,7 +363,7 @@
         ctx.fill();
       }
 
-      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, hoveredTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
         ctx.drawImage(poolLayer, 0, 0, width, height);
@@ -397,6 +397,18 @@
               ctx.stroke();
             }
           });
+        }
+        if (hoveredTower && hoveredTower !== selectedTower) {
+          ctx.beginPath();
+          ctx.arc(hoveredTower.x, hoveredTower.y, 20, 0, Math.PI * 2);
+          ctx.setLineDash([3, 4]);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(18, 30, 21, .85)";
+          ctx.stroke();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#d5d9a2";
+          ctx.stroke();
+          ctx.setLineDash([]);
         }
         placedTowers.forEach((tower) => drawTower(tower, time));
         if (selectedTower) {
