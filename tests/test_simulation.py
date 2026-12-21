@@ -230,7 +230,7 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual(result, {"totals": [2, 3], "after": [2, 3], "kills": 2})
 
-    def test_burn_totals_follow_strongest_and_latest_equal_strength_source(self):
+    def test_burn_sources_contribute_in_order_with_lethal_attribution(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();
           sim.state.coins = 1000;
@@ -246,7 +246,45 @@ class SimulationTest(unittest.TestCase):
           return {a: [a.kills, a.damageDealt], b: [b.kills, b.damageDealt],
                   hp: [enemy.hp, refresh.hp]};
         }""")
-        self.assertEqual(result, {"a": [1, 1], "b": [1, 3], "hp": [0, 0]})
+        self.assertEqual(result, {"a": [1, 2], "b": [1, 2], "hp": [0, 0]})
+
+    def test_burn_source_refresh_cap_replacement_and_sale(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const towers = [40, 80, 120, 160, 200].map(x => sim.addTower(x, 200, "ember"));
+          const enemy = {distance: 80, hp: 100, level: 1};
+          sim.applyBurn(enemy, 1, 2, towers[0]);
+          sim.advanceBurn(enemy, 0.5);
+          sim.applyBurn(enemy, 1, 2, towers[0]);
+          sim.applyBurn(enemy, 1, 2, towers[1]);
+          sim.applyBurn(enemy, 2, 2, towers[2]);
+          sim.applyBurn(enemy, 1, 2, towers[3]);
+          const before = enemy.burnEffects.map(effect => effect.strength);
+          sim.applyBurn(enemy, 2, 2, towers[4]);
+          sim.sellTower(towers[1]);
+          sim.advanceBurn(enemy, 1.5);
+          const after = enemy.burnEffects.map(effect => effect.strength);
+          sim.advanceBurn(enemy, 0.5);
+          return {before, after, hp: enemy.hp, effects: enemy.burnEffects.length,
+                  totals: towers.map(tower => [tower.kills, tower.damageDealt])};
+        }""")
+        self.assertEqual(result, {"before": [1, 1, 2], "after": [1, 2, 2], "hp": 90,
+                                  "effects": 0, "totals": [[0, 0], [0, 2], [0, 4], [0, 0], [0, 4]]})
+
+    def test_burn_overkill_credits_only_actual_damage_and_one_kill(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          const a = {}, b = {}, c = {};
+          const enemy = {distance: 80, hp: 2.5, level: 1};
+          sim.applyBurn(enemy, 1, 2, a);
+          sim.applyBurn(enemy, 2, 2, b);
+          sim.applyBurn(enemy, 2, 2, c);
+          sim.advanceBurn(enemy, 2);
+          return {totals: [a, b, c], ticks: sim.state.projectiles.map(p => p.damage)};
+        }""")
+        self.assertEqual(result, {"totals": [{"damageDealt": 1}, {"damageDealt": 1.5, "kills": 1}, {}],
+                                  "ticks": [1, 2]})
 
     def test_wildfire_burn_kills_credit_the_tower_that_applied_them(self):
         result = self.page.evaluate("""() => {
@@ -316,7 +354,7 @@ class SimulationTest(unittest.TestCase):
                                   "expired": {"hp": 18, "effects": 0, "timer": None},
                                   "reapplied": 16, "ticks": [1, 1, 1, 1]})
 
-    def test_burn_strongest_effect_and_weaker_resumption(self):
+    def test_burn_same_source_refresh_replaces_strength(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();
           const enemy = {distance: 80, hp: 30, level: 1};
@@ -326,9 +364,9 @@ class SimulationTest(unittest.TestCase):
           return {hp: enemy.hp, ticks: sim.state.projectiles.map(p => p.damage),
                   effects: enemy.burnEffects};
         }""")
-        self.assertEqual(result["hp"], 25)
-        self.assertEqual(result["ticks"], [3, 1, 1])
-        self.assertEqual(result["effects"], [{"strength": 1, "remaining": 1}])
+        self.assertEqual(result["hp"], 27)
+        self.assertEqual(result["ticks"], [3])
+        self.assertEqual(result["effects"], [])
 
     def test_ember_targeting_speed_sale_and_burn_kill_reward(self):
         result = self.page.evaluate("""() => {
@@ -412,7 +450,7 @@ class SimulationTest(unittest.TestCase):
           sim.advanceBurn(enemies[0], 1);
           const strongerTick = enemies[0].hp;
           sim.advanceBurn(enemies[0], 0.5);
-          sim.applyBurn(enemies[0], 1, 2);
+          sim.applyBurn(enemies[0], 1, 2, tower);
           sim.advanceBurn(enemies[0], 1.5);
           return {after, strongerTick, finalHp: enemies[0].hp,
                   ticks: sim.state.projectiles.filter(p => p.burnTick).map(p => p.damage)};
@@ -421,8 +459,8 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual([len(entry["burn"]) for entry in result["after"]], [1, 1, 0, 0])
         self.assertEqual(result["after"][1]["burn"][0]["strength"], 1)
         self.assertEqual(result["strongerTick"], 6)
-        self.assertEqual(result["ticks"], [2, 2, 1])
-        self.assertEqual(result["finalHp"], 3)
+        self.assertEqual(result["ticks"], [2, 1, 1])
+        self.assertEqual(result["finalHp"], 4)
 
     def test_wildfire_simultaneous_burn_kills_award_once(self):
         result = self.page.evaluate("""() => {

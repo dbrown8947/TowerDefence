@@ -11,6 +11,10 @@ Use **Pause** to stop or resume the simulation at your chosen speed. Choosing a 
 Each map ends after wave 100. After clearing wave 20, you can move on to the next map between waves.
 Starting at wave 10, a heavily armored goblin boss leads every fifth wave. It has three times a normal goblin's health, moves at three-quarters of its speed, and costs five lives if it escapes; ordinary goblins cost one life.
 
+Brewers apply one refreshable burn per tower to each goblin, up to three sources.
+At the cap, a stronger new burn replaces a weakest one; equal or weaker burns do not.
+Burns already applied continue after their tower is sold.
+
 ## Historical versions
 
 [First version](history/first/index.html) · [Playable prototype](history/playable-prototype/index.html) · [Snapshot notes](history/README.md)

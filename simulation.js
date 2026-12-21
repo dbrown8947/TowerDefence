@@ -222,9 +222,21 @@
 
     applyBurn(enemy, strength, duration, tower) {
       const effects = enemy.burnEffects ?? (enemy.burnEffects = []);
-      const effect = refreshStatusEffect(effects, strength, duration);
+      let effect = effects.find((candidate) => burnSources.get(candidate) === tower);
+      if (!effect) {
+        if (effects.length >= 3) {
+          effect = effects.reduce((weakest, candidate) =>
+            candidate.strength < weakest.strength ? candidate : weakest);
+          if (strength <= effect.strength) return;
+          effects.splice(effects.indexOf(effect), 1);
+        }
+        effect = { strength, remaining: duration };
+        effects.push(effect);
+      } else {
+        effect.strength = strength;
+        effect.remaining = duration;
+      }
       if (tower) burnSources.set(effect, tower);
-      else burnSources.delete(effect);
       enemy.burnTickRemaining ??= 1;
     }
 
@@ -246,13 +258,15 @@
         enemy.burnTickRemaining -= step;
         effects.forEach((effect) => { effect.remaining -= step; });
         if (enemy.burnTickRemaining <= epsilon) {
-          const strongest = effects.reduce((best, effect) => effect.strength > best.strength ? effect : best);
-          const damage = strongest.strength;
-          this.damageEnemy(burnSources.get(strongest), enemy, damage);
-          const position = this.enemyPosition(enemy);
-          this.state.projectiles.push({
-            targetX: position.x, targetY: position.y, type: "ember", damage,
-            splash: true, burnTick: true, life: 0.16, maxLife: 0.16,
+          effects.forEach((effect) => {
+            if (enemy.hp <= 0) return;
+            const damage = effect.strength;
+            this.damageEnemy(burnSources.get(effect), enemy, damage);
+            const position = this.enemyPosition(enemy);
+            this.state.projectiles.push({
+              targetX: position.x, targetY: position.y, type: "ember", damage,
+              splash: true, burnTick: true, life: 0.16, maxLife: 0.16,
+            });
           });
           enemy.burnTickRemaining = 1;
         }
