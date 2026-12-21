@@ -76,6 +76,7 @@ class SimulationTest(unittest.TestCase):
           sim.startWave();
           const started = [sim.state.wave, sim.state.gameState, sim.state.spawnRemaining];
           sim.state.spawnRemaining = 0;
+          sim.state.bossPending = false;
           sim.update(1 / 60);
           const completed = [sim.state.wave, sim.state.gameState, sim.state.message];
           sim.startWave();
@@ -89,6 +90,57 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual((result["wave"], result["state"]), (100, "complete"))
         self.assertEqual(result["actions"], [None, False, False, False])
         self.assertEqual(result["events"].count("waveEnd"), 1)
+
+    def test_boss_wave_schedule_and_normal_sequence(self):
+        result = self.page.evaluate("""() => {
+          const rules = TowerDefenceDefinitions;
+          return [9, 10, 11, 15, 100].map(wave => {
+            const sim = makeSimulation();
+            Object.assign(sim.state, {wave: wave - 1, gameState: 'between'});
+            sim.startWave();
+            const pending = sim.state.bossPending, count = sim.state.spawnRemaining;
+            sim.update(rules.balance.initialEnemySpawnDelay);
+            const first = sim.state.enemies[0];
+            const remaining = sim.state.spawnRemaining;
+            const expected = Array.from({length: count}, (_, i) =>
+              rules.enemyStatsForWave(wave, count - i));
+            const actual = [];
+            if (!pending) actual.push({level:first.level, hp:first.hp, speed:first.speed});
+            while (sim.state.spawnRemaining) {
+              sim.spawnEnemy();
+              const e = sim.state.enemies.at(-1);
+              actual.push({level:e.level, hp:e.hp, speed:e.speed});
+            }
+            const base = rules.enemyStatsForWave(wave, 2);
+            return {wave, pending, count, remaining, first,
+              same: JSON.stringify(actual) === JSON.stringify(expected),
+              hp: base.hp, speed: base.speed,
+              unique: new Set(sim.state.enemies.map(e => e.id)).size === sim.state.enemies.length};
+          });
+        }""")
+        for item in result:
+            boss = item["wave"] in (10, 15, 100)
+            self.assertEqual(item["pending"], boss)
+            self.assertEqual(item["remaining"], item["count"] - (not boss))
+            self.assertEqual(bool(item["first"].get("isBoss")), boss)
+            if boss:
+                self.assertEqual(item["first"]["hp"], 3 * item["hp"])
+                self.assertEqual(item["first"]["maxHp"], 3 * item["hp"])
+                self.assertAlmostEqual(item["first"]["speed"], .75 * item["speed"])
+            self.assertTrue(item["same"] and item["unique"])
+
+    def test_pending_boss_blocks_completion_and_reset_clears_it(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave: 9, gameState: 'between'});
+          sim.startWave();
+          sim.state.spawnRemaining = 0;
+          sim.update(0);
+          const before = [sim.state.gameState, sim.state.bossPending];
+          sim.reset();
+          return [before, sim.state.bossPending, sim.state.spawnRemaining];
+        }""")
+        self.assertEqual(result, [["playing", True], False, 0])
 
     def test_tower_totals_count_actual_direct_splash_and_lethal_damage(self):
         result = self.page.evaluate("""() => {

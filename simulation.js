@@ -2,7 +2,7 @@
 
 (() => {
   const {
-    balance, towers, towerUpgrades, enemyCountForWave, enemyStatsForWave,
+    balance, towers, towerUpgrades, enemyCountForWave, enemyStatsForWave, bossStatsForWave, isBossWave,
     enemySpawnIntervalForWave, killRewardForLevel, lavaPoolOutline,
   } = globalThis.TowerDefenceDefinitions;
   const splashBoundaryTolerance = 1e-9;
@@ -70,6 +70,7 @@
         enemies: [],
         projectiles: [],
         spawnRemaining: 0,
+        bossPending: false,
         spawnTimer: 0,
         gameState: "ready",
         message: "Choose a tower, place your defences, then start the first wave.",
@@ -92,6 +93,7 @@
       if ((game.gameState !== "ready" && game.gameState !== "between") || game.wave >= balance.maxWave) return;
       game.wave += 1;
       game.spawnRemaining = enemyCountForWave(game.wave);
+      game.bossPending = isBossWave(game.wave);
       game.spawnTimer = balance.initialEnemySpawnDelay;
       game.gameState = "playing";
       game.message = `Wave ${game.wave} incoming — keep the trail clear!`;
@@ -273,15 +275,18 @@
       if (enemy.slowEffects) enemy.slowEffects = effects;
     }
 
-    spawnEnemy() {
+    spawnEnemy(boss = false) {
       const game = this.state;
-      const { level, hp, speed } = enemyStatsForWave(game.wave, game.spawnRemaining);
+      const { level, hp, speed } = boss
+        ? bossStatsForWave(game.wave) : enemyStatsForWave(game.wave, game.spawnRemaining);
       game.enemies.push({
         distance: 0, level, hp, maxHp: hp, speed,
         radius: 11 + Math.min(level, 3),
-        id: `${game.wave}-${game.spawnRemaining}`,
+        id: boss ? `${game.wave}-boss` : `${game.wave}-${game.spawnRemaining}`,
+        ...(boss ? { isBoss: true, visualScale: 2.25 } : {}),
       });
-      game.spawnRemaining -= 1;
+      if (boss) game.bossPending = false;
+      else game.spawnRemaining -= 1;
       this.events.push({ name: "goblinSpawn" });
     }
 
@@ -379,10 +384,10 @@
         game.projectiles = game.projectiles.filter((projectile) => (projectile.life -= delta) > 0);
         return;
       }
-      if (game.spawnRemaining > 0) {
+      if (game.bossPending || game.spawnRemaining > 0) {
         game.spawnTimer -= delta;
         if (game.spawnTimer <= 0) {
-          this.spawnEnemy();
+          this.spawnEnemy(game.bossPending);
           game.spawnTimer = enemySpawnIntervalForWave(game.wave);
         }
       }
@@ -423,7 +428,7 @@
         this.events.push({ name: "gameOver" });
       } else {
         if (escaped) this.events.push({ name: "goblinEscape" });
-        if (game.spawnRemaining === 0 && game.enemies.length === 0) {
+        if (!game.bossPending && game.spawnRemaining === 0 && game.enemies.length === 0) {
           game.gameState = game.wave >= balance.maxWave ? "complete" : "between";
           const milestone = game.wave % 5 === 0;
           game.message = game.gameState === "complete"
