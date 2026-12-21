@@ -6,6 +6,8 @@ A browser-based tower-defence game and AI experiment.
 
 To run locally, open `index.html` in a browser or run `python -m http.server 8000`. No build step is required.
 
+Use **Music** to toggle music independently; **Sound** controls the volume of both music and effects.
+
 ## Historical versions
 
 [First version](history/first/index.html) · [Playable prototype](history/playable-prototype/index.html) · [Snapshot notes](history/README.md)

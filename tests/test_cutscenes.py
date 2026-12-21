@@ -210,6 +210,83 @@ class CutsceneTest(unittest.TestCase):
         page.locator("#cutscene-skip").click()
         self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
 
+    def test_music_toggle_is_independent_of_master_sound(self):
+        page = self.browser.new_page(viewport={"width": 390, "height": 844})
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          let Simulation, Audio;
+          window.musicPlays = 0;
+          window.effectCues = [];
+          Object.defineProperty(window, 'TowerDefenceSimulation', {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; },
+            get() { return Simulation; },
+          });
+          Object.defineProperty(window, 'TowerDefenceAudio', {
+            configurable: true,
+            set(Base) { Audio = class extends Base {
+              constructor(...args) { super(...args); window.testAudio = this; }
+              play(name, delay) { window.effectCues.push(name); return super.play(name, delay); }
+            }; },
+            get() { return Audio; },
+          });
+          const nativePlay = HTMLMediaElement.prototype.play;
+          const nativePause = HTMLMediaElement.prototype.pause;
+          HTMLMediaElement.prototype.play = function() {
+            if (!this.src.includes('/audio/music/')) return nativePlay.call(this);
+            window.musicClip = this;
+            this.testPlaying = true;
+            window.musicPlays++;
+            return Promise.resolve();
+          };
+          HTMLMediaElement.prototype.pause = function() {
+            if (!this.src.includes('/audio/music/')) return nativePause.call(this);
+            this.testPlaying = false;
+          };
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-gate .music-choice").click()
+        self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "false")
+        page.locator("#start-game").click()
+        self.scene(page, "opening")
+        self.assertEqual(page.locator("#cutscene .music-choice").get_attribute("aria-pressed"), "false")
+        page.locator("#cutscene .music-choice").click()
+        self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        page.locator("#cutscene .music-choice").click()
+        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.testAudio.level"), 1)
+        page.locator("#cutscene-skip").click()
+        page.locator("#wave-button").click()
+        page.wait_for_function("window.effectCues.includes('waveStart')")
+        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "stonehold")
+        page.locator("#cutscene-skip").click()
+        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#reset-button").click()
+        self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "false")
+        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+
+        page.locator("#sound-toggle").click()
+        page.locator("#sound-toggle").click()
+        self.assertEqual(page.evaluate("window.testAudio.level"), 0)
+        page.locator("#music-toggle").click()
+        self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "true")
+        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        page.locator("#sound-toggle").click()
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        self.assertTrue(page.evaluate("window.musicClip.src.endsWith('angevin.mp3')"))
+        page.locator("#music-toggle").click()
+        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+        self.assertEqual(page.evaluate("window.testAudio.level"), 1)
+        page.locator("#music-toggle").click()
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+
     def test_map_music_files_play_over_file_and_http(self):
         for url in ((ROOT / "index.html").as_uri(),
                     f"http://127.0.0.1:{self.server.server_port}/index.html"):

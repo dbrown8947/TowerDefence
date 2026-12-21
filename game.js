@@ -11,6 +11,8 @@
   const waveButton = document.querySelector("#wave-button");
   const resetButton = document.querySelector("#reset-button");
   const soundToggle = document.querySelector("#sound-toggle");
+  const musicToggle = document.querySelector("#music-toggle");
+  const musicChoices = [...document.querySelectorAll(".music-choice")];
   const musicStatus = document.querySelector("#music-status");
   const announcement = document.querySelector("#board-announcement");
   const announcementPlaque = announcement.querySelector(".announcement-plaque");
@@ -119,6 +121,7 @@
   let pendingAnnouncement = null;
   let awaitingStart = true;
   let openingPending = false;
+  let musicEnabled = true;
   const audio = new window.TowerDefenceAudio();
   const music = new window.TowerDefenceMusic((message) => { musicStatus.textContent = message; });
   let activeScene = null;
@@ -142,7 +145,7 @@
   }
 
   function syncMusic() {
-    music.update(mapIndex, audio.level, !awaitingStart && !activeScene);
+    music.update(mapIndex, audio.level, musicEnabled && !awaitingStart && !activeScene);
   }
 
   function showScene(name, onComplete = null) {
@@ -736,6 +739,21 @@
   });
   cutsceneSound.addEventListener("click", changeSound);
   startSound.addEventListener("click", changeSound);
+  function changeMusic(event) {
+    musicEnabled = !musicEnabled;
+    audio.unlock(event);
+    const state = musicEnabled ? "On" : "Off";
+    musicToggle.setAttribute("aria-pressed", String(musicEnabled));
+    musicToggle.querySelector(".sound-level").textContent = state;
+    musicChoices.forEach((button) => {
+      button.setAttribute("aria-pressed", String(musicEnabled));
+      button.textContent = `Music ${state}`;
+    });
+    if (!musicEnabled) musicStatus.textContent = "";
+    syncMusic();
+  }
+  musicToggle.addEventListener("click", changeMusic);
+  musicChoices.forEach((button) => button.addEventListener("click", changeMusic));
   startGate.addEventListener("cancel", (event) => event.preventDefault());
   startButton.addEventListener("click", (event) => {
     if (!awaitingStart) return;
