@@ -84,6 +84,7 @@
       let bloodParticles = [];
       let fallingCorpses = [];
       let backingScale = 0;
+      let auraTime = 0;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
       this.resize = () => {
@@ -179,6 +180,7 @@
       };
 
       this.advanceAnimations = (delta) => {
+        auraTime += delta;
         damageEffects.forEach((effect) => { effect.age += delta; });
         damageEffects = damageEffects.filter((effect) => effect.age < damageDuration);
         bloodParticles.forEach((particle) => { particle.age += delta; });
@@ -201,6 +203,7 @@
       };
 
       this.clearAnimations = () => {
+        auraTime = 0;
         towerAttacks.clear();
         damageEffects = [];
         bloodParticles = [];
@@ -294,15 +297,34 @@
         ctx.drawImage(bloodLayer, 0, 0, width, height);
         ctx.drawImage(corpseLayer, 0, 0, width, height);
         fallingCorpses.forEach(({ enemy, age }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration)));
-        placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain").forEach((tower) => {
+        const captains = placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain");
+        if (captains.length) {
           ctx.beginPath();
-          ctx.arc(tower.x, tower.y, towers[tower.type].range, 0, Math.PI * 2);
+          captains.forEach((tower) => {
+            const radius = towers[tower.type].range;
+            ctx.moveTo(tower.x + radius, tower.y);
+            ctx.arc(tower.x, tower.y, radius, 0, Math.PI * 2);
+          });
           ctx.fillStyle = "rgba(187, 120, 255, .08)";
           ctx.fill();
-          ctx.strokeStyle = "rgba(187, 120, 255, .3)";
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        });
+          const phase = reduceMotion.matches ? 0 : (auraTime % 1.8) / 1.8;
+          const perimeterWidth = Math.max(1, 1 / canvasScale());
+          captains.forEach((tower) => {
+            const radius = towers[tower.type].range;
+            ctx.beginPath();
+            ctx.arc(tower.x, tower.y, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(187, 120, 255, .45)";
+            ctx.lineWidth = perimeterWidth;
+            ctx.stroke();
+            if (!reduceMotion.matches) {
+              ctx.beginPath();
+              ctx.arc(tower.x, tower.y, radius - 15 + phase * 12, 0, Math.PI * 2);
+              ctx.strokeStyle = `rgba(187, 120, 255, ${0.3 * (1 - phase)})`;
+              ctx.lineWidth = Math.max(2, perimeterWidth);
+              ctx.stroke();
+            }
+          });
+        }
         placedTowers.forEach((tower) => drawTower(tower, time));
         if (selectedTower) {
           ctx.beginPath();

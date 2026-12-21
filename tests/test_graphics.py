@@ -214,17 +214,20 @@ class GraphicsTest(unittest.TestCase):
               goblinPalette: definitions.goblinPalette, towerCards: []});
             const corpses = created.find(c => c.dataset.layer === 'corpses');
             const blood = created.find(c => c.dataset.layer === 'blood');
-            const scene = {towers:[], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
+            const scene = {towers:[
+              {x: 400, y: 200, type: 'small', upgrade: 'captain'},
+              {x: 480, y: 200, type: 'small', upgrade: 'captain'},
+            ], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
               enemyPosition: () => ({}), time:0};
             graphics.render(scene);
             const before = canvas.toDataURL();
-            graphics.observeDeaths([{x:300, y:92, distance:318, level:2, radius:13}]);
+            graphics.observeDeaths([{x:440, y:200, distance:318, level:2, radius:13}]);
             graphics.render(scene);
             const upright = canvas.toDataURL();
             graphics.advanceAnimations(.15);
             graphics.render(scene);
             const falling = canvas.toDataURL();
-            graphics.observeProjectiles([{type:'small', x:200, y:150, targetX:300, targetY:92, damage:1}], 0);
+            graphics.observeProjectiles([{type:'small', x:200, y:150, targetX:440, targetY:200, damage:1}], 0);
             graphics.advanceAnimations(1);
             const marked = blood.toDataURL(), settled = corpses.toDataURL();
             graphics.render(scene);
@@ -338,6 +341,61 @@ class GraphicsTest(unittest.TestCase):
         self.assertEqual(len(result["captain"]), 3)
         self.assertTrue(any(record["x"] == 300 and record["action"] == "stroke" for record in result["normal"]))
         self.assertTrue(all(record["x"] == 600 for record in result["captain"]))
+
+    def test_captain_aura_union_and_simulation_animation(self):
+        result = self.page.evaluate("""() => {
+          const mapFactory = window.createMapGraphics, towerFactory = window.createTowerGraphics;
+          const media = window.matchMedia;
+          window.createMapGraphics = ({ctx}) => ({
+            drawBackground: () => ctx.clearRect(0, 0, 900, 560), setResolution: () => {},
+          });
+          window.createTowerGraphics = () => ({drawTowerShadow: () => {}, drawTowerArt: () => {}});
+          function capture(reduced) {
+            window.matchMedia = () => ({matches: reduced});
+            const canvas = document.createElement('canvas');
+            canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const ctx = canvas.getContext('2d');
+            const captains = [260, 260, 360, 700].map(x => ({x, y: 230, type: 'small', upgrade: 'captain'}));
+            const scene = {towers: captains, enemies: [], projectiles: [], placementPreview: null,
+              selectedTower: null, enemyPosition: () => ({}), time: 0};
+            function render(time) {
+              scene.time = time;
+              graphics.render(scene);
+              return canvas.toDataURL();
+            }
+            const first = render(0);
+            const pixel = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
+            const samples = [pixel(180, 230), pixel(310, 230), pixel(700, 230), pixel(850, 230)];
+            const innerPerimeters = [pixel(231, 230), pixel(389, 230)];
+            const paused = render(50000);
+            graphics.advanceAnimations(.45);
+            const advanced = render(50000);
+            graphics.clearAnimations();
+            const reset = render(50000);
+            return {samples, innerPerimeters, paused: first === paused, animated: first !== advanced,
+              reset: first === reset};
+          }
+          try { return {normal: capture(false), reduced: capture(true)}; }
+          finally {
+            window.createMapGraphics = mapFactory; window.createTowerGraphics = towerFactory;
+            window.matchMedia = media;
+          }
+        }""")
+        for mode in ("normal", "reduced"):
+            with self.subTest(mode=mode):
+                samples = result[mode]["samples"]
+                self.assertEqual(samples[0], samples[1])
+                self.assertEqual(samples[0], samples[2])
+                self.assertEqual(samples[0][3], 20)
+                self.assertEqual(samples[3][3], 0)
+                self.assertTrue(all(pixel[3] > samples[0][3] for pixel in result[mode]["innerPerimeters"]))
+                self.assertTrue(result[mode]["paused"])
+                self.assertTrue(result[mode]["reset"])
+        self.assertTrue(result["normal"]["animated"])
+        self.assertFalse(result["reduced"]["animated"])
 
     def test_warden_art_and_portraits_match_across_maps(self):
         result = self.page.evaluate("""() => {
