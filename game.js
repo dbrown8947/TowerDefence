@@ -32,7 +32,8 @@
   const selectedPortrait = document.querySelector("#selected-portrait");
   const selectedFlavor = document.querySelector("#selected-flavor");
   const selectedInstruction = document.querySelector("#selected-instruction");
-  const selectedStats = document.querySelector("#selected-stats");
+  const selectedStatsBase = document.querySelector("#selected-stats-base");
+  const selectedTotals = document.querySelector("#selected-totals");
   const selectedEffect = document.querySelector("#selected-effect");
   const upgradeOptions = document.querySelector("#upgrade-options");
   const targetControl = document.querySelector(".target-control");
@@ -600,8 +601,10 @@
       const speed = Number((definition.speed * speedMultiplier).toFixed(2));
       const damage = preview ? definition.damage : simulation.towerDamage(selectedPlacedTower);
       const targets = preview ? definition.targets : simulation.targetCount(selectedPlacedTower);
-      selectedStats.textContent = `Damage ${damage} · Targets ${targets} · Speed ${speed} · Range ${definition.range}` +
-        (preview ? "" : ` · Kills ${selectedPlacedTower.kills} · Damage dealt ${selectedPlacedTower.damageDealt}`);
+      selectedStatsBase.textContent = `Damage ${damage} · Targets ${targets} · Speed ${speed} · Range ${definition.range}`;
+      selectedTotals.hidden = preview;
+      selectedTotals.textContent = preview ? "" :
+        `Kills ${selectedPlacedTower.kills} · Damage dealt ${selectedPlacedTower.damageDealt}`;
       const bonus = Math.round((speedMultiplier - 1) * 100);
       selectedEffect.textContent = [
         upgrade ? null : definition.description,

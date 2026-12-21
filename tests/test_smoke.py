@@ -316,6 +316,7 @@ class GameSmokeTest(unittest.TestCase):
                             self.assertIn(f'Need {definition["price"]} more coins', page.locator("#selected-instruction").inner_text())
                             self.assertIn(f'Damage {definition["damage"]}', page.locator("#selected-stats").inner_text())
                             self.assertNotIn("Kills", page.locator("#selected-stats").inner_text())
+                            self.assertTrue(page.locator("#selected-totals").is_hidden())
                             self.assertEqual(page.locator("#upgrade-options [data-upgrade]").count(), 2)
                             self.assertEqual(page.locator("#upgrade-options [data-upgrade]:disabled").count(), 2)
                             self.assertEqual(page.locator(".upgrade-action").all_text_contents(), ["Preview", "Preview"])
@@ -329,6 +330,14 @@ class GameSmokeTest(unittest.TestCase):
                         board.click(position={"x": box["width"] * 100 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
                         self.assertIn("Kills 0 · Damage dealt 0", page.locator("#selected-stats").inner_text())
+                        totals = page.locator("#selected-totals")
+                        self.assertTrue(totals.is_visible())
+                        self.assertGreaterEqual(
+                            totals.bounding_box()["y"],
+                            page.locator("#selected-stats-base").bounding_box()["y"]
+                            + page.locator("#selected-stats-base").bounding_box()["height"],
+                        )
+                        self.assertGreaterEqual(int(totals.evaluate("el => getComputedStyle(el).fontWeight")), 700)
                         self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "false")
                         self.assertTrue(page.locator('[data-upgrade="captain"]').is_enabled())
                         page.evaluate("""() => testSimulation.state.towers.push({

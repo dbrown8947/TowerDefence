@@ -392,6 +392,8 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .selected-instruction { grid-area: instruction; margin: 0; padding: 6px 8px; border-left: 2px solid #d5bb78; background: #a98c3f14; color: #ecddb3; font-size: 11px; line-height: 1.4; }
 .selected-instruction[data-mode="placed"] { border-color: #85b998; color: #c5e0ca; background: #85b99810; }
 .selected-stats { grid-area: stats; margin: 0; }
+.selected-totals { display: block; color: #f5e6bf; font-weight: 700; }
+.selected-totals[hidden] { display: none; }
 .selected-effect { grid-area: effect; margin: 0; }
 .target-control { grid-area: target; }
 .upgrade-options { grid-area: upgrades; }
@@ -533,7 +535,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
   .sidebar { grid-area: sidebar; gap: 10px; }
   .wave-panel { grid-area: wave; }
   .sidebar .panel { padding: 10px; }
-  .selected-panel:not([hidden]) { gap: 6px; }
+  .selected-panel:not([hidden]) { gap: 4px; }
   .tower-panel .panel-heading { margin-bottom: 6px; padding-bottom: 4px; }
   .tower-panel .eyebrow { margin-bottom: 2px; }
   .tower-card { padding: 5px; gap: 5px; }
