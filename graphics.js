@@ -57,12 +57,20 @@
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
       const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
       const { drawProjectiles } = createProjectileGraphics(ctx);
+      const bloodLayer = document.createElement("canvas");
+      bloodLayer.width = width * maxBackingScale;
+      bloodLayer.height = height * maxBackingScale;
+      const bloodCtx = bloodLayer.getContext("2d");
+      if (!bloodCtx) throw new Error("Could not create the blood marks context.");
+      bloodCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
       const observedProjectiles = new WeakSet();
       const towerAttacks = new Map();
       const attackDuration = 260;
       const damageDuration = 0.65;
       const damageOffsets = [0, -1, 1, -2, 2];
+      const maxBloodParticles = 360;
       let damageEffects = [];
+      let bloodParticles = [];
       let backingScale = 0;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -86,6 +94,31 @@
         return canvas.getBoundingClientRect().width / width || 1;
       }
 
+      function landBlood(particle) {
+        bloodCtx.beginPath();
+        bloodCtx.arc(particle.x + particle.dx, particle.y + particle.dy, particle.radius, 0, Math.PI * 2);
+        bloodCtx.fillStyle = particle.color;
+        bloodCtx.fill();
+      }
+
+      function emitBlood(x, y) {
+        for (let i = 0; i < 3; i += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const distance = 4 + Math.random() * 14;
+          const particle = {
+            x, y, dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance,
+            radius: 0.7 + Math.random() * 0.7,
+            color: i === 0 ? "rgba(151, 34, 30, .8)" : "rgba(108, 19, 20, .72)",
+            age: 0, duration: 0.25 + Math.random() * 0.2,
+          };
+          if (reduceMotion.matches) landBlood(particle);
+          else {
+            if (bloodParticles.length >= maxBloodParticles) landBlood(bloodParticles.shift());
+            bloodParticles.push(particle);
+          }
+        }
+      }
+
       this.observeProjectiles = (projectiles, time) => {
         const shots = new Map();
         let spacing;
@@ -93,6 +126,9 @@
         projectiles.forEach((projectile) => {
           if (observedProjectiles.has(projectile)) return;
           observedProjectiles.add(projectile);
+          if (projectile.damage > 0 && Number.isFinite(projectile.targetX) && Number.isFinite(projectile.targetY)) {
+            emitBlood(projectile.targetX, projectile.targetY);
+          }
           if (!projectile.splash) {
             const key = towerKey(projectile);
             if (!shots.has(key)) shots.set(key, []);
@@ -123,11 +159,19 @@
       this.advanceAnimations = (delta) => {
         damageEffects.forEach((effect) => { effect.age += delta; });
         damageEffects = damageEffects.filter((effect) => effect.age < damageDuration);
+        bloodParticles.forEach((particle) => { particle.age += delta; });
+        bloodParticles = bloodParticles.filter((particle) => {
+          if (particle.age < particle.duration) return true;
+          landBlood(particle);
+          return false;
+        });
       };
 
       this.clearAnimations = () => {
         towerAttacks.clear();
         damageEffects = [];
+        bloodParticles = [];
+        bloodCtx.clearRect(0, 0, width, height);
       };
 
       this.forgetTower = (tower) => {
@@ -213,6 +257,7 @@
 
       this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
+        ctx.drawImage(bloodLayer, 0, 0, width, height);
         placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain").forEach((tower) => {
           ctx.beginPath();
           ctx.arc(tower.x, tower.y, towers[tower.type].range, 0, Math.PI * 2);
@@ -238,6 +283,15 @@
           ctx.stroke();
         }
         enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
+        bloodParticles.forEach((particle) => {
+          const progress = particle.age / particle.duration;
+          ctx.beginPath();
+          ctx.arc(particle.x + particle.dx * progress,
+            particle.y + particle.dy * progress - Math.sin(Math.PI * progress) * 5,
+            particle.radius, 0, Math.PI * 2);
+          ctx.fillStyle = particle.color;
+          ctx.fill();
+        });
         drawProjectiles(projectiles);
         drawDamageEffects();
         if (placementPreview) drawPlacementPreview(placementPreview);

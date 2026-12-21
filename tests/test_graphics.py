@@ -59,6 +59,114 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_blood_particles_cover_real_hits_land_accumulate_and_reset(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document), random = Math.random;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          Math.random = () => .25;
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const layer = created.find(c => c.width === 1800 && c.height === 1120);
+            const ctx = layer.getContext('2d'), fill = ctx.fill;
+            let landed = 0;
+            ctx.fill = function(...args) { landed++; return fill.apply(this, args); };
+            const sim = new TowerDefenceSimulation(definitions.map);
+            sim.state.enemies = [100, 110, 120].map(distance => ({distance, hp:20, level:1}));
+            sim.fireTower({type:'wide', x:120, y:160, upgrade:'explosive'}, definitions.towers.wide);
+            sim.applyBurn(sim.state.enemies[0], 1, 2);
+            sim.advanceBurn(sim.state.enemies[0], 1);
+            const shots = sim.state.projectiles;
+            const scene = {towers:[], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
+              enemyPosition: () => ({}), time:0};
+            graphics.render(scene);
+            const before = canvas.toDataURL();
+            graphics.observeProjectiles(shots, 1000);
+            graphics.observeProjectiles(shots, 1000);
+            graphics.advanceAnimations(.1);
+            graphics.render(scene);
+            const flying = canvas.toDataURL();
+            graphics.advanceAnimations(.5);
+            const first = landed, mark = ctx.getImageData(0, 0, layer.width, layer.height).data.some(v => v);
+            graphics.advanceAnimations(1);
+            graphics.render(scene);
+            const settled = canvas.toDataURL();
+            graphics.render(scene);
+            const persisted = canvas.toDataURL();
+            graphics.clearAnimations();
+            const cleared = ctx.getImageData(0, 0, layer.width, layer.height).data.every(v => !v);
+            return {shots: shots.length, splash: shots.filter(s => s.splash).length,
+              burn: shots.filter(s => s.burnTick).length, first, final:landed, mark, cleared,
+              visible: before !== flying, persisted: settled === persisted};
+          } finally {
+            document.createElement = original; Math.random = random;
+          }
+        }""")
+        self.assertEqual((result["shots"], result["splash"], result["burn"]), (4, 2, 1))
+        self.assertEqual((result["first"], result["final"]), (12, 12))
+        self.assertTrue(all(result[key] for key in ("mark", "cleared", "visible", "persisted")))
+
+    def test_blood_particles_keep_every_mark_when_active_limit_is_reached(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document), random = Math.random;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          Math.random = () => .25;
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const layer = created.find(c => c.width === 1800 && c.height === 1120);
+            const ctx = layer.getContext('2d'), fill = ctx.fill;
+            let landed = 0;
+            ctx.fill = function(...args) { landed++; return fill.apply(this, args); };
+            const shots = Array.from({length: 1000}, (_, i) =>
+              ({type:'small', x:100, y:200, targetX:200 + i % 300, targetY:200, damage:1}));
+            const start = performance.now();
+            graphics.observeProjectiles(shots, 0);
+            const immediate = landed;
+            graphics.advanceAnimations(1);
+            return {immediate, landed, elapsed:performance.now() - start};
+          } finally {
+            document.createElement = original; Math.random = random;
+          }
+        }""")
+        self.assertEqual(result["immediate"], 2640)
+        self.assertEqual(result["landed"], 3000)
+
+    def test_reduced_motion_lands_blood_immediately(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document), media = window.matchMedia;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          window.matchMedia = () => ({matches:true});
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const layer = created.find(c => c.width === 1800 && c.height === 1120);
+            graphics.observeProjectiles([{type:'small', x:100, y:200, targetX:300, targetY:200, damage:1}], 0);
+            return layer.getContext('2d').getImageData(0, 0, layer.width, layer.height).data.some(v => v);
+          } finally {
+            document.createElement = original; window.matchMedia = media;
+          }
+        }""")
+        self.assertTrue(result)
+
     def test_details_portraits_include_each_upgrade_without_cropping(self):
         portraits = self.page.evaluate("""() => {
           const result = {};

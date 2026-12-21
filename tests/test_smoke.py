@@ -21,6 +21,58 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_blood_marks_survive_waves_and_clear_on_reset_and_new_map(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900})
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const create = document.createElement.bind(document);
+                  window.testCanvases = [];
+                  document.createElement = (...args) => {
+                    const element = create(...args);
+                    if (args[0] === 'canvas') testCanvases.push(element);
+                    return element;
+                  };
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) { super(...args); window.testGraphics = this; }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""() => {
+                  window.bloodLayer = () => testCanvases.filter(c => c.width === 1800 && c.height === 1120).at(-1);
+                  window.makeMarks = () => {
+                    const sim = testSimulation, enemy = {distance: 80, hp:10, level:1};
+                    sim.hitEnemy({type:'small', x:100, y:200}, TowerDefenceDefinitions.towers.small,
+                      enemy, sim.enemyPosition(enemy), 1);
+                    testGraphics.observeProjectiles(sim.state.projectiles, 0);
+                    testGraphics.advanceAnimations(1);
+                  };
+                  makeMarks();
+                }""")
+                before = page.evaluate("bloodLayer().toDataURL()")
+                page.locator("#wave-button").click()
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), before)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                blank = page.evaluate("bloodLayer().toDataURL()")
+                self.assertNotEqual(blank, before)
+                page.evaluate("makeMarks()")
+                self.assertNotEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.evaluate("Object.assign(testSimulation.state, {gameState:'between', wave:20})")
+                page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                self.assertEqual(page.locator("body").get_attribute("data-map"), "1")
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+            finally:
+                browser.close()
+
     def test_shared_details_preview_and_placed_state(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
