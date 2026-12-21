@@ -255,6 +255,7 @@
     finalVictorySeen = false;
     defeatSeen = false;
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
+    document.body.dataset.map = String(mapIndex);
     setSelectedTower("small");
     setGameSpeed(1);
     render();
@@ -350,6 +351,9 @@
   function updateUpgradeOptions(type, options) {
     if (displayedUpgradeType === type) return;
     upgradeOptions.replaceChildren();
+    const heading = document.createElement("span");
+    heading.className = "upgrade-heading";
+    upgradeOptions.append(heading);
     Object.entries(options).forEach(([branch, upgrade]) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -359,8 +363,12 @@
       const title = document.createElement("strong");
       title.textContent = `${upgrade.name} · ${upgrade.price} coins`;
       const description = document.createElement("span");
+      description.className = "upgrade-description";
       description.textContent = upgrade.description;
-      button.append(title, description);
+      const action = document.createElement("span");
+      action.className = "upgrade-action";
+      action.textContent = "Upgrade";
+      button.append(title, description, action);
       upgradeOptions.append(button);
     });
     displayedUpgradeType = type;
@@ -405,6 +413,7 @@
       const definition = towers[selectedPlacedTower.type];
       const options = towerUpgrades[selectedPlacedTower.type] ?? {};
       const upgrade = Object.hasOwn(options, selectedPlacedTower.upgrade) ? options[selectedPlacedTower.upgrade] : null;
+      const hasUpgrade = Boolean(selectedPlacedTower.upgrade);
       selectedTitle.textContent = upgrade ? upgrade.name : definition.name;
       const speedMultiplier = simulation.attackSpeedMultiplier(selectedPlacedTower);
       const speed = Number((definition.speed * speedMultiplier).toFixed(2));
@@ -417,9 +426,15 @@
         Object.keys(options).length === 0 ? "No upgrades available yet." : null,
       ].filter(Boolean).join(" ");
       updateUpgradeOptions(selectedPlacedTower.type, options);
-      upgradeOptions.hidden = Object.keys(options).length === 0 || Boolean(selectedPlacedTower.upgrade);
+      upgradeOptions.hidden = Object.keys(options).length === 0;
+      upgradeOptions.dataset.upgraded = String(hasUpgrade);
+      upgradeOptions.setAttribute("aria-label", hasUpgrade ? "Upgrade chosen" : "Choose an upgrade");
+      upgradeOptions.querySelector(".upgrade-heading").textContent = hasUpgrade ? "Upgrade chosen" : "Choose an upgrade";
       upgradeOptions.querySelectorAll("[data-upgrade]").forEach((button) => {
-        button.disabled = game.gameState === "over" || game.coins < options[button.dataset.upgrade].price;
+        const chosen = button.dataset.upgrade === selectedPlacedTower.upgrade;
+        button.setAttribute("aria-pressed", String(chosen));
+        button.disabled = hasUpgrade || game.gameState === "over" || game.coins < options[button.dataset.upgrade].price;
+        button.querySelector(".upgrade-action").textContent = chosen ? "Selected" : hasUpgrade ? "Unavailable" : "Upgrade";
       });
       targetButtons.forEach((button) => {
         const selected = button.dataset.priority === (selectedPlacedTower.targetPriority ?? "first");

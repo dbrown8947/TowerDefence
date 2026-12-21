@@ -24,6 +24,33 @@ class LayoutTest(unittest.TestCase):
         page.evaluate("document.querySelector('#cutscene-skip').click()")
         return page
 
+    def test_map_palette_tracks_progression_and_reset(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = self.open_game(browser, 1440, 900)
+                colours = []
+                for index in range(3):
+                    self.assertEqual(page.locator("body").get_attribute("data-map"), str(index))
+                    colours.append(page.locator(".panel").first.evaluate(
+                        "node => getComputedStyle(node).getPropertyValue('--iron-edge').trim()"))
+                    if index < 2:
+                        page.evaluate("""() => {
+                          const sim = window.testSimulation;
+                          Object.assign(sim.state, {wave: 20, gameState: 'playing', spawnRemaining: 0, enemies: []});
+                          sim.update(1 / 60);
+                        }""")
+                        page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                        page.locator(".move-on-button").click()
+                        page.locator("#cutscene-skip").click()
+                self.assertEqual(len(set(colours)), 3)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                self.assertEqual(page.locator("body").get_attribute("data-map"), "2")
+                page.close()
+            finally:
+                browser.close()
+
     def test_layout_is_stable_and_content_fits(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

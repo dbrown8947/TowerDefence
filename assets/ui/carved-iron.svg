@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+<defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" seed="17"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".16"/></feComponentTransfer><feBlend in="SourceGraphic" mode="soft-light"/></filter><linearGradient id="rock" x2="1" y2="1"><stop stop-color="#444844"/><stop offset=".5" stop-color="#252c2a"/><stop offset="1" stop-color="#343d37"/></linearGradient></defs>
+<path fill="url(#rock)" filter="url(#grain)" d="M0 0h240v240H0z"/>
+<g fill="none" stroke="#080e0c" opacity=".45"><path d="m0 72 42-9 23 22 44-4 20-25 67 6 44-18M44 63l-9-26 9-37m85 56 6-21 28-35M65 85l10 55-23 37 15 63m8-100 52 10 36-19 44 12 33-8m-77-4 14-39-8-29M52 177l-52 18m127-45 7 47-18 43m91-97-15 54 48 17"/></g>
+<g stroke="#9a9d82" opacity=".13" fill="none"><path d="m0 74 41-8 21 22 46-4 23-24 65 5 44-18M75 143l52 10 36-19 45 12 32-8"/></g>
+</svg>

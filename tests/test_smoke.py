@@ -21,6 +21,54 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def assert_upgrade_locked(self, page, branch):
+        chosen = page.locator(f'[data-upgrade="{branch}"]')
+        self.assertTrue(page.locator("#upgrade-options").is_visible())
+        self.assertEqual(chosen.get_attribute("aria-pressed"), "true")
+        self.assertTrue(chosen.is_disabled())
+        self.assertEqual(chosen.locator(".upgrade-action").text_content(), "Selected")
+        self.assertTrue(page.locator('[data-upgrade][aria-pressed="false"]').first.is_disabled())
+
+    def test_upgraded_branch_stays_selected_when_switching_towers(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width in (1440, 390):
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script(CAPTURE_SIMULATION)
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#cutscene-skip").click()
+                        page.evaluate("window.testSimulation.state.coins = 1000")
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        point = lambda x, y: {"x": box["width"] * x / 900, "y": box["height"] * y / 560}
+                        board.click(position=point(160, 200))
+                        self.assertEqual(page.locator('[data-upgrade="captain"] .upgrade-action').text_content(), "Upgrade")
+                        page.locator('[data-upgrade="captain"]').click()
+                        self.assert_upgrade_locked(page, "captain")
+                        after_upgrade = page.evaluate("window.testSimulation.state.coins")
+                        page.locator('[data-tower="small"]').click()
+                        other = page.evaluate("""() => {
+                          const sim = window.testSimulation;
+                          for (let y = 40; y < 520; y += 16) {
+                            for (let x = 40; x < 860; x += 16) {
+                              if (!sim.placementError(x, y, 'small')) return {x, y};
+                            }
+                          }
+                        }""")
+                        board.click(position=point(other["x"], other["y"]))
+                        self.assertEqual(page.locator('[data-upgrade="captain"]').get_attribute("aria-pressed"), "false")
+                        self.assertTrue(page.locator('[data-upgrade="captain"]').is_enabled())
+                        board.click(position=point(160, 200))
+                        self.assert_upgrade_locked(page, "captain")
+                        page.evaluate("document.querySelector('[data-upgrade=\"trapper\"]').click()")
+                        self.assertEqual(page.evaluate("window.testSimulation.state.coins"), after_upgrade - 30)
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers[0].upgrade"), "captain")
+                        page.close()
+            finally:
+                browser.close()
+
     def test_grassland_warden_places_and_fires_on_desktop_and_mobile(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -148,7 +196,7 @@ class GameSmokeTest(unittest.TestCase):
                                          "Forgefire Brewer" if branch == "forgefire" else "Wildfire Brewer")
                         self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 206 coins")
-                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assert_upgrade_locked(page, branch)
                         page.locator("#sell-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "206")
                         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
@@ -200,7 +248,7 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertIn("Targets 4" if branch == "fourfold" else "Targets 2",
                                       page.locator("#selected-stats").inner_text())
                         self.assertIn("Speed 2", page.locator("#selected-stats").inner_text())
-                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assert_upgrade_locked(page, branch)
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 253 coins")
                         page.locator("#sell-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "253")
@@ -242,7 +290,7 @@ class GameSmokeTest(unittest.TestCase):
                                       page.locator("#selected-stats").inner_text())
                         self.assertIn("6 damage" if branch == "crusher" else "40 board units",
                                       page.locator("#selected-effect").inner_text())
-                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assert_upgrade_locked(page, branch)
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 168 coins")
                         page.locator("#sell-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "168")
@@ -280,7 +328,7 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertEqual(page.locator("#selected-title").inner_text(),
                                          "Gearshot Overclock" if branch == "overclock" else "Gearshot Ricochet")
                         self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
-                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assert_upgrade_locked(page, branch)
                         self.assertIn("Speed 4.5" if branch == "overclock" else "Targets 2",
                                       page.locator("#selected-stats").inner_text())
                         if branch == "overclock":
@@ -442,7 +490,7 @@ class GameSmokeTest(unittest.TestCase):
                                          "Trail Captain" if branch == "captain" else "Trail Trapper")
                         self.assertIn("20% attack speed" if branch == "captain" else "50% for 3 game seconds",
                                       page.locator("#selected-effect").inner_text())
-                        self.assertTrue(page.locator("#upgrade-options").is_hidden())
+                        self.assert_upgrade_locked(page, branch)
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 56 coins")
                         self.assertEqual(page.locator("#coins").inner_text(), "17")
                         page.locator("#sell-button").click()
