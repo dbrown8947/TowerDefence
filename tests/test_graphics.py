@@ -90,6 +90,52 @@ class GraphicsTest(unittest.TestCase):
             self.assertGreater(item["entrance"]["minX"], 0)
             self.assertGreater(item["entrance"]["minY"], 0)
 
+    def test_boss_corpse_and_pool_scale_settle_and_clear(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document);
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          try {
+            function make(boss) {
+              const start = created.length, canvas = original('canvas');
+              canvas.width=900; canvas.height=560;
+              const d = TowerDefenceDefinitions;
+              const g = new TowerDefenceGraphics({canvas, ...d.map, towers:d.towers,
+                goblinPalette:d.goblinPalette, towerCards:[]});
+              const layers = created.slice(start);
+              const pool = layers.find(c => c.dataset.layer === 'pools');
+              const corpse = layers.find(c => c.dataset.layer === 'corpses');
+              g.observeDeaths([{x:400,y:250,distance:250,level:5,radius:14,
+                ...(boss ? {isBoss:true,visualScale:2.25} : {})}]);
+              g.advanceAnimations(1.24);
+              const before = pool.toDataURL();
+              g.advanceAnimations(.01);
+              const data = pool.getContext('2d').getImageData(0,0,pool.width,pool.height).data;
+              let minX=pool.width,minY=pool.height,maxX=-1,maxY=-1;
+              for (let y=0;y<pool.height;y++) for (let x=0;x<pool.width;x++)
+                if (data[(y*pool.width+x)*4+3]>16) {
+                  minX=Math.min(minX,x); maxX=Math.max(maxX,x);
+                  minY=Math.min(minY,y); maxY=Math.max(maxY,y);
+                }
+              const corpseVisible = corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height)
+                .data.some(v => v);
+              const changed = before !== pool.toDataURL();
+              g.clearCorpses();
+              const cleared = pool.getContext('2d').getImageData(0,0,pool.width,pool.height).data.every(v => !v)
+                && corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height).data.every(v => !v);
+              return {width:maxX-minX+1,height:maxY-minY+1,corpseVisible,changed,cleared};
+            }
+            return [make(false),make(true)];
+          } finally { document.createElement = original; }
+        }""")
+        normal, boss = result
+        self.assertGreaterEqual(boss["width"], 2 * normal["width"])
+        self.assertGreaterEqual(boss["height"], 2 * normal["height"])
+        self.assertTrue(all(boss[key] for key in ("corpseVisible", "changed", "cleared")))
+
     def test_blood_particles_cover_real_hits_land_accumulate_and_reset(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document), random = Math.random;

@@ -142,6 +142,26 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual(result, [["playing", True], False, 0])
 
+    def test_boss_death_snapshot_and_reward_are_recorded_once(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave: 9, gameState: 'between'});
+          sim.startWave();
+          sim.spawnEnemy(true);
+          const boss = sim.state.enemies[0], coins = sim.state.coins;
+          boss.hp = 0;
+          sim.update(0);
+          const deaths = sim.drainDeaths(), reward = sim.state.coins - coins;
+          sim.update(0);
+          return {deaths, reward, expected:TowerDefenceDefinitions.killRewardForLevel(boss.level),
+            kills:sim.state.kills, repeated:sim.drainDeaths()};
+        }""")
+        self.assertEqual(result["reward"], result["expected"])
+        self.assertEqual(result["kills"], 1)
+        self.assertEqual(result["repeated"], [])
+        self.assertTrue(result["deaths"][0]["isBoss"])
+        self.assertEqual(result["deaths"][0]["visualScale"], 2.25)
+
     def test_tower_totals_count_actual_direct_splash_and_lethal_damage(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();

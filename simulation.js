@@ -412,6 +412,7 @@
           this.deaths.push({
             ...this.enemyPosition(enemy), distance: enemy.distance, level: enemy.level,
             radius: enemy.radius ?? 11 + Math.min(enemy.level, 3),
+            ...(enemy.isBoss ? { isBoss: true, visualScale: enemy.visualScale } : {}),
           });
           return false;
         }

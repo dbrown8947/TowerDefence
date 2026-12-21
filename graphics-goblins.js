@@ -377,16 +377,18 @@
     }
 
     function drawFallenEnemy(enemy, progress, angle = Math.PI / 2) {
-      const { x, y } = enemy;
+      const { x, y } = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y) : enemy;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(progress * angle);
       ctx.translate(-x, -y);
-      drawGoblin(enemy, x, y, goblinAppearanceForLevel(enemy.level),
-        goblinFacing(enemy.distance), enemy.radius * 0.31 / 12);
+      const size = enemy.radius * 0.31 / 12;
+      if (enemy.isBoss) drawBoss(enemy, x, y, goblinFacing(enemy.distance), size * enemy.visualScale);
+      else drawGoblin(enemy, x, y, goblinAppearanceForLevel(enemy.level),
+        goblinFacing(enemy.distance), size);
       ctx.restore();
     }
 
-    return { drawEnemy, drawFallenEnemy };
+    return { drawEnemy, drawFallenEnemy, bossPosition };
   };
 })();

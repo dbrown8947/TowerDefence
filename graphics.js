@@ -55,7 +55,7 @@
       const height = canvas.height;
       const { drawBackground, setResolution } = createMapGraphics({ ctx, path, roadWidth, roadInnerWidth, width, height, terrain, lavaPools });
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
-      const { drawEnemy, drawFallenEnemy } = createGoblinGraphics({ ctx, path, goblinPalette, width, height });
+      const { drawEnemy, drawFallenEnemy, bossPosition } = createGoblinGraphics({ ctx, path, goblinPalette, width, height });
       const { drawProjectiles } = createProjectileGraphics(ctx);
       const bloodLayer = document.createElement("canvas");
       bloodLayer.dataset.layer = "blood";
@@ -220,10 +220,12 @@
         deaths.forEach((enemy) => {
           const angle = (visualRandom() < 0.5 ? -1 : 1) *
             (Math.PI / 2 + (visualRandom() - 0.5));
+          const position = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y) : enemy;
+          const scale = enemy.isBoss ? enemy.visualScale : 1;
           growingPools.push({
-            x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0,
-            offsetX: Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2,
-            offsetY: -Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2,
+            x: position.x, y: position.y, radius: enemy.radius * scale, age: 0,
+            offsetX: (Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2) * scale,
+            offsetY: (-Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2) * scale,
             widthScale: 0.82 + visualRandom() * 0.36, heightScale: 0.8 + visualRandom() * 0.4,
             rotation: angle - Math.sign(angle) * Math.PI / 2 + (visualRandom() - 0.5) * 0.3,
             flip: visualRandom() < 0.5 ? -1 : 1,
