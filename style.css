@@ -266,7 +266,6 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
   background: rgb(33 26 21 / 90%); color: #fff0d4; font-size: 11px; font-weight: 700;
 }
 .speed-indicator.is-changed { border-color: #fff0a5; box-shadow: 0 0 10px #e2b665; }
-.escape-summary { color: #ffb19b; font-weight: 700; }
 .board-announcement {
   position: absolute;
   inset: 0;

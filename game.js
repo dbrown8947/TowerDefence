@@ -58,7 +58,6 @@
   const cutsceneSetting = document.querySelector("#cutscene-setting");
   const cutsceneSpeaker = document.querySelector("#cutscene-speaker");
   const cutsceneText = document.querySelector("#cutscene-text");
-  const cutsceneEscapeFeedback = document.querySelector("#cutscene-escape-feedback");
   const cutsceneProgress = document.querySelector("#cutscene-progress");
   const cutsceneAudioStatus = document.querySelector("#cutscene-audio-status");
   const cutsceneAudioRetry = document.querySelector("#cutscene-audio-retry");
@@ -146,7 +145,6 @@
   let chosenSpeed = 1;
   let speedFeedbackUntil = 0;
   let escapeFeedback = null;
-  let fatalEscapeFeedback = null;
   let pendingEscapes = null;
   let lastEscapeSound = -Infinity;
   let hoverPointer = null;
@@ -197,10 +195,6 @@
     if (activeScene) return;
     activeScene = window.TowerDefenceCutscenes[name];
     updateSpeedIndicator();
-    const defeatEscape = escapeFeedback ?? fatalEscapeFeedback;
-    cutsceneEscapeFeedback.hidden = name !== "defeat" || !defeatEscape;
-    cutsceneEscapeFeedback.textContent = name === "defeat" && defeatEscape
-      ? `Gate breached: −${defeatEscape.lifeLoss} ${defeatEscape.lifeLoss === 1 ? "life" : "lives"}.` : "";
     syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
@@ -425,14 +419,11 @@
     chosenSpeed = 1;
     speedFeedbackUntil = 0;
     escapeFeedback = null;
-    fatalEscapeFeedback = null;
     pendingEscapes = null;
     lastEscapeSound = -Infinity;
     livesFeedback.textContent = "";
     livesAnnouncer.textContent = "";
     livesStat.classList.remove("is-hit");
-    cutsceneEscapeFeedback.textContent = "";
-    cutsceneEscapeFeedback.hidden = true;
     hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
@@ -514,7 +505,6 @@
     const labels = (escapeFeedback?.labels ?? []).filter(label => now < label.until);
     labels.push(...pendingEscapes.escapes.map(escape => ({ ...escape, start: now, until: now + 1000 })));
     escapeFeedback = { ...pendingEscapes, labels, lifeLoss: previousLoss + pendingEscapes.lifeLoss, until: now + 1000 };
-    if (game.gameState === "over") fatalEscapeFeedback = escapeFeedback;
     pendingEscapes = null;
     livesFeedback.textContent = `−${escapeFeedback.lifeLoss}`;
     livesAnnouncer.textContent = `${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"} lost.`;

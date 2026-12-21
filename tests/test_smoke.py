@@ -94,26 +94,50 @@ class GameSmokeTest(unittest.TestCase):
                 }""")
                 self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.length"), 2)
                 self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.map(label => label.lifeLoss)"), [5, 1])
+                self.assertEqual(page.evaluate("testSimulation.state.lives"), 0)
                 self.assertFalse(page.locator("#cutscene").evaluate("el => el.open"))
                 page.evaluate("advance(900)")
-                self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −1 life.",
-                                 page.evaluate("""() => ({state:testSimulation.state, cues, scene:document.querySelector('#cutscene').open,
-                                   speed:document.querySelector('#speed-indicator').textContent})"""))
+                self.assertTrue(page.locator("#cutscene").evaluate("el => el.open"))
+                self.assertEqual(page.locator("#cutscene-title").inner_text(), "The Road Is Lost")
+                self.assertEqual(page.locator("#cutscene-text").inner_text(),
+                                 "The gate gives way. The dwarves retreat as goblins pour down the road.")
+                self.assertNotIn("Gate breached:", page.locator("#cutscene").inner_text())
                 self.assertEqual(page.evaluate("cues.filter(c => c === 'goblinEscape').length"), 1)
                 self.assertEqual(page.evaluate("testSimulation.state.kills"), 0)
                 page.locator("#cutscene-skip").click()
                 page.locator("#reset-button").click()
                 self.assertEqual(page.locator("#lives-feedback").text_content(), "")
-                self.assertTrue(page.locator("#cutscene-escape-feedback").is_hidden())
                 page.evaluate("""() => {
                   Object.assign(testSimulation.state, {gameState:'playing', wave:10, lives:3,
                     spawnRemaining:1, spawnTimer:100, enemies:[
                       {distance:testSimulation.totalPathLength, hp:4, speed:0, level:5, isBoss:true}]});
-                  advance(50); advance(50); advance(1200);
+                  advance(50); advance(50);
                 }""")
-                self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −3 lives.",
-                                 page.evaluate("""() => ({state:testSimulation.state, labels:feedbackScene.escapeFeedback,
-                                   scene:document.querySelector('#cutscene').open, clock})"""))
+                self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.map(label => label.lifeLoss)"), [5])
+                self.assertEqual(page.evaluate("testSimulation.state.lives"), 0)
+                page.evaluate("advance(1200)")
+                self.assertTrue(page.locator("#cutscene").evaluate("el => el.open"))
+                self.assertEqual(page.locator("#cutscene-text").inner_text(),
+                                 "The gate gives way. The dwarves retreat as goblins pour down the road.")
+                self.assertNotIn("Gate breached:", page.locator("#cutscene").inner_text())
+                page.evaluate("advance(50)")
+                self.assertEqual(page.locator("#cutscene-text").inner_text(),
+                                 "The gate gives way. The dwarves retreat as goblins pour down the road.")
+                page.locator("#cutscene-skip").click()
+                page.locator("#reset-button").click()
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {gameState:'playing', wave:1, lives:1,
+                    spawnRemaining:1, spawnTimer:100, enemies:[
+                      {distance:testSimulation.totalPathLength, hp:4, speed:0, level:1}]});
+                  advance(50); advance(50);
+                }""")
+                self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.map(label => label.lifeLoss)"), [1])
+                self.assertEqual(page.evaluate("testSimulation.state.lives"), 0)
+                page.evaluate("advance(1200)")
+                self.assertTrue(page.locator("#cutscene").evaluate("el => el.open"))
+                self.assertEqual(page.locator("#cutscene-text").inner_text(),
+                                 "The gate gives way. The dwarves retreat as goblins pour down the road.")
+                self.assertNotIn("Gate breached:", page.locator("#cutscene").inner_text())
                 page.locator("#cutscene-skip").click()
                 page.locator("#reset-button").click()
                 page.locator("#pause-button").click()
