@@ -119,8 +119,14 @@ class GraphicsTest(unittest.TestCase):
               const layers = created.slice(start);
               const pool = layers.find(c => c.dataset.layer === 'pools');
               const corpse = layers.find(c => c.dataset.layer === 'corpses');
-              g.observeDeaths([{x:400,y:250,distance:250,level:5,radius:14,
-                ...(boss ? {isBoss:true,visualScale:2.25} : {})}]);
+              const enemy = {x:400,y:250,distance:250,level:5,radius:14,
+                ...(boss ? {isBoss:true,visualScale:2.25} : {})};
+              const art = createGoblinGraphics({ctx:canvas.getContext('2d'), path:d.map.path,
+                width:900, height:560, goblinPalette:d.goblinPalette});
+              const anchor = boss ? art.bossPosition(enemy, 400, 250, true) : enemy;
+              const poolContext = pool.getContext('2d'), translate = poolContext.translate, offsets = [];
+              poolContext.translate = function(x,y) {offsets.push([x-anchor.x,y-anchor.y]); return translate.apply(this, arguments);};
+              g.observeDeaths([enemy]);
               g.advanceAnimations(1.24);
               const before = pool.toDataURL();
               g.advanceAnimations(.01);
@@ -137,7 +143,7 @@ class GraphicsTest(unittest.TestCase):
               g.clearCorpses();
               const cleared = pool.getContext('2d').getImageData(0,0,pool.width,pool.height).data.every(v => !v)
                 && corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height).data.every(v => !v);
-              return {width:maxX-minX+1,height:maxY-minY+1,corpseVisible,changed,cleared};
+              return {width:maxX-minX+1,height:maxY-minY+1,corpseVisible,changed,cleared,offset:offsets[0]};
             }
             return [make(false),make(true)];
           } finally { document.createElement = original; }
@@ -145,6 +151,8 @@ class GraphicsTest(unittest.TestCase):
         normal, boss = result
         self.assertGreaterEqual(boss["width"], 2 * normal["width"])
         self.assertGreaterEqual(boss["height"], 2 * normal["height"])
+        for normal_offset, boss_offset in zip(normal["offset"], boss["offset"]):
+            self.assertAlmostEqual(boss_offset, 2.25 * normal_offset)
         self.assertTrue(all(boss[key] for key in ("corpseVisible", "changed", "cleared")))
 
     def test_boss_and_fallen_art_stay_inside_all_board_corners(self):
