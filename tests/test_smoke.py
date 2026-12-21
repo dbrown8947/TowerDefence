@@ -1922,17 +1922,23 @@ class GameSmokeTest(unittest.TestCase):
 
                 page.evaluate("""() => {
                     window.playedCues = [];
+                    window.playedTowers = [];
                     const play = TowerDefenceAudio.prototype.play;
+                    const playTower = TowerDefenceAudio.prototype.playTower;
                     TowerDefenceAudio.prototype.play = function(name, delay) {
                       window.playedCues.push(name);
                       return play.call(this, name, delay);
+                    };
+                    TowerDefenceAudio.prototype.playTower = function(tower) {
+                      window.playedTowers.push(tower.type);
+                      return playTower.call(this, tower);
                     };
                 }""")
                 page.locator('[data-speed="5"]').click()
                 page.locator("#wave-button").click()
                 self.assertEqual(page.locator("#wave").inner_text(), "1")
                 self.assertTrue(page.locator("#wave-button").is_disabled())
-                page.wait_for_function('window.playedCues.includes("crossbow")', timeout=10000)
+                page.wait_for_function('window.playedTowers.includes("small")', timeout=10000)
                 self.assertIn("waveStart", page.evaluate("window.playedCues"))
 
                 page.once("dialog", lambda dialog: dialog.accept())

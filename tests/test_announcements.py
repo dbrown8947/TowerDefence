@@ -39,6 +39,7 @@ class AnnouncementTest(unittest.TestCase):
           });
           let Audio;
           window.testCues = [];
+          window.testTowerSounds = [];
           window.testSpinTimes = [];
           Object.defineProperty(window, "TowerDefenceAudio", {
             configurable: true,
@@ -52,6 +53,10 @@ class AnnouncementTest(unittest.TestCase):
                   window.testCues.push({name, delay: delay ?? null});
                   if (name === "announcementSpin") window.testSpinTimes.push(performance.now());
                   return super.play(name, delay);
+                }
+                playTower(tower) {
+                  window.testTowerSounds.push(tower.type);
+                  return super.playTower(tower);
                 }
               };
             },
@@ -208,8 +213,8 @@ class AnnouncementTest(unittest.TestCase):
           });
           sim.update(1 / 60);
         }""")
-        page.wait_for_function("""() => ["crossbow", "rivet", "hammer", "furnace", "flask"]
-          .every(name => window.testCues.some(cue => cue.name === name))""")
+        page.wait_for_function("""() => ["small", "fast", "tall", "wide", "ember"]
+          .every(type => window.testTowerSounds.includes(type))""")
         self.assertFalse(page.evaluate("window.testAudio.unavailable"))
         self.assertEqual(errors, [])
 

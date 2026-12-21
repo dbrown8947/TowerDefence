@@ -16,11 +16,11 @@
     ember: [0.065, 0.065],
   };
   const cues = {
-    goblinSpawn: { group: "goblin", notes: [
+    goblinSpawn: { group: "goblinSpawn", notes: [
       { type: "triangle", frequency: 190, endFrequency: 125, duration: 0.14, volume: 0.007 },
       { noise: true, filter: "bandpass", frequency: 650, duration: 0.1, volume: 0.005 },
     ] },
-    goblinEscape: { group: "goblin", notes: [
+    goblinEscape: { group: "goblinEscape", notes: [
       { type: "triangle", frequency: 155, endFrequency: 220, duration: 0.17, volume: 0.008 },
       { noise: true, filter: "bandpass", frequency: 520, duration: 0.12, volume: 0.005 },
     ] },
@@ -48,7 +48,7 @@
       { type: "sine", frequency: 784, offset: 0.39, duration: 0.3, volume: 0.016 },
     ] },
   };
-  const groupIntervals = { goblin: 4000 };
+  const groupIntervals = { goblinSpawn: 4000, goblinEscape: 250 };
   const masterGain = 32;
   const maxTowerClips = 6;
   const waveCries = [
