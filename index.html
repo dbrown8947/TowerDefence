@@ -7,7 +7,7 @@
     <title>Tower Defence</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="ironroot.css">
-    <script src="definitions.js" defer></script>
+    <script src="definitions.js?v=close-placement" defer></script>
     <script src="simulation.js" defer></script>
     <script src="graphics-cinderforge.js" defer></script>
     <script src="graphics-map.js" defer></script>
@@ -17,12 +17,12 @@
     <script src="graphics-towers.js" defer></script>
     <script src="graphics-goblins.js" defer></script>
     <script src="graphics-projectiles.js" defer></script>
-    <script src="graphics.js" defer></script>
+    <script src="graphics.js?v=close-placement" defer></script>
     <script src="audio.js?v=music-controls-2" defer></script>
     <script src="cutscenes.js" defer></script>
     <script src="cutscene-art.js" defer></script>
     <script src="cutscene-voices.js" defer></script>
-    <script src="game.js?v=music-controls-2" defer></script>
+    <script src="game.js?v=close-placement" defer></script>
   </head>
   <body>
     <main class="game-shell">
@@ -46,7 +46,7 @@
 
       <section class="game-layout" aria-label="Tower defence game">
         <div class="board-wrap">
-          <canvas id="board" width="900" height="560" aria-label="Game board. Click a placed tower to inspect it, or click empty ground to build the selected tower.">
+          <canvas id="board" width="900" height="560" aria-label="Game board. Click a placed tower to inspect it, or click empty ground to build the selected tower or clear the current selection.">
             Your browser does not support canvas.
           </canvas>
           <div class="board-announcement" id="board-announcement" aria-hidden="true" hidden>

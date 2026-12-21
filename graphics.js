@@ -110,16 +110,8 @@
       }
 
       function drawTower(tower, time) {
-        const definition = towers[tower.type];
         const pose = towerPose(tower, time);
         ctx.save();
-        ctx.beginPath();
-        ctx.arc(tower.x, tower.y, definition.range, 0, Math.PI * 2);
-        ctx.fillStyle = `${definition.color}0c`;
-        ctx.fill();
-        ctx.strokeStyle = `${definition.color}30`;
-        ctx.lineWidth = 1;
-        ctx.stroke();
         drawTowerShadow(tower.x, tower.y, tower.type === "wide" ? 14 : tower.type === "tall" ? 11 : 12);
         const bodyBob = ["fast", "tall", "ember"].includes(tower.type) ? pose.idle * 0.25 + pose.recoil * 0.15
           : pose.idle + pose.recoil * 0.8;
@@ -184,6 +176,15 @@
 
       this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
+        placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain").forEach((tower) => {
+          ctx.beginPath();
+          ctx.arc(tower.x, tower.y, towers[tower.type].range, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(187, 120, 255, .08)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(187, 120, 255, .3)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
         placedTowers.forEach((tower) => drawTower(tower, time));
         if (selectedTower) {
           ctx.beginPath();

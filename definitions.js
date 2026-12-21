@@ -16,9 +16,9 @@
     killRewardsByLevel: [4, 5, 6],
     baseAttackInterval: 1.24,
     simulationStep: 1 / 60,
-    minimumTowerSpacing: 24,
-    anvilTowerSpacing: 38,
-    anvilEmberSpacing: 40,
+    minimumTowerSpacing: 20,
+    anvilTowerSpacing: 32,
+    anvilEmberSpacing: 34,
     towerFootprintRadius: 10,
   };
   const towers = {
@@ -34,7 +34,7 @@
     small: {
       captain: {
         name: "Trail Captain", price: upgradePrice("small"), speedBonus: 0.2, color: "#e5bd63",
-        description: "Other towers in range gain 20% attack speed. Captains stack additively.",
+        description: "Other towers in the purple aura gain 20% attack speed. Captains stack additively.",
       },
       trapper: {
         name: "Trail Trapper", price: upgradePrice("small"), slow: 0.5, duration: 3, color: "#8ed9c1",

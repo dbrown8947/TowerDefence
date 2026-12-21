@@ -242,8 +242,8 @@ class SimulationTest(unittest.TestCase):
           const sim = new TowerDefenceSimulation(maps[0]);
           sim.state.coins = 1000;
           const first = sim.addTower(100.25, 200.75, 'small');
-          const tooClose = sim.placementError(124.249, 200.75, 'small');
-          const second = sim.addTower(124.25, 200.75, 'small');
+          const tooClose = sim.placementError(120.249, 200.75, 'small');
+          const second = sim.addTower(120.25, 200.75, 'small');
           return {
             roads, first: [first.x, first.y], second: [second.x, second.y], tooClose,
             invalid: [NaN, Infinity, -Infinity].map(x => sim.placementError(x, 100, 'small')),
@@ -254,7 +254,7 @@ class SimulationTest(unittest.TestCase):
             self.assertIn("road", boundary)
             self.assertIsNone(outside)
         self.assertEqual(result["first"], [100.25, 200.75])
-        self.assertEqual(result["second"], [124.25, 200.75])
+        self.assertEqual(result["second"], [120.25, 200.75])
         self.assertIn("overlap", result["tooClose"])
         self.assertTrue(all(result["invalid"]))
         self.assertIn("inside", result["bounds"][0])
@@ -282,8 +282,8 @@ class SimulationTest(unittest.TestCase):
 
     def test_anvil_spacing_limits_artwork_overlap_in_both_placement_orders(self):
         pairs = self.page.evaluate("""() => {
-          const pairs = [['tall', 'small', 38], ['small', 'tall', 38],
-                         ['tall', 'tall', 38], ['tall', 'ember', 40], ['ember', 'tall', 40]];
+          const pairs = [['tall', 'small', 32], ['small', 'tall', 32],
+                         ['tall', 'tall', 32], ['tall', 'ember', 34], ['ember', 'tall', 34]];
           return pairs.map(([first, second, spacing]) => {
             const sim = new TowerDefenceSimulation(TowerDefenceDefinitions.maps[0]);
             sim.state.coins = 1000;

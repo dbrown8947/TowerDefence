@@ -378,9 +378,10 @@
       card.classList.toggle("selected", selected);
       card.setAttribute("aria-pressed", String(selected));
     });
-    const definition = towers[type];
-    selectionNote.textContent = `${definition.name} tower selected. Click the field to place it.`;
-    canvas.style.cursor = "crosshair";
+    selectionNote.textContent = type
+      ? `${towers[type].name} tower selected. Click the field to place it.`
+      : "Choose a defence to place it.";
+    canvas.style.cursor = type ? "crosshair" : "default";
   }
 
   function playSimulationEvents() {
@@ -820,10 +821,13 @@
     const point = canvasPoint(event);
     const tower = towerAt(point);
     if (tower) selectedPlacedTower = tower;
-    else {
+    else if (selectedTower) {
       const placed = simulation.addTower(point.x, point.y, selectedTower);
-      if (placed) selectedPlacedTower = placed;
-    }
+      if (placed) {
+        setSelectedTower(null);
+        selectedPlacedTower = placed;
+      }
+    } else selectedPlacedTower = null;
     render();
     updateInterface();
   });

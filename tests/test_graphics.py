@@ -59,6 +59,47 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_only_selected_attack_range_and_captain_buff_aura_are_rendered(self):
+        result = self.page.evaluate("""() => {
+          const ctx = graphicsContext;
+          const beginPath = ctx.beginPath, arc = ctx.arc, fill = ctx.fill, stroke = ctx.stroke;
+          let current, records = [];
+          ctx.beginPath = function() {
+            current = null;
+            return beginPath.call(this);
+          };
+          ctx.arc = function(x, y, radius, ...rest) {
+            current = {x, y, radius};
+            return arc.call(this, x, y, radius, ...rest);
+          };
+          ctx.fill = function(...args) {
+            if (current) records.push({...current, action: 'fill', color: this.fillStyle});
+            return fill.apply(this, args);
+          };
+          ctx.stroke = function(...args) {
+            if (current) records.push({...current, action: 'stroke', color: this.strokeStyle});
+            return stroke.apply(this, args);
+          };
+          const normal = {x: 300, y: 200, type: 'small'};
+          const captain = {x: 600, y: 200, type: 'small', upgrade: 'captain'};
+          function ranges(selectedTower) {
+            records = [];
+            testGraphics.render({towers: [normal, captain], enemies: [], projectiles: [],
+              placementPreview: null, selectedTower, enemyPosition: () => ({}), time: 0});
+            return records.filter(r => r.y === 200 && r.radius === TowerDefenceDefinitions.towers.small.range &&
+              (r.x === 300 || r.x === 600));
+          }
+          return {unselected: ranges(null), normal: ranges(normal), captain: ranges(captain)};
+        }""")
+        self.assertEqual(len(result["unselected"]), 2)
+        self.assertTrue(all(record["x"] == 600 for record in result["unselected"]))
+        self.assertEqual({record["action"] for record in result["unselected"]}, {"fill", "stroke"})
+        self.assertIn("187, 120, 255", result["unselected"][0]["color"])
+        self.assertEqual(len(result["normal"]), 3)
+        self.assertEqual(len(result["captain"]), 3)
+        self.assertTrue(any(record["x"] == 300 and record["action"] == "stroke" for record in result["normal"]))
+        self.assertTrue(all(record["x"] == 600 for record in result["captain"]))
+
     def test_warden_art_and_portraits_match_across_maps(self):
         result = self.page.evaluate("""() => {
           const original = globalThis.createTowerGraphics;
