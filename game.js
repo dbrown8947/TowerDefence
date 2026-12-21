@@ -37,6 +37,8 @@
   const cutsceneProgress = document.querySelector("#cutscene-progress");
   const cutsceneAudioStatus = document.querySelector("#cutscene-audio-status");
   const cutsceneAudioRetry = document.querySelector("#cutscene-audio-retry");
+  const cutsceneHornStatus = document.querySelector("#cutscene-horn-status");
+  const cutsceneHornRetry = document.querySelector("#cutscene-horn-retry");
   const cutsceneSound = document.querySelector("#cutscene-sound");
   const cutsceneVoiceEnabled = document.querySelector("#cutscene-voice-enabled");
   cutsceneVoiceEnabled.checked = false;
@@ -118,6 +120,8 @@
   let sceneComplete = null;
   let voiceClip = null;
   let voiceGeneration = 0;
+  let hornClip = null;
+  let hornGeneration = 0;
   let finalVictorySeen = false;
   let defeatSeen = false;
 
@@ -139,7 +143,46 @@
     cutsceneSetting.textContent = activeScene.setting;
     updateScene();
     cutscene.showModal();
+    playSceneHorn();
     cutsceneNext.focus();
+  }
+
+  function stopSceneHorn() {
+    hornGeneration += 1;
+    if (hornClip) hornClip.pause();
+    hornClip = null;
+    cutsceneHornStatus.textContent = "";
+    cutsceneHornRetry.hidden = true;
+  }
+
+  function playSceneHorn() {
+    stopSceneHorn();
+    if (audio.level === 0) return;
+    const generation = hornGeneration;
+    const clip = document.createElement("audio");
+    hornClip = clip;
+    clip.src = "audio/cutscenes/hunting-horn-benboncan.ogg";
+    clip.volume = audio.level;
+    let reported = false;
+    function reportFailure(error) {
+      if (reported || generation !== hornGeneration) return;
+      reported = true;
+      console.warn("Cutscene horn unavailable:", error);
+      if (error?.name === "NotAllowedError") {
+        cutsceneHornStatus.textContent = "The browser blocked the scene horn.";
+        cutsceneHornRetry.hidden = false;
+      } else {
+        cutsceneHornStatus.textContent = "Scene horn unavailable.";
+      }
+    }
+    clip.addEventListener("error", () => reportFailure(clip.error));
+    try {
+      Promise.resolve(clip.play()).then(() => {
+        if (generation !== hornGeneration) clip.pause();
+      }, reportFailure);
+    } catch (error) {
+      reportFailure(error);
+    }
   }
 
   function updateScene() {
@@ -208,6 +251,7 @@
     const onComplete = sceneComplete;
     activeScene = null;
     sceneComplete = null;
+    stopSceneHorn();
     stopSceneVoice();
     cutscene.close();
     simulationAccumulator = 0;
@@ -224,6 +268,7 @@
     audio.unlock(event);
     if (sceneIndex + 1 === activeScene.beats.length) finishScene();
     else {
+      stopSceneHorn();
       sceneIndex += 1;
       updateScene();
     }
@@ -244,6 +289,9 @@
     audio.unlock(event);
     const [speaker, , voiceId] = activeScene.beats[sceneIndex];
     playSceneVoice(voiceId, Boolean(speaker));
+  });
+  cutsceneHornRetry.addEventListener("click", () => {
+    if (activeScene && sceneIndex === 0) playSceneHorn();
   });
   cutscene.addEventListener("cancel", (event) => {
     event.preventDefault();
@@ -630,6 +678,8 @@
     cutsceneSound.textContent = `Sound ${percentage}`;
     cutsceneSound.setAttribute("aria-label", `Sound: ${percentage}`);
     if (activeScene) {
+      if (level === 0) stopSceneHorn();
+      else if (hornClip) hornClip.volume = level;
       if (level === 0) {
         if (voiceClip) voiceClip.volume = 0;
         cutsceneAudioRetry.hidden = true;

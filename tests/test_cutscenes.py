@@ -87,6 +87,134 @@ class CutsceneTest(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertNotEqual(transform, element.evaluate("node => getComputedStyle(node).transform"))
 
+    def test_recorded_horn_loads_over_file_and_http(self):
+        for url in ((ROOT / "index.html").as_uri(),
+                    f"http://127.0.0.1:{self.server.server_port}/index.html"):
+            with self.subTest(url=url):
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.add_init_script("""(() => {
+                  const nativePlay = HTMLMediaElement.prototype.play;
+                  HTMLMediaElement.prototype.play = function() {
+                    if (this.src.includes('hunting-horn-benboncan.ogg')) window.recordedHorn = this;
+                    return nativePlay.call(this);
+                  };
+                })();""")
+                page.goto(url)
+                self.scene(page, "opening")
+                page.wait_for_function("window.recordedHorn")
+                if page.locator("#cutscene-horn-retry").is_visible():
+                    page.locator("#cutscene-horn-retry").click()
+                page.wait_for_function("window.recordedHorn.currentTime > 0")
+                result = page.evaluate("""() => new Promise(resolve => {
+                  const clip = document.createElement('audio');
+                  clip.src = 'audio/cutscenes/hunting-horn-benboncan.ogg';
+                  clip.addEventListener('canplaythrough', () => resolve(clip.duration), {once: true});
+                  clip.addEventListener('error', () => resolve(null), {once: true});
+                  clip.load();
+                })""")
+                self.assertIsNotNone(result)
+                self.assertGreater(result, 4)
+                self.assertLess(result, 5)
+                page.close()
+
+    def test_horn_scene_lifecycle_volume_and_stale_playback(self):
+        page = self.open_game_with_horn_stub()
+        self.assertEqual(page.evaluate("window.horns.length"), 0)
+        self.scene(page, "opening")
+        self.assertEqual(page.evaluate("window.horns.length"), 1)
+        self.assertEqual(page.evaluate("window.horns[0].volume"), 1)
+        page.locator("#cutscene-sound").click()
+        self.assertEqual(page.evaluate("window.horns[0].volume"), 0.5)
+        page.locator("#cutscene-next").click()
+        self.assertTrue(page.evaluate("window.horns[0].testPaused"))
+        page.evaluate("window.horns[0].testPaused = false; window.horns[0].resolvePlay()")
+        page.wait_for_function("window.horns[0].testPaused")
+        self.assertEqual(page.evaluate("window.horns.length"), 1)
+        page.locator("#cutscene-skip").click()
+
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "stonehold")
+        self.assertEqual(page.evaluate("window.horns.length"), 2)
+        self.assertEqual(page.evaluate("window.horns[1].volume"), 0.5)
+        page.locator("#cutscene-sound").click()
+        self.assertTrue(page.evaluate("window.horns[1].testPaused"))
+        page.locator("#cutscene-skip").click()
+        self.clear_wave(page)
+        page.locator(".move-on-button").click()
+        self.scene(page, "forge")
+        self.assertEqual(page.evaluate("window.horns.length"), 2)
+        page.locator("#cutscene-sound").click()
+        self.assertEqual(page.evaluate("window.horns.length"), 2)
+        page.locator("#cutscene-skip").click()
+        self.clear_wave(page)
+        self.scene(page, "victory")
+        self.assertEqual(page.evaluate("window.horns.length"), 3)
+        page.locator("#cutscene-skip").click()
+        page.evaluate("window.horns[2].rejectPlay(new DOMException('blocked', 'NotAllowedError'))")
+        self.assertTrue(page.locator("#cutscene-horn-retry").is_hidden())
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        self.assertEqual(page.evaluate("window.horns.length"), 4)
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(page.evaluate("window.horns[3].testPaused"))
+
+    def test_horn_autoplay_retry_and_error_are_scene_scoped(self):
+        page = self.open_game_with_horn_stub()
+        self.scene(page, "opening")
+        page.evaluate("window.horns[0].rejectPlay(new DOMException('blocked', 'NotAllowedError'))")
+        page.wait_for_function("!document.querySelector('#cutscene-horn-retry').hidden")
+        page.locator("#cutscene-horn-retry").click()
+        self.assertEqual(page.evaluate("window.horns.length"), 2)
+        page.evaluate("window.horns[1].rejectPlay(new Error('missing recording'))")
+        page.wait_for_function("document.querySelector('#cutscene-horn-status').textContent.includes('unavailable')")
+        self.assertTrue(page.locator("#cutscene-horn-retry").is_hidden())
+        page.locator("#cutscene-next").click()
+        self.assertEqual(page.locator("#cutscene-horn-status").inner_text(), "")
+        self.assertTrue(page.evaluate("window.horns[1].testPaused"))
+
+    def test_cutscene_entrance_respects_reduced_motion(self):
+        for motion, expected in (("no-preference", "cutscene-entrance"), ("reduce", "none")):
+            with self.subTest(motion=motion):
+                page = self.open_game((ROOT / "index.html").as_uri(), reduced_motion=motion)
+                self.scene(page, "opening")
+                self.assertEqual(page.locator("#cutscene").evaluate(
+                    "element => getComputedStyle(element).animationName"), expected)
+                page.close()
+
+    def open_game_with_horn_stub(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          let Simulation;
+          window.horns = [];
+          Object.defineProperty(window, 'TowerDefenceSimulation', {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; },
+            get() { return Simulation; },
+          });
+          const nativePlay = HTMLMediaElement.prototype.play;
+          const nativePause = HTMLMediaElement.prototype.pause;
+          HTMLMediaElement.prototype.play = function() {
+            if (!this.src.includes('hunting-horn-benboncan.ogg')) return nativePlay.call(this);
+            this.testPaused = false;
+            window.horns.push(this);
+            return new Promise((resolve, reject) => {
+              this.resolvePlay = resolve;
+              this.rejectPlay = reject;
+            });
+          };
+          HTMLMediaElement.prototype.pause = function() {
+            if (!this.src.includes('hunting-horn-benboncan.ogg')) return nativePause.call(this);
+            this.testPaused = true;
+          };
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        return page
+
     def test_move_on_after_defeat_requires_clearing_wave_twenty(self):
         for wave, eligible in ((20, False), (21, True)):
             with self.subTest(wave=wave):

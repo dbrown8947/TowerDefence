@@ -64,6 +64,8 @@ Replace a clip in `audio/cutscenes/` or update its line ID and relative file pat
 
 Voices were generated locally with Piper using Bryce Beattie's public-domain [Norman, John and ManyVoice models](https://brycebeattie.com/files/tts/). The engine and models are not needed to play.
 
+The cutscene horn is the unmodified low-quality preview of [Hunting Horn.wav](https://freesound.org/people/Benboncan/sounds/72753/) by Benboncan, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local copy plays once at the start of each scene; browser autoplay restrictions can require the **Play scene horn** button.
+
 ## Tests
 
 ```sh

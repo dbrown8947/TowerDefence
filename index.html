@@ -136,6 +136,10 @@
           <button class="reset-button" id="reset-button" type="button">Reset game</button>
         </section>
       </section>
+      <details class="sound-credits">
+        <summary>Sound credits</summary>
+        <p>Cutscene horn: <a href="https://freesound.org/people/Benboncan/sounds/72753/">Hunting Horn.wav</a> by Benboncan, used as the unmodified low-quality preview under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+      </details>
     </main>
     <dialog class="cutscene" id="cutscene" aria-labelledby="cutscene-title" aria-describedby="cutscene-text">
       <div class="cutscene-frame">
@@ -158,6 +162,8 @@
           <label class="cutscene-voice-toggle"><input type="checkbox" id="cutscene-voice-enabled" autocomplete="off"> Enable voice acting</label>
           <p class="cutscene-audio-status" id="cutscene-audio-status" aria-live="polite"></p>
           <button type="button" class="cutscene-audio-retry" id="cutscene-audio-retry" hidden>Enable scene audio</button>
+          <p class="cutscene-audio-status" id="cutscene-horn-status" aria-live="polite"></p>
+          <button type="button" class="cutscene-audio-retry" id="cutscene-horn-retry" hidden>Play scene horn</button>
         </div>
         <div class="cutscene-actions">
           <button type="button" class="cutscene-skip" id="cutscene-skip">Skip scene</button>
