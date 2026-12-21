@@ -237,6 +237,9 @@ h2 { margin: 0; font-size: 19px; letter-spacing: -.035em; }
 .stat-label { color: var(--muted); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
 .stat strong { font: 600 18px ui-monospace, SFMono-Regular, Menlo, monospace; }
 #lives { color: #ff9a84; }
+#lives-stat.is-hit { border-color: #ff9a84; box-shadow: 0 0 12px rgb(255 87 62 / 70%); animation: life-pulse .6s ease-out; }
+@keyframes life-pulse { 50% { box-shadow: 0 0 22px 4px rgb(255 87 62 / 90%); } }
+#lives-feedback { color: #ffb19b; }
 #coins { color: #f2d879; }
 #wave { color: var(--mint); }
 
@@ -257,6 +260,13 @@ h2 { margin: 0; font-size: 19px; letter-spacing: -.035em; }
 }
 
 canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
+.speed-indicator {
+  position: absolute; top: 8px; left: 8px; z-index: 1; pointer-events: none;
+  padding: 5px 8px; border: 1px solid #a47a48; border-radius: 4px;
+  background: rgb(33 26 21 / 90%); color: #fff0d4; font-size: 11px; font-weight: 700;
+}
+.speed-indicator.is-changed { border-color: #fff0a5; box-shadow: 0 0 10px #e2b665; }
+.escape-summary { color: #ffb19b; font-weight: 700; }
 .board-announcement {
   position: absolute;
   inset: 0;
@@ -466,7 +476,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .stat-feedback { position: absolute; right: 3px; bottom: -13px; z-index: 3; color: #ffe4a0; font-size: 11px; font-weight: bold; text-shadow: 0 1px 3px #000; pointer-events: none; }
 .feedback-highlight { color: #fff1a7; background: #745a1c; box-shadow: 0 0 0 2px #745a1c; }
 .speed-label { display: block; margin-bottom: 6px; color: #f0dfc7; font-size: 10px; font-weight: 600; }
-.speed-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.speed-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .speed-button {
   padding: 7px 4px 6px;
   border: 1px solid #644a30;
@@ -610,6 +620,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  #lives-stat.is-hit { animation: none; }
   .cutscene-art * { animation: none !important; }
   .cutscene[open] { animation: none; }
   .scene-party { transform: translateX(var(--party-x)); }

@@ -3,6 +3,9 @@
 (() => {
   const canvas = document.querySelector("#board");
   const livesDisplay = document.querySelector("#lives");
+  const livesStat = document.querySelector("#lives-stat");
+  const livesFeedback = document.querySelector("#lives-feedback");
+  const livesAnnouncer = document.querySelector("#lives-announcer");
   const coinsDisplay = document.querySelector("#coins");
   const coinFeedback = document.querySelector("#coin-feedback");
   const waveDisplay = document.querySelector("#wave");
@@ -48,11 +51,14 @@
   const targetButtons = [...document.querySelectorAll("[data-priority]")];
   const sellButton = document.querySelector("#sell-button");
   const speedButtons = [...document.querySelectorAll(".speed-button")];
+  const pauseButton = document.querySelector("#pause-button");
+  const speedIndicator = document.querySelector("#speed-indicator");
   const cutscene = document.querySelector("#cutscene");
   const cutsceneTitle = document.querySelector("#cutscene-title");
   const cutsceneSetting = document.querySelector("#cutscene-setting");
   const cutsceneSpeaker = document.querySelector("#cutscene-speaker");
   const cutsceneText = document.querySelector("#cutscene-text");
+  const cutsceneEscapeFeedback = document.querySelector("#cutscene-escape-feedback");
   const cutsceneProgress = document.querySelector("#cutscene-progress");
   const cutsceneAudioStatus = document.querySelector("#cutscene-audio-status");
   const cutsceneAudioRetry = document.querySelector("#cutscene-audio-retry");
@@ -137,6 +143,11 @@
   let upgradeRejection = null;
   let targetFeedback = null;
   let targetNotice = null;
+  let chosenSpeed = 1;
+  let speedFeedbackUntil = 0;
+  let escapeFeedback = null;
+  let pendingEscapes = null;
+  let lastEscapeSound = -Infinity;
   let hoverPointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
@@ -184,6 +195,10 @@
   function showScene(name, onComplete = null) {
     if (activeScene) return;
     activeScene = window.TowerDefenceCutscenes[name];
+    updateSpeedIndicator();
+    cutsceneEscapeFeedback.hidden = name !== "defeat" || !escapeFeedback;
+    cutsceneEscapeFeedback.textContent = name === "defeat" && escapeFeedback
+      ? `Gate breached: −${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"}.` : "";
     syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
@@ -333,6 +348,7 @@
     simulationAccumulator = 0;
     lastFrame = 0;
     if (onComplete) onComplete();
+    updateSpeedIndicator();
     syncMusic();
     if (pendingAnnouncement) {
       const [title, subtitle] = pendingAnnouncement;
@@ -404,6 +420,16 @@
     upgradeRejection = null;
     targetFeedback = null;
     targetNotice = null;
+    chosenSpeed = 1;
+    speedFeedbackUntil = 0;
+    escapeFeedback = null;
+    pendingEscapes = null;
+    lastEscapeSound = -Infinity;
+    livesFeedback.textContent = "";
+    livesAnnouncer.textContent = "";
+    livesStat.classList.remove("is-hit");
+    cutsceneEscapeFeedback.textContent = "";
+    cutsceneEscapeFeedback.hidden = true;
     hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
@@ -414,19 +440,31 @@
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
     document.body.dataset.map = String(mapIndex);
     setSelectedTower("small");
-    setGameSpeed(1);
+    setGameSpeed(1, false);
     render();
     updateInterface();
     syncMusic();
   }
 
-  function setGameSpeed(speed) {
+  function setGameSpeed(speed, acknowledge = true) {
+    const changed = game.simulationSpeed !== speed;
+    if (speed > 0) chosenSpeed = speed;
     game.simulationSpeed = speed;
+    if (changed && acknowledge) speedFeedbackUntil = performance.now() + 700;
     speedButtons.forEach((button) => {
-      const selected = Number(button.dataset.speed) === speed;
+      const selected = button === pauseButton ? speed === 0 : Number(button.dataset.speed) === speed && speed > 0;
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     });
+    updateSpeedIndicator();
+  }
+
+  function updateSpeedIndicator() {
+    const label = activeScene || openingPending
+      ? `Paused for story · ${game.simulationSpeed === 0 ? "Paused" : `Speed: ${game.simulationSpeed}×`}`
+      : game.simulationSpeed === 0 ? "Paused" : `Speed: ${game.simulationSpeed}×`;
+    if (speedIndicator.textContent !== label) speedIndicator.textContent = label;
+    speedIndicator.classList.toggle("is-changed", performance.now() < speedFeedbackUntil);
   }
 
   function setSelectedTower(type) {
@@ -449,7 +487,14 @@
     const deaths = simulation.drainDeaths();
     graphics.observeDeaths(deaths);
     deaths.forEach(() => audio.playGoblinDeath());
-    simulation.drainEvents().forEach(({ name, delay, tower }) => {
+    simulation.drainEvents().forEach(({ name, delay, tower, position, count, lifeLoss }) => {
+      if (name === "goblinEscape") {
+        if (!pendingEscapes) pendingEscapes = { position, count: 0, lifeLoss: 0 };
+        pendingEscapes.position = position;
+        pendingEscapes.count += count;
+        pendingEscapes.lifeLoss += lifeLoss;
+        return;
+      }
       if (name === "waveStart") {
         graphics.clearCorpses();
         audio.playWaveCry();
@@ -457,6 +502,20 @@
       if (name === "towerFire") audio.playTower(tower);
       else audio.play(name, delay);
     });
+  }
+
+  function showEscapeFeedback(now) {
+    if (!pendingEscapes) return;
+    const previousLoss = escapeFeedback && now < escapeFeedback.until ? escapeFeedback.lifeLoss : 0;
+    escapeFeedback = { ...pendingEscapes, lifeLoss: previousLoss + pendingEscapes.lifeLoss, until: now + 1000 };
+    pendingEscapes = null;
+    livesFeedback.textContent = `−${escapeFeedback.lifeLoss}`;
+    livesAnnouncer.textContent = `${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"} lost.`;
+    livesStat.classList.add("is-hit");
+    if (now - lastEscapeSound >= 250) {
+      audio.play("goblinEscape");
+      lastEscapeSound = now;
+    }
   }
 
   function updateAnnouncementTravel() {
@@ -557,6 +616,7 @@
         targetFeedback.enemy.distance < simulation.totalPathLength ? targetFeedback.enemy : null,
       selectedTower: selectedPlacedTower,
       hoveredTower,
+      escapeFeedback: escapeFeedback && time < escapeFeedback.until ? escapeFeedback : null,
       enemyPosition: (enemy) => simulation.enemyPosition(enemy),
       time,
     });
@@ -756,7 +816,7 @@
     const delta = lastFrame === 0 ? 0 : Math.max(0, Math.min((timestamp - lastFrame) / 1000, 0.05));
     lastFrame = timestamp;
     if (!activeScene && !openingPending) simulationAccumulator += delta * game.simulationSpeed;
-    while (!activeScene && !openingPending && simulationAccumulator >= simulationStep) {
+    while (!activeScene && !openingPending && game.simulationSpeed > 0 && simulationAccumulator >= simulationStep) {
       simulation.update(simulationStep);
       graphics.advanceAnimations(simulationStep);
       // Capture shots that may expire before the next rendered frame.
@@ -768,6 +828,7 @@
         break;
       }
     }
+    showEscapeFeedback(timestamp);
     if (coinFeedbackUntil && timestamp >= coinFeedbackUntil) {
       coinFeedback.textContent = "";
       coinFeedbackUntil = 0;
@@ -783,6 +844,12 @@
       if (selectionNote.textContent === targetNotice.text) selectionNote.textContent = "Choose a defence to place it.";
       targetNotice = null;
     }
+    if (escapeFeedback && timestamp >= escapeFeedback.until) {
+      escapeFeedback = null;
+      livesFeedback.textContent = "";
+      livesStat.classList.remove("is-hit");
+    }
+    updateSpeedIndicator();
     render(timestamp);
     updateInterface();
     requestAnimationFrame(frame);
@@ -815,7 +882,8 @@
     button.addEventListener("click", (event) => {
       if (activeScene || openingPending) return;
       audio.unlock(event);
-      setGameSpeed(Number(button.dataset.speed));
+      setGameSpeed(button === pauseButton
+        ? (game.simulationSpeed === 0 ? chosenSpeed : 0) : Number(button.dataset.speed));
     });
   });
   waveButton.addEventListener("click", (event) => {

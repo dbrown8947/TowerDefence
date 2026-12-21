@@ -397,7 +397,9 @@
           if (this.fireTower(tower, definition)) tower.cooldown = balance.baseAttackInterval / definition.speed;
         }
       });
-      let escaped = false;
+      let escapes = 0;
+      let lifeLoss = 0;
+      let escapePosition = null;
       game.enemies = game.enemies.filter((enemy) => {
         if (enemy.hp <= 0) {
           game.kills += 1;
@@ -409,20 +411,23 @@
           return false;
         }
         if (enemy.distance >= this.totalPathLength) {
-          game.lives -= 1;
-          escaped = true;
+          const loss = Math.min(1, Math.max(0, game.lives));
+          game.lives -= loss;
+          lifeLoss += loss;
+          escapes += 1;
+          escapePosition = this.enemyPosition(enemy);
           return false;
         }
         return true;
       });
       game.projectiles = game.projectiles.filter((projectile) => (projectile.life -= delta) > 0);
+      if (escapes) this.events.push({ name: "goblinEscape", position: escapePosition, count: escapes, lifeLoss });
       if (game.lives <= 0) {
         game.lives = 0;
         game.gameState = "over";
         game.message = "The gate has fallen. Reset to build a new defence.";
         this.events.push({ name: "gameOver" });
       } else {
-        if (escaped) this.events.push({ name: "goblinEscape" });
         if (game.spawnRemaining === 0 && game.enemies.length === 0) {
           game.gameState = game.wave >= balance.maxWave ? "complete" : "between";
           const milestone = game.wave % 5 === 0;

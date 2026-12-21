@@ -21,6 +21,138 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_pause_and_coalesced_escape_feedback(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 900}, has_touch=True,
+                                        reduced_motion="reduce")
+                page.on("dialog", lambda dialog: dialog.accept())
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  window.clock = 1000;
+                  performance.now = () => clock;
+                  window.requestAnimationFrame = cb => { window.nextFrame = cb; return 1; };
+                  window.advance = ms => { clock += ms; nextFrame(clock); };
+                  window.cues = [];
+                  let Audio, Graphics;
+                  Object.defineProperty(window, 'TowerDefenceAudio', {configurable:true,
+                    set(Base) { Audio = class extends Base {
+                      play(name, delay) { cues.push(name); return super.play(name, delay); }
+                    }; }, get() { return Audio; }});
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) { super(...args); const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("advance(50)")
+                page.locator('[data-speed="5"]').click()
+                page.locator("#pause-button").click()
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Paused")
+                self.assertEqual(page.locator("#pause-button").get_attribute("aria-pressed"), "true")
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {gameState:'playing', wave:1, spawnRemaining:1,
+                    spawnTimer:100, enemies:[{distance:100, hp:4, speed:100, level:1}]});
+                  window.distanceBeforePause = testSimulation.state.enemies[0].distance;
+                  advance(1000);
+                }""")
+                self.assertEqual(page.evaluate("testSimulation.state.enemies[0].distance"),
+                                 page.evaluate("distanceBeforePause"))
+                self.assertFalse(page.locator("#speed-indicator").evaluate("el => el.classList.contains('is-changed')"))
+                page.locator("#pause-button").click()
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Speed: 5×")
+                page.evaluate("advance(800)")
+                page.locator('[data-speed="5"]').click()
+                self.assertFalse(page.locator("#speed-indicator").evaluate("el => el.classList.contains('is-changed')"))
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {lives: 5, enemies: Array.from({length:3}, (_, i) =>
+                    ({distance:testSimulation.totalPathLength - i * 2, hp:4, speed:100, level:1}))});
+                  cues.length = 0;
+                  advance(50);
+                }""")
+                self.assertEqual(page.locator("#lives").inner_text(), "2")
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "−3")
+                self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.lifeLoss"), 3)
+                self.assertEqual(page.evaluate("cues.filter(c => c === 'goblinEscape').length"), 1)
+                page.locator("#pause-button").click()
+                page.evaluate("advance(1100)")
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "")
+                self.assertIsNone(page.evaluate("feedbackScene.escapeFeedback"))
+                page.locator("#reset-button").click()
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Speed: 1×")
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "")
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {gameState:'playing', wave:1, lives:1,
+                    spawnRemaining:1, spawnTimer:100, enemies:Array.from({length:2}, () =>
+                      ({distance:testSimulation.totalPathLength, hp:4, speed:0, level:1}))});
+                  cues.length = 0; advance(50); advance(50);
+                }""")
+                self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −1 life.",
+                                 page.evaluate("""() => ({state:testSimulation.state, cues, scene:document.querySelector('#cutscene').open,
+                                   speed:document.querySelector('#speed-indicator').textContent})"""))
+                self.assertEqual(page.evaluate("cues.filter(c => c === 'goblinEscape').length"), 1)
+                self.assertEqual(page.evaluate("testSimulation.state.kills"), 0)
+                page.locator("#cutscene-skip").click()
+                page.locator("#reset-button").click()
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "")
+                self.assertTrue(page.locator("#cutscene-escape-feedback").is_hidden())
+                page.locator("#pause-button").click()
+                page.evaluate("testSimulation.state.gameState = 'over'; advance(50)")
+                self.assertEqual(page.evaluate("testSimulation.state.simulationSpeed"), 0)
+                self.assertIn("Paused for story", page.locator("#speed-indicator").text_content())
+                page.locator("#cutscene-skip").click()
+                page.evaluate("advance(50)")
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Paused")
+                self.assertEqual(page.evaluate("testSimulation.state.simulationSpeed"), 0)
+            finally:
+                browser.close()
+
+    def test_placement_feedback_reports_rejection_and_real_purchase(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 900}, has_touch=True,
+                                        reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) {
+                        super(...args);
+                        const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                def tap(x, y):
+                    page.touchscreen.tap(box["x"] + box["width"] * x / 900,
+                                         box["y"] + box["height"] * y / 560)
+                before = page.evaluate("testSimulation.state.coins")
+                tap(10, 10)
+                self.assertEqual(page.evaluate("testSimulation.state.coins"), before)
+                self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "true")
+                self.assertIn("inside the field", page.locator("#selection-note").inner_text())
+                self.assertIn("inside the field", page.evaluate("feedbackScene.placementPreview.reason"))
+                tap(120, 200)
+                spent = before - page.evaluate("testSimulation.state.coins")
+                self.assertEqual(spent, 30)
+                self.assertEqual(page.locator("#coin-feedback").text_content(), f"−{spent}")
+                self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 1)
+                self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
+            finally:
+                browser.close()
+
     def test_preview_and_rejection_share_placement_rules(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

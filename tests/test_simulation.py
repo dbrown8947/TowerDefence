@@ -1117,10 +1117,33 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual((result["over"]["lives"], result["over"]["gameState"], result["over"]["wave"]), (0, "over", 3))
         self.assertEqual(result["over"]["towers"], [])
-        self.assertEqual(result["events"], [{"name": "gameOver"}])
+        self.assertEqual(result["events"], [
+            {"name": "goblinEscape", "position": {"x": 200, "y": 80}, "count": 1, "lifeLoss": 1},
+            {"name": "gameOver"},
+        ])
         reset = result["reset"]
         self.assertEqual((reset["lives"], reset["coins"], reset["wave"], reset["gameState"]), (20, 100, 0, "ready"))
         self.assertEqual((reset["towers"], reset["enemies"], result["resetEvents"]), ([], [], []))
+
+    def test_simultaneous_escapes_report_clamped_life_loss_and_position(self):
+        result = self.page.evaluate("""() => {
+          const run = lives => {
+            const sim = makeSimulation();
+            Object.assign(sim.state, {gameState: "playing", wave: 1, lives, spawnRemaining: 1,
+              spawnTimer: 100, enemies: Array.from({length: 3}, () =>
+                ({level: 1, hp: 4, speed: 0, distance: 210}))});
+            sim.update(1 / 60);
+            return {lives: sim.state.lives, kills: sim.state.kills, deaths: sim.drainDeaths(),
+              events: sim.drainEvents()};
+          };
+          return [run(5), run(2)];
+        }""")
+        for state, remaining, loss in zip(result, (2, 0), (3, 2)):
+            self.assertEqual((state["lives"], state["kills"], state["deaths"]), (remaining, 0, []))
+            self.assertEqual(state["events"][0],
+                             {"name": "goblinEscape", "position": {"x": 200, "y": 80},
+                              "count": 3, "lifeLoss": loss})
+        self.assertEqual(result[1]["events"][1], {"name": "gameOver"})
 
 
 if __name__ == "__main__":

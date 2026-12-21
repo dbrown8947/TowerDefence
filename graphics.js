@@ -387,7 +387,7 @@
         }
       }
 
-      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, towerFeedback, targetFeedback, selectedTower, hoveredTower, enemyPosition, time }) => {
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, towerFeedback, targetFeedback, selectedTower, hoveredTower, enemyPosition, escapeFeedback, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
         ctx.drawImage(poolLayer, 0, 0, width, height);
@@ -479,6 +479,21 @@
         });
         drawProjectiles(projectiles);
         drawDamageEffects();
+        if (escapeFeedback) {
+          const x = Math.max(12, Math.min(width - 12, escapeFeedback.position.x));
+          const y = Math.max(12, Math.min(height - 12, escapeFeedback.position.y));
+          const progress = reduceMotion.matches ? 0 : Math.max(0, Math.min(1, 1 - (escapeFeedback.until - time) / 1000));
+          ctx.save();
+          ctx.globalAlpha = reduceMotion.matches ? 0.8 : 0.8 * (1 - progress);
+          ctx.beginPath();
+          ctx.arc(x, y, 22 + progress * 24, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 76, 49, .45)";
+          ctx.fill();
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "#ffb19b";
+          ctx.stroke();
+          ctx.restore();
+        }
         if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition);
       };
 
