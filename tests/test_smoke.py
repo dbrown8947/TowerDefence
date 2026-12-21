@@ -21,6 +21,61 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_captain_aura_advances_in_play_and_intermission_but_not_when_paused(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="no-preference")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  const arc = CanvasRenderingContext2D.prototype.arc;
+                  const stroke = CanvasRenderingContext2D.prototype.stroke;
+                  CanvasRenderingContext2D.prototype.arc = function(x, y, radius, ...rest) {
+                    this.testArc = {x, y, radius};
+                    return arc.call(this, x, y, radius, ...rest);
+                  };
+                  CanvasRenderingContext2D.prototype.stroke = function(...args) {
+                    if (this.canvas.id === 'board' && this.strokeStyle.includes('187, 120, 255')
+                        && this.lineWidth >= 2.5) {
+                      window.pulses.push(this.testArc.radius);
+                    }
+                    return stroke.apply(this, args);
+                  };
+                  window.clock = 1000;
+                  window.advance = frames => {
+                    for (let i = 0; i < frames; i++) {
+                      window.pulses = [];
+                      nextFrame(clock);
+                      clock += 50;
+                    }
+                    return pulses.slice();
+                  };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.evaluate("""() => {
+                  testSimulation.state.towers = [{type:'small', upgrade:'captain',
+                    x:360, y:280, cooldown:10, spent:75, kills:0, damageDealt:0}];
+                }""")
+                scene = page.evaluate("advance(1)")
+                self.assertEqual(len(scene), 2)
+                self.assertEqual(page.evaluate("advance(10)"), scene)
+                page.locator("#cutscene-skip").click()
+                ready = page.evaluate("advance(10)")
+                self.assertNotEqual(ready, scene)
+                page.evaluate("Object.assign(testSimulation.state, {gameState:'between', wave:1})")
+                between = page.evaluate("advance(5)")
+                self.assertNotEqual(between, ready)
+                page.evaluate("""Object.assign(testSimulation.state, {gameState:'playing',
+                  spawnRemaining:1, spawnTimer:100})""")
+                playing = page.evaluate("advance(5)")
+                self.assertNotEqual(playing, between)
+                page.evaluate("testSimulation.state.simulationSpeed = 0")
+                self.assertEqual(page.evaluate("advance(10)"), playing)
+            finally:
+                browser.close()
+
     def test_death_voices_fire_once_for_real_kills_not_hits_or_escapes(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

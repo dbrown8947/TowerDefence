@@ -631,6 +631,60 @@ class GraphicsTest(unittest.TestCase):
         self.assertTrue(result["normal"]["animated"])
         self.assertFalse(result["reduced"]["animated"])
 
+    def test_captain_pulses_radiate_visibly_within_buff_radius(self):
+        result = self.page.evaluate("""() => {
+          const mapFactory = window.createMapGraphics, towerFactory = window.createTowerGraphics;
+          window.createMapGraphics = ({ctx}) => ({
+            drawBackground: () => ctx.clearRect(0, 0, 900, 560), setResolution: () => {},
+          });
+          window.createTowerGraphics = () => ({drawTowerShadow: () => {}, drawTowerArt: () => {}});
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const ctx = canvas.getContext('2d'), arc = ctx.arc, stroke = ctx.stroke;
+            let radius, records = [];
+            ctx.arc = function(x, y, r, ...args) {
+              radius = r;
+              return arc.call(this, x, y, r, ...args);
+            };
+            ctx.stroke = function(...args) {
+              if (this.strokeStyle.includes('187, 120, 255')) {
+                records.push({radius, color: this.strokeStyle, width: this.lineWidth});
+              }
+              return stroke.apply(this, args);
+            };
+            const scene = {towers: [{x: 400, y: 200, type: 'small', upgrade: 'captain'}],
+              enemies: [], projectiles: [], placementPreview: null, selectedTower: null,
+              enemyPosition: () => ({}), time: 0};
+            const frames = Array.from({length: 3}, () => {
+              graphics.advanceAnimations(.225);
+              records = [];
+              graphics.render(scene);
+              return records;
+            });
+            return {frames, range: definitions.towers.small.range};
+          } finally {
+            window.createMapGraphics = mapFactory; window.createTowerGraphics = towerFactory;
+          }
+        }""")
+        frames = result["frames"]
+        for frame in frames:
+            self.assertEqual(len(frame), 3)
+            self.assertEqual(frame[0]["radius"], result["range"])
+            for pulse in frame[1:]:
+                self.assertGreater(pulse["radius"], 0)
+                self.assertLess(pulse["radius"], frame[0]["radius"])
+                self.assertGreaterEqual(pulse["width"], 2.5)
+                self.assertGreater(float(pulse["color"].rsplit(",", 1)[1][:-1]), 0.18)
+        for pulse_index in (1, 2):
+            radii = [frame[pulse_index]["radius"] for frame in frames]
+            self.assertGreater(radii[1], radii[0])
+            self.assertGreater(radii[2], radii[1])
+            self.assertGreater(radii[2] - radii[0], 20)
+
     def test_warden_art_and_portraits_match_across_maps(self):
         result = self.page.evaluate("""() => {
           const original = globalThis.createTowerGraphics;

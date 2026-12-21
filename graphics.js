@@ -390,11 +390,14 @@
             ctx.lineWidth = perimeterWidth;
             ctx.stroke();
             if (!reduceMotion.matches) {
-              ctx.beginPath();
-              ctx.arc(tower.x, tower.y, radius - 15 + phase * 12, 0, Math.PI * 2);
-              ctx.strokeStyle = `rgba(187, 120, 255, ${0.3 * (1 - phase)})`;
-              ctx.lineWidth = Math.max(2, perimeterWidth);
-              ctx.stroke();
+              [0, 0.5].forEach((offset) => {
+                const pulse = (phase + offset) % 1;
+                ctx.beginPath();
+                ctx.arc(tower.x, tower.y, radius * (0.2 + pulse * 0.76), 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(187, 120, 255, ${0.5 * Math.sin(Math.PI * pulse)})`;
+                ctx.lineWidth = Math.max(2.5, 2 / canvasScale());
+                ctx.stroke();
+              });
             }
           });
         }
