@@ -133,6 +133,50 @@ class SimulationTest(unittest.TestCase):
           Array.from({length:100}, (_, i) => i + 1).filter(TowerDefenceDefinitions.isBossWave)
         """), list(range(5, 101, 5)))
 
+    def test_wave_lineup_matches_spawned_profiles_without_side_effects(self):
+        result = self.page.evaluate("""() => {
+          const rules = TowerDefenceDefinitions;
+          return [1, 3, 4, 5, 6, 9, 10, 15, 20, 100].map(wave => {
+            const sim = makeSimulation();
+            Object.assign(sim.state, {wave: wave - 1, gameState: 'between'});
+            const before = JSON.stringify(sim.state);
+            const random = Math.random;
+            let randomCalls = 0, preview;
+            Math.random = () => { randomCalls++; return 0.5; };
+            try { preview = rules.waveLineupForWave(wave); }
+            finally { Math.random = random; }
+            const unchanged = JSON.stringify(sim.state) === before && sim.events.length === 0;
+            sim.startWave();
+            if (sim.state.bossPending) sim.spawnEnemy(true);
+            while (sim.state.spawnRemaining) sim.spawnEnemy();
+            const boss = sim.state.enemies.find(enemy => enemy.isBoss);
+            const groups = [];
+            for (const enemy of sim.state.enemies.filter(enemy => !enemy.isBoss)) {
+              const {level, hp, speed} = enemy;
+              let group = groups.find(item => item.level === level && item.hp === hp && item.speed === speed);
+              if (group) group.count++;
+              else groups.push({level, hp, speed, count:1});
+            }
+            return {wave, preview, groups, randomCalls, unchanged,
+              actualCount:sim.state.enemies.length,
+              bossCount:sim.state.enemies.filter(enemy => enemy.isBoss).length,
+              boss:boss ? {level:boss.level, hp:boss.hp, speed:boss.speed} : null};
+          });
+        }""")
+        for item in result:
+            preview = item["preview"]
+            self.assertEqual(preview["wave"], item["wave"])
+            self.assertEqual(preview["groups"], item["groups"])
+            self.assertEqual(preview["boss"], item["boss"])
+            self.assertEqual(preview["totalCount"], item["actualCount"])
+            self.assertEqual(item["bossCount"], int(item["wave"] % 5 == 0))
+            self.assertTrue(item["unchanged"])
+            self.assertEqual(item["randomCalls"], 0)
+        wave10 = next(item["preview"] for item in result if item["wave"] == 10)
+        self.assertEqual([(group["count"], group["hp"]) for group in wave10["groups"]],
+                         [(7, 11), (18, 10)])
+        self.assertEqual((wave10["totalCount"], wave10["boss"]["hp"]), (26, 30))
+
     def test_pending_boss_blocks_completion_and_reset_clears_it(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();

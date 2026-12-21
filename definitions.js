@@ -208,6 +208,19 @@
     const stats = enemyStatsForWave(wave, 2);
     return { ...stats, hp: stats.hp * (wave === 5 ? 2 : 3), speed: stats.speed * 0.75 };
   }
+  function waveLineupForWave(wave) {
+    const count = enemyCountForWave(wave);
+    const groups = [];
+    for (let remaining = count; remaining > 0; remaining -= 1) {
+      const stats = enemyStatsForWave(wave, remaining);
+      const group = groups.find(item =>
+        item.level === stats.level && item.hp === stats.hp && item.speed === stats.speed);
+      if (group) group.count += 1;
+      else groups.push({ ...stats, count: 1 });
+    }
+    const boss = isBossWave(wave) ? bossStatsForWave(wave) : null;
+    return { wave, groups, totalCount: count + (boss ? 1 : 0), boss };
+  }
   function enemySpawnIntervalForWave(wave) {
     const existingInterval = Math.max(0.46, 0.92 - wave * 0.045);
     const lateWaveCount = Math.max(0, wave - 20);
@@ -217,6 +230,7 @@
   globalThis.TowerDefenceDefinitions = {
     balance, towers, towerUpgrades, map, maps, goblinPalette, lavaPoolOutline,
     enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
-    enemyStatsForWave, bossStatsForWave, isBossWave, enemySpawnIntervalForWave, killRewardForLevel,
+    enemyStatsForWave, bossStatsForWave, isBossWave, waveLineupForWave,
+    enemySpawnIntervalForWave, killRewardForLevel,
   };
 })();
