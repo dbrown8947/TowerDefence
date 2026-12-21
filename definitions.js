@@ -45,17 +45,17 @@
     },
     fast: {
       overclock: {
-        name: "Gearshot Overclock", price: upgradePrice("fast"), speedBonus: 0.5, color: "#f0ac62",
+        name: "Gearshot Overclock", price: 90, speedBonus: 0.5, color: "#f0ac62",
         description: "Fires 50% faster. Speed bonuses stack additively.",
       },
       ricochet: {
-        name: "Gearshot Ricochet", price: upgradePrice("fast"), targets: 2, color: "#bca4eb",
+        name: "Gearshot Ricochet", price: 95, targets: 2, color: "#bca4eb",
         description: "Each shot hits up to 2 goblins in range for 1 damage each.",
       },
     },
     tall: {
       crusher: {
-        name: "Anvil Crusher", price: upgradePrice("tall"), damage: 6, color: "#e5aa66",
+        name: "Anvil Crusher", price: 110, damage: 6, color: "#e5aa66",
         description: "Deals 6 damage to one goblin per strike.",
       },
       shockwave: {
@@ -66,7 +66,7 @@
     },
     wide: {
       fourfold: {
-        name: "Fourfold Forge", price: 203, targets: 4, color: "#81d8cb",
+        name: "Fourfold Forge", price: 165, targets: 4, color: "#81d8cb",
         description: "Hits up to 4 goblins in range for 1 damage each per volley.",
       },
       explosive: {

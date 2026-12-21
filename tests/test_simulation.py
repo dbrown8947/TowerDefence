@@ -803,10 +803,11 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "fast");
-          sim.state.coins = 112;
+          const price = branch === "overclock" ? 90 : 95;
+          sim.state.coins = price - 1;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
-          sim.state.coins = 113;
+          sim.state.coins = price;
           const bought = sim.upgradeTower(tower, branch);
           const duplicate = sim.upgradeTower(tower, branch === "overclock" ? "ricochet" : "overclock");
           const spent = tower.spent;
@@ -816,10 +817,11 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                self.assertIn("113 coins", result["message"])
+                price = 90 if result["branch"] == "overclock" else 95
+                self.assertIn(f"{price} coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["duplicate"])
-                self.assertEqual((result["spent"], result["refund"]), (188, 141))
+                self.assertEqual((result["spent"], result["refund"]), (75 + price, (75 + price) * 3 // 4))
 
     def test_overclock_and_captain_speed_bonuses_add(self):
         result = self.page.evaluate("""() => {
@@ -880,10 +882,11 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "tall");
-          sim.state.coins = 134;
+          const price = branch === "crusher" ? 110 : 135;
+          sim.state.coins = price - 1;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
-          sim.state.coins = 135;
+          sim.state.coins = price;
           const bought = sim.upgradeTower(tower, branch);
           const other = sim.upgradeTower(tower, branch === "crusher" ? "shockwave" : "crusher");
           const spent = tower.spent;
@@ -893,10 +896,11 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                self.assertIn("135 coins", result["message"])
+                price = 110 if result["branch"] == "crusher" else 135
+                self.assertIn(f"{price} coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["other"])
-                self.assertEqual((result["spent"], result["refund"]), (225, 168))
+                self.assertEqual((result["spent"], result["refund"]), (90 + price, (90 + price) * 3 // 4))
 
     def test_crusher_deals_six_to_only_the_selected_target(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {
@@ -945,10 +949,11 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "wide");
-          sim.state.coins = 202;
+          const price = branch === "fourfold" ? 165 : 203;
+          sim.state.coins = price - 1;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
-          sim.state.coins = 203;
+          sim.state.coins = price;
           const bought = sim.upgradeTower(tower, branch);
           const other = sim.upgradeTower(tower, branch === "fourfold" ? "explosive" : "fourfold");
           const spent = tower.spent;
@@ -958,10 +963,11 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                self.assertIn("203 coins", result["message"])
+                price = 165 if result["branch"] == "fourfold" else 203
+                self.assertIn(f"{price} coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["other"])
-                self.assertEqual((result["spent"], result["refund"]), (323, 242))
+                self.assertEqual((result["spent"], result["refund"]), (120 + price, (120 + price) * 3 // 4))
 
     def test_fourfold_targets_four_living_in_range_in_priority_order(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {

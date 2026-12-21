@@ -18,6 +18,8 @@ Shockwave, Explosive Furnace and Wildfire affect goblins within 50 board units;
 Explosive Furnace hits each goblin at most once per volley.
 Twin-Furnace costs 120 coins; selling a tower refunds 75% of its total purchase
 and upgrade costs, rounded down.
+Overclock costs 90 coins, Ricochet 95, Crusher 110 and Fourfold 165;
+Explosive Furnace remains 203.
 
 ## Historical versions
 

@@ -1262,6 +1262,8 @@ class GameSmokeTest(unittest.TestCase):
             try:
                 for width, branch in [(1440, "fourfold"), (390, "explosive")]:
                     with self.subTest(width=width, branch=branch):
+                        price = 165 if branch == "fourfold" else 203
+                        refund = (120 + price) * 3 // 4
                         page = browser.new_page(viewport={"width": width, "height": 900})
                         page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
@@ -1274,10 +1276,10 @@ class GameSmokeTest(unittest.TestCase):
                         box = board.bounding_box()
                         board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator('[data-upgrade]').count(), 2)
-                        self.assertIn("203 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
+                        self.assertIn(f"{price} coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
                         self.assertIn("50 board units", page.locator('[data-upgrade="explosive"]').inner_text())
                         self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
-                        page.evaluate("window.testSimulation.state.coins = 203")
+                        page.evaluate("price => window.testSimulation.state.coins = price", price)
                         page.wait_for_function(
                             "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
                             arg=branch,
@@ -1291,9 +1293,9 @@ class GameSmokeTest(unittest.TestCase):
                                       page.locator("#selected-stats").inner_text())
                         self.assertIn("Speed 2", page.locator("#selected-stats").inner_text())
                         self.assert_upgrade_locked(page, branch)
-                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 242 coins")
+                        self.assertEqual(page.locator("#sell-button").inner_text(), f"Sell for {refund} coins")
                         page.locator("#sell-button").click()
-                        self.assertEqual(page.locator("#coins").inner_text(), "242")
+                        self.assertEqual(page.locator("#coins").inner_text(), str(refund))
                         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
                                          page.evaluate("document.documentElement.clientWidth"))
                         page.close()
@@ -1306,6 +1308,8 @@ class GameSmokeTest(unittest.TestCase):
             try:
                 for width, branch in [(1440, "crusher"), (390, "shockwave")]:
                     with self.subTest(width=width, branch=branch):
+                        price = 110 if branch == "crusher" else 135
+                        refund = (90 + price) * 3 // 4
                         page = browser.new_page(viewport={"width": width, "height": 900})
                         page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
@@ -1317,10 +1321,10 @@ class GameSmokeTest(unittest.TestCase):
                         box = board.bounding_box()
                         board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator('[data-upgrade]').count(), 2)
-                        self.assertIn("135 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
+                        self.assertIn(f"{price} coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
                         self.assertIn("50 board units", page.locator('[data-upgrade="shockwave"]').inner_text())
                         self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
-                        page.evaluate("window.testSimulation.state.coins = 135")
+                        page.evaluate("price => window.testSimulation.state.coins = price", price)
                         page.wait_for_function(
                             "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
                             arg=branch,
@@ -1335,9 +1339,9 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertIn("6 damage" if branch == "crusher" else "50 board units",
                                       page.locator("#selected-effect").inner_text())
                         self.assert_upgrade_locked(page, branch)
-                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 168 coins")
+                        self.assertEqual(page.locator("#sell-button").inner_text(), f"Sell for {refund} coins")
                         page.locator("#sell-button").click()
-                        self.assertEqual(page.locator("#coins").inner_text(), "168")
+                        self.assertEqual(page.locator("#coins").inner_text(), str(refund))
                         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
                                          page.evaluate("document.documentElement.clientWidth"))
                         page.close()
@@ -1350,6 +1354,8 @@ class GameSmokeTest(unittest.TestCase):
             try:
                 for width, branch in [(1440, "overclock"), (390, "ricochet")]:
                     with self.subTest(width=width, branch=branch):
+                        price = 90 if branch == "overclock" else 95
+                        refund = (75 + price) * 3 // 4
                         page = browser.new_page(viewport={"width": width, "height": 900})
                         page.add_init_script(CAPTURE_SIMULATION)
                         page.goto((ROOT / "index.html").as_uri())
@@ -1361,9 +1367,9 @@ class GameSmokeTest(unittest.TestCase):
                         box = board.bounding_box()
                         board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator('[data-upgrade]').count(), 2)
-                        self.assertIn("113 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
+                        self.assertIn(f"{price} coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
                         self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
-                        page.evaluate("window.testSimulation.state.coins = 113")
+                        page.evaluate("price => window.testSimulation.state.coins = price", price)
                         page.locator(f'[data-upgrade="{branch}"]').wait_for(state="visible")
                         page.wait_for_function(
                             "branch => !document.querySelector(`[data-upgrade=\"${branch}\"]`).disabled",
@@ -1386,9 +1392,9 @@ class GameSmokeTest(unittest.TestCase):
                                 "() => document.querySelector('#selected-effect').textContent.includes('+70%')"
                             )
                             self.assertIn("Speed 5.1", page.locator("#selected-stats").inner_text())
-                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 141 coins")
+                        self.assertEqual(page.locator("#sell-button").inner_text(), f"Sell for {refund} coins")
                         page.locator("#sell-button").click()
-                        self.assertEqual(page.locator("#coins").inner_text(), "141")
+                        self.assertEqual(page.locator("#coins").inner_text(), str(refund))
                         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
                                          page.evaluate("document.documentElement.clientWidth"))
                         page.close()
