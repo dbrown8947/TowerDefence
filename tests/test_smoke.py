@@ -21,6 +21,64 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_preview_and_rejection_share_placement_rules(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) {
+                        super(...args);
+                        const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                result = page.evaluate("""async () => {
+                  const sim = testSimulation, board = document.querySelector('#board');
+                  sim.state.coins = 1000;
+                  sim.addTower(100, 200, 'small');
+                  const rect = board.getBoundingClientRect();
+                  async function check(x, y) {
+                    const clientX = rect.left + rect.width * x / 900;
+                    const clientY = rect.top + rect.height * y / 560;
+                    board.dispatchEvent(new PointerEvent('pointermove', {clientX, clientY, bubbles:true}));
+                    await new Promise(requestAnimationFrame);
+                    await new Promise(requestAnimationFrame);
+                    const preview = feedbackScene.placementPreview;
+                    const before = sim.state.coins;
+                    board.dispatchEvent(new MouseEvent('click', {clientX, clientY, bubbles:true}));
+                    return {expected:sim.placementError(x, y, 'small'), actual:preview?.reason,
+                      message:document.querySelector('#selection-note').textContent,
+                      unchanged:before === sim.state.coins && sim.state.towers.length === 1};
+                  }
+                  const results = [];
+                  for (const point of [[0, 0], [120, 80], [70, 40], [115, 200]]) {
+                    results.push(await check(...point));
+                  }
+                  sim.state.coins = 5;
+                  results.push(await check(240, 200));
+                  return results;
+                }""")
+                for entry in result:
+                    self.assertTrue(entry["unchanged"])
+                    self.assertEqual(entry["actual"], entry["expected"])
+                    self.assertEqual(entry["message"], entry["expected"])
+                self.assertIn("inside", result[0]["expected"])
+                self.assertIn("road", result[1]["expected"])
+                self.assertIn("buildings", result[2]["expected"])
+                self.assertIn("18 board units", result[3]["expected"])
+                self.assertIn("25 more coins", result[4]["expected"])
+            finally:
+                browser.close()
+
     def test_target_feedback_uses_combat_selection_without_firing(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
