@@ -144,6 +144,38 @@ class GraphicsTest(unittest.TestCase):
         self.assertEqual(result["immediate"], 2640)
         self.assertEqual(result["landed"], 3000)
 
+    def test_blood_can_land_beyond_the_road_with_larger_marks(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document), random = Math.random;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const layer = created.find(c => c.width === 1800 && c.height === 1120);
+            const ctx = layer.getContext('2d'), arc = ctx.arc, marks = [];
+            ctx.arc = function(...args) { marks.push(args.slice(0, 3)); return arc.apply(this, args); };
+            const values = [.25, .99, .5, .5];
+            let index = 0;
+            Math.random = () => values[index++ % values.length];
+            graphics.observeProjectiles([{type:'small', x:400, y:150, targetX:400, targetY:92, damage:1}], 0);
+            graphics.advanceAnimations(1);
+            return {marks, roadHalfWidth: definitions.map.roadWidth / 2};
+          } finally {
+            document.createElement = original; Math.random = random;
+          }
+        }""")
+        self.assertEqual(len(result["marks"]), 3)
+        for x, y, radius in result["marks"]:
+            self.assertAlmostEqual(x, 400)
+            self.assertGreater(y - 92, result["roadHalfWidth"])
+            self.assertGreater(radius, 1)
+
     def test_reduced_motion_lands_blood_immediately(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document), media = window.matchMedia;

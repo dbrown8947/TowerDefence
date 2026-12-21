@@ -104,12 +104,12 @@
       function emitBlood(x, y) {
         for (let i = 0; i < 3; i += 1) {
           const angle = Math.random() * Math.PI * 2;
-          const distance = 4 + Math.random() * 14;
+          const distance = 8 + Math.random() * 40;
           const particle = {
             x, y, dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance,
-            radius: 0.7 + Math.random() * 0.7,
+            radius: 1 + Math.random() * 0.7,
             color: i === 0 ? "rgba(151, 34, 30, .8)" : "rgba(108, 19, 20, .72)",
-            age: 0, duration: 0.25 + Math.random() * 0.2,
+            age: 0, duration: 0.3 + Math.random() * 0.25,
           };
           if (reduceMotion.matches) landBlood(particle);
           else {
