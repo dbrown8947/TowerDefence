@@ -632,7 +632,7 @@
   function towerAt(point) {
     return game.towers.reduce((nearest, tower) => {
       const distance = Math.hypot(tower.x - point.x, tower.y - point.y);
-      return distance <= 18 && (!nearest || distance < nearest.distance) ? { tower, distance } : nearest;
+      return distance < 18 && (!nearest || distance < nearest.distance) ? { tower, distance } : nearest;
     }, null)?.tower;
   }
 

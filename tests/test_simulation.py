@@ -226,7 +226,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["outside"], "Place towers inside the field.")
         self.assertEqual(result["road"], "Keep the tower base off the road.")
         self.assertEqual((result["built"]["x"], result["built"]["y"]), (158, 198))
-        self.assertIn("overlap", result["overlap"])
+        self.assertIn("18 board units", result["overlap"])
         self.assertIn("135 coins", result["price"])
         self.assertEqual((result["coins"], result["count"]), (70, 1))
 
@@ -242,8 +242,8 @@ class SimulationTest(unittest.TestCase):
           const sim = new TowerDefenceSimulation(maps[0]);
           sim.state.coins = 1000;
           const first = sim.addTower(100.25, 200.75, 'small');
-          const tooClose = sim.placementError(120.249, 200.75, 'small');
-          const second = sim.addTower(120.25, 200.75, 'small');
+          const tooClose = sim.placementError(118.249, 200.75, 'small');
+          const second = sim.addTower(118.25, 200.75, 'small');
           return {
             roads, first: [first.x, first.y], second: [second.x, second.y], tooClose,
             invalid: [NaN, Infinity, -Infinity].map(x => sim.placementError(x, 100, 'small')),
@@ -254,8 +254,8 @@ class SimulationTest(unittest.TestCase):
             self.assertIn("road", boundary)
             self.assertIsNone(outside)
         self.assertEqual(result["first"], [100.25, 200.75])
-        self.assertEqual(result["second"], [120.25, 200.75])
-        self.assertIn("overlap", result["tooClose"])
+        self.assertEqual(result["second"], [118.25, 200.75])
+        self.assertIn("18 board units", result["tooClose"])
         self.assertTrue(all(result["invalid"]))
         self.assertIn("inside", result["bounds"][0])
         self.assertIsNone(result["bounds"][1])
@@ -280,21 +280,28 @@ class SimulationTest(unittest.TestCase):
         self.assertIn("lava", result["within"])
         self.assertIsNone(result["outside"])
 
-    def test_anvil_spacing_limits_artwork_overlap_in_both_placement_orders(self):
+    def test_uniform_spacing_for_every_tower_type_and_existing_upgrade(self):
         pairs = self.page.evaluate("""() => {
-          const pairs = [['tall', 'small', 32], ['small', 'tall', 32],
-                         ['tall', 'tall', 32], ['tall', 'ember', 34], ['ember', 'tall', 34]];
-          return pairs.map(([first, second, spacing]) => {
-            const sim = new TowerDefenceSimulation(TowerDefenceDefinitions.maps[0]);
-            sim.state.coins = 1000;
-            sim.addTower(300, 360, first);
-            return [sim.placementError(300 + spacing - .01, 360, second),
-                    sim.placementError(300 + spacing, 360, second)];
-          });
+          const {towers, towerUpgrades, maps} = TowerDefenceDefinitions;
+          const results = [];
+          for (const first of Object.keys(towers)) for (const upgrade of [null, ...Object.keys(towerUpgrades[first])]) {
+            for (const second of Object.keys(towers)) {
+              const sim = new TowerDefenceSimulation(maps[0]);
+              sim.state.coins = 1000;
+              const placed = sim.addTower(300, 360, first);
+              placed.upgrade = upgrade;
+              const tooClose = sim.placementError(317.99, 360, second);
+              const allowed = sim.addTower(318, 360, second);
+              results.push({first, upgrade, second, tooClose, allowed: Boolean(allowed)});
+            }
+          }
+          return results;
         }""")
-        for too_close, allowed in pairs:
-            self.assertIn("overlap", too_close)
-            self.assertIsNone(allowed)
+        self.assertEqual(len(pairs), 75)
+        for pair in pairs:
+            with self.subTest(**pair):
+                self.assertIn("18 board units", pair["tooClose"])
+                self.assertTrue(pair["allowed"])
 
     def test_map_buildings_block_tower_bases(self):
         errors = self.page.evaluate("""() => {

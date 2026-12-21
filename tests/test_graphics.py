@@ -430,7 +430,7 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertLessEqual(overlap["gearshot"], overlap["warden"], overlap)
 
-    def test_gearshot_variants_fit_minimum_tower_spacing(self):
+    def test_gearshot_variants_do_not_overlap_at_32_unit_spacing(self):
         overlap = self.page.evaluate("""() => {
           const shapes = [];
           for (const upgrade of [null, 'overclock', 'ricochet']) {

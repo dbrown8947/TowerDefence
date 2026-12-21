@@ -118,15 +118,8 @@
       if (this.lavaFootprints.some(polygon => touchesPolygon(x, y, polygon, balance.towerFootprintRadius + 2))) {
         return "Keep tower bases clear of lava pools.";
       }
-      if (game.towers.some((tower) => {
-        const includesAnvil = type === "tall" || tower.type === "tall";
-        const includesEmber = type === "ember" || tower.type === "ember";
-        const spacing = includesAnvil
-          ? (includesEmber ? balance.anvilEmberSpacing : balance.anvilTowerSpacing)
-          : balance.minimumTowerSpacing;
-        return Math.hypot(tower.x - x, tower.y - y) < spacing;
-      })) {
-        return "Those towers would overlap too much. Choose another spot.";
+      if (game.towers.some((tower) => Math.hypot(tower.x - x, tower.y - y) < balance.minimumTowerSpacing)) {
+        return `Place towers at least ${balance.minimumTowerSpacing} board units apart.`;
       }
       return null;
     }

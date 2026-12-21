@@ -16,9 +16,7 @@
     killRewardsByLevel: [4, 5, 6],
     baseAttackInterval: 1.24,
     simulationStep: 1 / 60,
-    minimumTowerSpacing: 20,
-    anvilTowerSpacing: 32,
-    anvilEmberSpacing: 34,
+    minimumTowerSpacing: 18,
     towerFootprintRadius: 10,
   };
   const towers = {

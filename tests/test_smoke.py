@@ -21,6 +21,39 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_exact_minimum_spacing_is_placeable_and_both_towers_remain_selectable(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900})
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""() => {
+                  const board = document.querySelector('#board');
+                  board.style.width = '900px';
+                  board.style.height = '560px';
+                  window.clickExactBoardPoint = (x, y) => {
+                    const rect = board.getBoundingClientRect();
+                    board.dispatchEvent(new MouseEvent('click', {bubbles: true,
+                      clientX: rect.left + x, clientY: rect.top + y}));
+                  };
+                }""")
+                page.evaluate("clickExactBoardPoint(100, 200)")
+                page.locator('[data-tower="small"]').click()
+                page.evaluate("clickExactBoardPoint(118, 200)")
+                self.assertEqual(page.evaluate("testSimulation.state.towers.map(t => [t.x, t.y])"),
+                                 [[100, 200], [118, 200]])
+                page.evaluate("clickExactBoardPoint(100, 200)")
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+                page.locator("#sell-button").click()
+                self.assertEqual(page.evaluate("testSimulation.state.towers.map(t => [t.x, t.y])"), [[118, 200]])
+                page.evaluate("clickExactBoardPoint(118, 200)")
+                self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+            finally:
+                browser.close()
+
     def test_free_placement_tracks_pointer_and_selects_nearest_on_mouse_and_touch(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
