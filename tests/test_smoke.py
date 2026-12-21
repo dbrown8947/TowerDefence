@@ -56,12 +56,12 @@ class GameSmokeTest(unittest.TestCase):
                   };
                 }""")
                 blank = page.evaluate("bloodLayer().toDataURL()")
-                page.evaluate("advance(25)")
+                page.evaluate("advance(12)")
                 self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
                 page.evaluate("testSimulation.state.simulationSpeed = 0; advance(40)")
                 self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
                 page.locator('.speed-button[data-speed="2.5"]').click()
-                page.evaluate("advance(9)")
+                page.evaluate("advance(4)")
                 self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
                 page.evaluate("advance(2)")
                 completed = page.evaluate("bloodLayer().toDataURL()")
@@ -73,7 +73,7 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
                 page.evaluate("""() => {
                   testGraphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
-                  testGraphics.advanceAnimations(2.5);
+                  testGraphics.advanceAnimations(1.25);
                   Object.assign(testSimulation.state, {gameState:'between', wave:20});
                   advance(1);
                 }""")

@@ -80,7 +80,7 @@
       const maxBloodParticles = 360;
       const maxFallingCorpses = 100;
       const fallDuration = 0.35;
-      const poolDuration = 2.5;
+      const poolDuration = 1.25;
       let damageEffects = [];
       let bloodParticles = [];
       let fallingCorpses = [];
@@ -150,7 +150,7 @@
           const distance = 8 + Math.random() * 40;
           const particle = {
             x, y, dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance,
-            radius: 1 + Math.random() * 0.7,
+            radius: 0.5 + Math.random() * 0.35,
             color: i === 0 ? "rgba(151, 34, 30, .8)" : "rgba(108, 19, 20, .72)",
             age: 0, duration: 0.3 + Math.random() * 0.25,
           };

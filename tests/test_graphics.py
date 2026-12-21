@@ -144,7 +144,7 @@ class GraphicsTest(unittest.TestCase):
         self.assertEqual(result["immediate"], 2640)
         self.assertEqual(result["landed"], 3000)
 
-    def test_blood_can_land_beyond_the_road_with_larger_marks(self):
+    def test_smaller_blood_splatter_can_land_beyond_the_road(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document), random = Math.random;
           document.createElement = (...args) => {
@@ -174,7 +174,7 @@ class GraphicsTest(unittest.TestCase):
         for x, y, radius in result["marks"]:
             self.assertAlmostEqual(x, 400)
             self.assertGreater(y - 92, result["roadHalfWidth"])
-            self.assertGreater(radius, 1)
+            self.assertAlmostEqual(radius, 0.675)
 
     def test_reduced_motion_lands_blood_immediately(self):
         result = self.page.evaluate("""() => {
@@ -276,7 +276,7 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertEqual(result, [1, 101, 102])
 
-    def test_blood_pools_grow_for_2_5_simulation_seconds_and_survive_wave_clear(self):
+    def test_blood_pools_grow_for_1_25_simulation_seconds_and_survive_wave_clear(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document);
           const mapFactory = window.createMapGraphics, media = window.matchMedia;
@@ -311,9 +311,9 @@ class GraphicsTest(unittest.TestCase):
             const initial = draw();
             scene.time = 100000;
             const paused = draw();
-            graphics.advanceAnimations(1.25);
+            graphics.advanceAnimations(.625);
             const middle = draw();
-            graphics.advanceAnimations(1.24);
+            graphics.advanceAnimations(.615);
             const near = draw(), stillGrowing = blood.toDataURL() === blank;
             graphics.advanceAnimations(.01);
             const complete = draw(), stored = blood.toDataURL();
@@ -336,7 +336,7 @@ class GraphicsTest(unittest.TestCase):
         self.assertTrue(0 < sizes[0] < sizes[1] < sizes[2] <= sizes[3], sizes)
         self.assertTrue(all(result[key] for key in ("paused", "stillGrowing", "stored", "wave", "stable", "cleared")))
 
-    def test_blood_pool_completes_after_150_fixed_simulation_steps(self):
+    def test_blood_pool_completes_after_75_fixed_simulation_steps(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document);
           document.createElement = (...args) => {
@@ -351,7 +351,7 @@ class GraphicsTest(unittest.TestCase):
               goblinPalette: definitions.goblinPalette, towerCards: []});
             const blood = created.find(c => c.dataset.layer === 'blood'), blank = blood.toDataURL();
             graphics.observeDeaths([{x:300, y:200, distance:318, level:1, radius:12}]);
-            for (let i = 0; i < 149; i++) graphics.advanceAnimations(1 / 60);
+            for (let i = 0; i < 74; i++) graphics.advanceAnimations(1 / 60);
             const before = blood.toDataURL() === blank;
             graphics.advanceAnimations(1 / 60);
             return {before, complete:blood.toDataURL() !== blank};
