@@ -209,6 +209,26 @@ class SimulationTest(unittest.TestCase):
         self.assertAlmostEqual(result["moved"], result["speed"] * .5)
         self.assertEqual(result["damage"], 2)
 
+    def test_boss_burn_sources_credit_damage_and_lethal_kill_once(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave:9, gameState:'between'});
+          sim.startWave();
+          sim.spawnEnemy(true);
+          const boss = sim.state.enemies[0], towers = [{}, {}, {}];
+          boss.hp = 3;
+          towers.forEach(tower => sim.applyBurn(boss, 1, 2, tower));
+          sim.advanceBurn(boss, 1);
+          sim.update(0);
+          const deaths = sim.drainDeaths();
+          sim.update(0);
+          return {towers, kills:sim.state.kills, deaths:deaths.length,
+                  bossDeath:deaths[0]?.isBoss, repeated:sim.drainDeaths().length};
+        }""")
+        self.assertEqual(result, {"towers": [{"damageDealt": 1}, {"damageDealt": 1},
+                                             {"damageDealt": 1, "kills": 1}],
+                                  "kills": 1, "deaths": 1, "bossDeath": True, "repeated": 0})
+
     def test_tower_totals_count_actual_direct_splash_and_lethal_damage(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();
