@@ -69,6 +69,8 @@
     "audio/creatures/battlecry1.ogg",
     "audio/creatures/battlecry2.ogg",
   ];
+  const deathCries = Array.from({ length: 15 }, (_, index) =>
+    `audio/goblin-pain/slightscream-${String(index + 1).padStart(2, "0")}.flac`);
 
   class TowerDefenceAudio {
     constructor() {
@@ -223,11 +225,19 @@
       }
     }
 
-    playWaveCry() {
+    _playRandomCreatureClip(clips, volume) {
       if (this.level === 0 || !this.context) return;
       this.creatureSeed = (this.creatureSeed * 1664525 + 1013904223) >>> 0;
-      const index = Math.floor(this.creatureSeed / 4294967296 * waveCries.length);
-      this._playCreatureClip(waveCries[index], 1);
+      const index = Math.floor(this.creatureSeed / 4294967296 * clips.length);
+      this._playCreatureClip(clips[index], volume);
+    }
+
+    playWaveCry() {
+      this._playRandomCreatureClip(waveCries, 1);
+    }
+
+    playGoblinDeath() {
+      this._playRandomCreatureClip(deathCries, 0.2);
     }
 
     play(name, delay = 0) {

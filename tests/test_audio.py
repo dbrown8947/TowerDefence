@@ -109,6 +109,41 @@ class AudioTest(unittest.TestCase):
         self.assertEqual(result["muted"], result["afterMuted"])
         self.assertTrue(all(result[key] for key in ("half", "reported", "stopped", "reset")))
 
+    def test_death_voices_use_all_clips_without_game_randomness_and_obey_sound_controls(self):
+        result = self.page.evaluate("""() => {
+          const NativeAudio = window.Audio, random = Math.random, clips = [];
+          let randomCalls = 0;
+          Math.random = () => { randomCalls++; return .5; };
+          window.Audio = class {
+            constructor(url) { this.url = url; this.listeners = {}; this.paused = false; clips.push(this); }
+            addEventListener(name, callback) { this.listeners[name] = callback; }
+            play() { return Promise.resolve(); }
+            pause() { this.paused = true; }
+          };
+          try {
+            const audio = new TowerDefenceAudio();
+            audio.playGoblinDeath();
+            const beforeUnlock = clips.length;
+            audio.context = makeContext();
+            audio.creatureSeed = 42;
+            for (let i = 0; i < 300; i++) audio.playGoblinDeath();
+            const urls = [...new Set(clips.map(clip => clip.url))];
+            const full = clips.every(clip => clip.volume === .2);
+            audio.setLevel(.5);
+            const half = clips.every(clip => clip.volume === .1);
+            audio.setLevel(0);
+            audio.playGoblinDeath();
+            return {beforeUnlock, urls, full, half, muted:clips.length === 300,
+              stopped:clips.every(clip => clip.paused), randomCalls};
+          } finally { window.Audio = NativeAudio; Math.random = random; }
+        }""")
+        self.assertEqual(result["beforeUnlock"], 0)
+        self.assertEqual(set(result["urls"]), {
+            f"audio/goblin-pain/slightscream-{number:02d}.flac" for number in range(1, 16)
+        })
+        self.assertEqual(result["randomCalls"], 0)
+        self.assertTrue(all(result[key] for key in ("full", "half", "muted", "stopped")))
+
     def test_map_music_switching_mute_and_pending_playback(self):
         result = self.page.evaluate("""async () => {
           const nativeCreate = document.createElement.bind(document);

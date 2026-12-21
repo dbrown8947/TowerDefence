@@ -1126,8 +1126,9 @@ class CutsceneTest(unittest.TestCase):
                 page.locator("#cutscene-skip").click()
                 page.close()
 
-    def test_creature_clips_load_over_file_and_http_and_decode(self):
+    def test_creature_and_death_clips_load_over_file_and_http_and_decode(self):
         paths = [f"audio/creatures/{name}.ogg" for name in ("laugh", "battlecry0", "battlecry1", "battlecry2")]
+        paths += [f"audio/goblin-pain/slightscream-{number:02d}.flac" for number in range(1, 16)]
         urls = ((ROOT / "index.html").as_uri(),
                 f"http://127.0.0.1:{self.server.server_port}/index.html")
         for url in urls:

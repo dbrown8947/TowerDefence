@@ -417,7 +417,9 @@
   }
 
   function playSimulationEvents() {
-    graphics.observeDeaths(simulation.drainDeaths());
+    const deaths = simulation.drainDeaths();
+    graphics.observeDeaths(deaths);
+    deaths.forEach(() => audio.playGoblinDeath());
     simulation.drainEvents().forEach(({ name, delay, towerType }) => {
       if (name === "waveStart") {
         graphics.clearCorpses();

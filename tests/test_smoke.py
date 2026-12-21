@@ -21,6 +21,87 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_death_voices_fire_once_for_real_kills_not_hits_or_escapes(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  window.deathPlays = [];
+                  const NativeAudio = window.Audio;
+                  window.Audio = function(url) {
+                    const clip = new NativeAudio(url);
+                    if (url.startsWith('audio/goblin-pain/')) {
+                      clip.play = () => { deathPlays.push(url); return Promise.resolve(); };
+                    }
+                    return clip;
+                  };
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.tick = timestamp => nextFrame(timestamp);
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""() => {
+                  window.clock = 1000;
+                  tick(clock);
+                  window.advance = () => { clock += 50; tick(clock); };
+                  const sim = testSimulation;
+                  Object.assign(sim.state, {gameState:'playing', wave:1, spawnRemaining:1,
+                    spawnTimer:100, towers:[], enemies:[]});
+                  window.enemy = (distance, hp) => ({distance, hp, maxHp:hp, level:1, speed:0, radius:12});
+                }""")
+                page.evaluate("""() => {
+                  const sim = testSimulation, target = enemy(150, 2);
+                  sim.state.enemies = [target];
+                  sim.hitEnemy({type:'small', x:120, y:160}, TowerDefenceDefinitions.towers.small,
+                    target, sim.enemyPosition(target), 1);
+                  advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 0)
+                page.evaluate("""() => {
+                  const sim = testSimulation, target = sim.state.enemies[0];
+                  sim.hitEnemy({type:'small', x:120, y:160}, TowerDefenceDefinitions.towers.small,
+                    target, sim.enemyPosition(target), 1);
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 1)
+                page.evaluate("""() => {
+                  const sim = testSimulation, target = enemy(150, 1);
+                  sim.state.enemies = [target];
+                  sim.applyBurn(target, 1, 2);
+                  sim.update(1);
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 2)
+                splash = page.evaluate("""() => {
+                  const sim = testSimulation;
+                  sim.state.enemies = [enemy(150, 1), enemy(165, 1)];
+                  sim.state.projectiles = [];
+                  sim.fireTower({type:'tall', x:120, y:160, upgrade:'shockwave'},
+                    TowerDefenceDefinitions.towers.tall);
+                  const splash = sim.state.projectiles.some(shot => shot.splash);
+                  advance(); advance();
+                  return splash;
+                }""")
+                self.assertTrue(splash)
+                self.assertEqual(page.evaluate("deathPlays.length"), 4)
+                page.evaluate("""() => {
+                  testSimulation.state.enemies = [enemy(testSimulation.totalPathLength + 1, 1)];
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 4)
+                page.locator("#sound-toggle").click()
+                page.locator("#sound-toggle").click()
+                page.evaluate("""() => {
+                  testSimulation.state.enemies = [enemy(150, 0)];
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 4)
+            finally:
+                browser.close()
+
     def test_blood_pool_follows_game_frame_speed_and_pause(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
