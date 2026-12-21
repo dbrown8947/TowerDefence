@@ -438,8 +438,8 @@ class SimulationTest(unittest.TestCase):
           const tower = {type: "ember", x: 100, y: 208, upgrade: "wildfire", targetPriority: "last"};
           const enemies = [
             {id: "primary", distance: 100, hp: 10, level: 1},
-            {id: "boundary", distance: 140, hp: 10, level: 1},
-            {id: "outside", distance: 140.01, hp: 10, level: 1},
+            {id: "boundary", distance: 150, hp: 10, level: 1},
+            {id: "outside", distance: 150.01, hp: 10, level: 1},
             {id: "dead", distance: 110, hp: 0, level: 1},
           ];
           sim.state.enemies = enemies;
@@ -1013,8 +1013,8 @@ class SimulationTest(unittest.TestCase):
             {id: "middle", distance: 160, hp: 5},
             {id: "high", distance: 180, hp: 5},
             {id: "outside-range", distance: 210, hp: 5},
-            {id: "boundary", distance: 220, hp: 5},
-            {id: "beyond", distance: 220.001, hp: 5},
+            {id: "boundary", distance: 230, hp: 5},
+            {id: "beyond", distance: 230.001, hp: 5},
             {id: "dead", distance: 190, hp: 0},
           ];
           sim.fireTower(tower, TowerDefenceDefinitions.towers.wide);
@@ -1024,17 +1024,18 @@ class SimulationTest(unittest.TestCase):
         })""")
         self.assertEqual(results[0]["hp"], [4, 4, 4, 4, 4, 5, 0])
         self.assertEqual(results[0]["shots"], [
-            {"x": 180, "damage": 1, "splash": False, "blast": 40},
-            {"x": 160, "damage": 1, "splash": False, "blast": 40},
+            {"x": 180, "damage": 1, "splash": False, "blast": 50},
+            {"x": 160, "damage": 1, "splash": False, "blast": 50},
             {"x": 140, "damage": 1, "splash": True, "blast": 0},
             {"x": 210, "damage": 1, "splash": True, "blast": 0},
-            {"x": 220, "damage": 1, "splash": True, "blast": 0},
+            {"x": 230, "damage": 1, "splash": True, "blast": 0},
         ])
-        self.assertEqual(results[1]["hp"], [4, 4, 4, 5, 5, 5, 0])
+        self.assertEqual(results[1]["hp"], [4, 4, 4, 4, 5, 5, 0])
         self.assertEqual(results[1]["shots"], [
-            {"x": 140, "damage": 1, "splash": False, "blast": 40},
-            {"x": 160, "damage": 1, "splash": False, "blast": 40},
+            {"x": 140, "damage": 1, "splash": False, "blast": 50},
+            {"x": 160, "damage": 1, "splash": False, "blast": 50},
             {"x": 180, "damage": 1, "splash": True, "blast": 0},
+            {"x": 210, "damage": 1, "splash": True, "blast": 0},
         ])
         for result in results:
             self.assertEqual([(event["name"], event["towerType"]) for event in result["events"]], [("towerFire", "wide")])
@@ -1104,8 +1105,8 @@ class SimulationTest(unittest.TestCase):
             {id: "low", distance: 170, hp: 10},
             {id: "high", distance: 210, hp: 3},
             {id: "outside-range", distance: 240, hp: 10},
-            {id: "boundary", distance: 250, hp: 10},
-            {id: "beyond", distance: 250.001, hp: 10},
+            {id: "boundary", distance: 260, hp: 10},
+            {id: "beyond", distance: 260.001, hp: 10},
             {id: "dead", distance: 230, hp: 0},
           ];
           sim.state.enemies = enemies;
@@ -1119,7 +1120,7 @@ class SimulationTest(unittest.TestCase):
             {"x": 210, "damage": 3, "splash": False},
             {"x": 170, "damage": 1, "splash": True},
             {"x": 240, "damage": 1, "splash": True},
-            {"x": 250, "damage": 1, "splash": True},
+            {"x": 260, "damage": 1, "splash": True},
         ])
         self.assertEqual(results[1]["hp"], [7, 2, 10, 10, 10, 0])
         self.assertEqual(results[1]["shots"], [

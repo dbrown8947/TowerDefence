@@ -1275,7 +1275,7 @@ class GameSmokeTest(unittest.TestCase):
                         board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator('[data-upgrade]').count(), 2)
                         self.assertIn("203 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
-                        self.assertIn("40 board units", page.locator('[data-upgrade="explosive"]').inner_text())
+                        self.assertIn("50 board units", page.locator('[data-upgrade="explosive"]').inner_text())
                         self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
                         page.evaluate("window.testSimulation.state.coins = 203")
                         page.wait_for_function(
@@ -1318,7 +1318,7 @@ class GameSmokeTest(unittest.TestCase):
                         board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator('[data-upgrade]').count(), 2)
                         self.assertIn("135 coins", page.locator(f'[data-upgrade="{branch}"]').inner_text())
-                        self.assertIn("40 board units", page.locator('[data-upgrade="shockwave"]').inner_text())
+                        self.assertIn("50 board units", page.locator('[data-upgrade="shockwave"]').inner_text())
                         self.assertTrue(page.locator(f'[data-upgrade="{branch}"]').is_disabled())
                         page.evaluate("window.testSimulation.state.coins = 135")
                         page.wait_for_function(
@@ -1332,7 +1332,7 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertEqual(page.locator('[data-priority="last"]').get_attribute("aria-pressed"), "true")
                         self.assertIn("Damage 6" if branch == "crusher" else "Damage 3",
                                       page.locator("#selected-stats").inner_text())
-                        self.assertIn("6 damage" if branch == "crusher" else "40 board units",
+                        self.assertIn("6 damage" if branch == "crusher" else "50 board units",
                                       page.locator("#selected-effect").inner_text())
                         self.assert_upgrade_locked(page, branch)
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 168 coins")

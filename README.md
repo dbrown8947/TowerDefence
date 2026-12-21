@@ -14,6 +14,8 @@ Starting at wave 10, a heavily armored goblin boss leads every fifth wave. It ha
 Brewers apply one refreshable burn per tower to each goblin, up to three sources.
 At the cap, a stronger new burn replaces a weakest one; equal or weaker burns do not.
 Burns already applied continue after their tower is sold.
+Shockwave, Explosive Furnace and Wildfire affect goblins within 50 board units;
+Explosive Furnace hits each goblin at most once per volley.
 
 ## Historical versions
 

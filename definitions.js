@@ -60,8 +60,8 @@
       },
       shockwave: {
         name: "Anvil Shockwave", price: upgradePrice("tall"),
-        splashDamage: 1, splashRadius: 40, color: "#83c6e5",
-        description: "Deals 3 damage to the target and 1 to other goblins within 40 board units.",
+        splashDamage: 1, splashRadius: 50, color: "#83c6e5",
+        description: "Deals 3 damage to the target and 1 to other goblins within 50 board units.",
       },
     },
     wide: {
@@ -71,8 +71,8 @@
       },
       explosive: {
         name: "Explosive Furnace", price: upgradePrice("wide"),
-        splashRadius: 40, color: "#f08c62",
-        description: "Fires at up to 2 goblins; each blast deals 1 damage within 40 board units. Each goblin is hit once per volley.",
+        splashRadius: 50, color: "#f08c62",
+        description: "Fires at up to 2 goblins; each blast deals 1 damage within 50 board units. Each goblin is hit once per volley.",
       },
     },
     ember: {
@@ -81,8 +81,8 @@
         description: "Hits deal 1 damage and burn the target for 2 damage per game second for 2 seconds.",
       },
       wildfire: {
-        name: "Wildfire Brewer", price: upgradePrice("ember"), burnRadius: 40, color: "#d8a2df",
-        description: "Hits deal 1 damage to the target and burn living goblins within 40 board units for 1 damage per game second for 2 seconds.",
+        name: "Wildfire Brewer", price: upgradePrice("ember"), burnRadius: 50, color: "#d8a2df",
+        description: "Hits deal 1 damage to the target and burn living goblins within 50 board units for 1 damage per game second for 2 seconds.",
       },
     },
   };
