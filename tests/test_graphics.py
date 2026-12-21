@@ -174,8 +174,8 @@ class GraphicsTest(unittest.TestCase):
         for x, y, radius, radius_y, rotation in result["marks"]:
             self.assertAlmostEqual(x, 400)
             self.assertGreater(y - 92, result["roadHalfWidth"])
-            self.assertAlmostEqual(radius, 0.675)
-            self.assertGreaterEqual(radius_y, 0.675 * 0.55)
+            self.assertAlmostEqual(radius, 0.675 * 1.2)
+            self.assertGreaterEqual(radius_y, 0.675 * 1.2 * 0.55)
             self.assertLessEqual(radius_y, radius)
         self.assertEqual(len({tuple(mark[3:5]) for mark in result["marks"]}), 3)
 

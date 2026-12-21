@@ -165,7 +165,7 @@
           const distance = 8 + Math.random() * 40;
           const particle = {
             x, y, dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance,
-            radius: 0.5 + Math.random() * 0.35,
+            radius: (0.5 + Math.random() * 0.35) * 1.2,
             aspect: 0.55 + visualRandom() * 0.45,
             rotation: angle + (visualRandom() - 0.5) * 1.2,
             color: i === 0 ? "rgba(151, 34, 30, .8)" : "rgba(108, 19, 20, .72)",
