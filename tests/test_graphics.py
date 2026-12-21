@@ -326,8 +326,12 @@ class GraphicsTest(unittest.TestCase):
             graphics.advanceAnimations(.01);
             const complete = draw(), stored = pools.toDataURL();
             const poolContext = pools.getContext('2d');
-            const outer = Array.from(poolContext.getImageData(2 * 284, 2 * 200, 1, 1).data);
-            const inner = Array.from(poolContext.getImageData(2 * 307, 2 * 203, 1, 1).data);
+            const poolPixels = poolContext.getImageData(2 * 270, 2 * 170, 120, 120).data;
+            let outer, inner;
+            for (let i = 0; i < poolPixels.length; i += 4) {
+              if (poolPixels[i + 3] === 230 && poolPixels[i] >= 89 && poolPixels[i] <= 93) outer = poolPixels[i];
+              if (poolPixels[i + 3] === 237 && poolPixels[i] >= 82 && poolPixels[i] <= 86) inner = poolPixels[i];
+            }
             graphics.clearCorpses();
             const afterWave = draw();
             const finishedCleared = afterWave.image === emptyScene && pools.toDataURL() === blankPools;
@@ -351,7 +355,7 @@ class GraphicsTest(unittest.TestCase):
         }""")
         sizes = result["sizes"]
         self.assertTrue(0 < sizes[0] < sizes[1] < sizes[2] <= sizes[3], sizes)
-        self.assertTrue(0 < result["outer"][0] - result["inner"][0] <= 10, result)
+        self.assertTrue(0 < result["outer"] - result["inner"] <= 10, result)
         self.assertTrue(all(result[key] for key in ("paused", "stillGrowing", "stored", "finishedCleared",
                                                    "growingVisible", "growingCleared", "bloodPreserved", "cleared")), result)
 
@@ -369,15 +373,21 @@ class GraphicsTest(unittest.TestCase):
             const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
               goblinPalette: definitions.goblinPalette, towerCards: []});
             const pools = created.find(c => c.dataset.layer === 'pools'), blank = pools.toDataURL();
+            const ctx = pools.getContext('2d'), scale = ctx.scale, scales = [];
+            ctx.scale = function(...args) { scales.push(args); return scale.apply(this, args); };
             graphics.observeDeaths([{x:300, y:200, distance:318, level:1, radius:12}]);
             for (let i = 0; i < 74; i++) graphics.advanceAnimations(1 / 60);
             const before = pools.toDataURL() === blank;
             graphics.advanceAnimations(1 / 60);
-            return {before, complete:pools.toDataURL() !== blank};
+            return {before, complete:pools.toDataURL() !== blank, scales};
           } finally { document.createElement = original; }
         }""")
         self.assertTrue(result["before"])
         self.assertTrue(result["complete"])
+        self.assertEqual(len(result["scales"]), 1)
+        x_scale, y_scale = result["scales"][0]
+        self.assertTrue(.41 <= abs(x_scale) <= .59)
+        self.assertTrue(.4 <= y_scale <= .6)
 
     def test_blood_variation_is_stable_and_does_not_consume_game_randomness(self):
         result = self.page.evaluate("""() => {

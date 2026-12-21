@@ -131,7 +131,7 @@
       }
 
       function drawBloodPool(context, pool, progress) {
-        const scale = (0.12 + 0.88 * progress) * pool.radius / 12;
+        const scale = (0.12 + 0.88 * progress) * pool.radius / 24;
         context.save();
         context.translate(pool.x + pool.offsetX, pool.y + pool.offsetY);
         context.rotate(pool.rotation);
