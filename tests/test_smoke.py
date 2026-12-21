@@ -1079,7 +1079,7 @@ class GameSmokeTest(unittest.TestCase):
                     return [r.enemyStatsForWave(1, 7), r.enemyStatsForWave(5, 1),
                             r.enemyStatsForWave(20, 1), r.enemyStatsForWave(21, 2)];
                 }""")
-                self.assertEqual([(s["level"], s["hp"]) for s in stats], [(1, 4), (4, 8), (11, 31), (11, 38)])
+                self.assertEqual([(s["level"], s["hp"]) for s in stats], [(1, 4), (4, 8), (11, 31), (11, 32)])
             finally:
                 browser.close()
 

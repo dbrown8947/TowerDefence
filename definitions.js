@@ -7,8 +7,7 @@
     midgameHpStartWave: 12,
     midgameHpEndWave: 20,
     midgameHpMultiplier: 1.05,
-    escalatingHpStartWave: 21,
-    escalatingHpMultiplier: 1.24,
+    maxWave: 100,
     enemySpeedIncreasePerLateWave: 0.015,
     enemySpawnIntervalDecreasePerLateWave: 0.01,
     minimumEnemySpawnInterval: 0.32,
@@ -189,16 +188,18 @@
       wave - balance.midgameHpStartWave + 1,
       balance.midgameHpEndWave - balance.midgameHpStartWave + 1,
     ));
-    const lateWaveCount = Math.max(0, wave - balance.escalatingHpStartWave + 1);
-    return Math.pow(balance.midgameHpMultiplier, midgameWaveCount) * Math.pow(balance.escalatingHpMultiplier, lateWaveCount);
+    return Math.pow(balance.midgameHpMultiplier, midgameWaveCount);
   }
   const enemyWaveMilestoneMultiplier = (wave) => 1 + 0.1 * Math.floor(wave / 5);
   function enemyStatsForWave(wave, spawnRemaining) {
-    const level = 1 + Math.floor((wave - 1) / 2) + (wave >= 3 && spawnRemaining % 4 === 1 ? 1 : 0);
+    const stronger = wave >= 3 && spawnRemaining % 4 === 1;
+    const level = 1 + Math.floor((wave - 1) / 2) + (stronger ? 1 : 0);
     const lateWaveCount = Math.max(0, wave - 20);
     return {
       level,
-      hp: Math.ceil((level + 3) * enemyHpMultiplierForWave(wave) * enemyWaveMilestoneMultiplier(wave)),
+      hp: wave <= 20
+        ? Math.ceil((level + 3) * enemyHpMultiplierForWave(wave) * enemyWaveMilestoneMultiplier(wave))
+        : Math.round(29 + (wave - 20) * 221 / 80) + (stronger ? 2 : 0),
       speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * balance.enemySpeedIncreasePerLateWave),
     };
   }

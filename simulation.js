@@ -78,7 +78,7 @@
 
     startWave() {
       const game = this.state;
-      if (game.gameState !== "ready" && game.gameState !== "between") return;
+      if ((game.gameState !== "ready" && game.gameState !== "between") || game.wave >= balance.maxWave) return;
       game.wave += 1;
       game.spawnRemaining = enemyCountForWave(game.wave);
       game.spawnTimer = balance.initialEnemySpawnDelay;
@@ -126,7 +126,7 @@
 
     addTower(x, y, type) {
       const game = this.state;
-      if (game.gameState === "over") return null;
+      if (game.gameState === "over" || game.gameState === "complete") return null;
       const definition = towers[type];
       const error = this.placementError(x, y, type);
       if (error) {
@@ -143,7 +143,7 @@
     sellTower(tower) {
       const game = this.state;
       const index = game.towers.indexOf(tower);
-      if (game.gameState === "over" || index < 0) return false;
+      if (game.gameState === "over" || game.gameState === "complete" || index < 0) return false;
       const refund = Math.floor(tower.spent * 0.75);
       game.towers.splice(index, 1);
       game.coins += refund;
@@ -155,7 +155,7 @@
       const game = this.state;
       const options = towerUpgrades[tower.type];
       const upgrade = options && Object.hasOwn(options, branch) ? options[branch] : null;
-      if (game.gameState === "over" || !game.towers.includes(tower) ||
+      if (game.gameState === "over" || game.gameState === "complete" || !game.towers.includes(tower) ||
           !upgrade || tower.upgrade) {
         game.message = "That upgrade is not available.";
         return false;
@@ -172,7 +172,7 @@
     }
 
     setTargetPriority(tower, priority) {
-      if (this.state.gameState === "over" || !this.state.towers.includes(tower) ||
+      if (this.state.gameState === "over" || this.state.gameState === "complete" || !this.state.towers.includes(tower) ||
           !["first", "last"].includes(priority)) return false;
       tower.targetPriority = priority;
       return true;
@@ -397,9 +397,11 @@
       } else {
         if (escaped) this.events.push({ name: "goblinEscape" });
         if (game.spawnRemaining === 0 && game.enemies.length === 0) {
-          game.gameState = "between";
+          game.gameState = game.wave >= balance.maxWave ? "complete" : "between";
           const milestone = game.wave % 5 === 0;
-          game.message = milestone
+          game.message = game.gameState === "complete"
+            ? `All ${balance.maxWave} waves cleared!`
+            : milestone
             ? `Congratulations! Wave ${game.wave} cleared!`
             : `Wave ${game.wave} cleared! Take a breath, then start wave ${game.wave + 1}.`;
           this.events.push({ name: "waveEnd" });

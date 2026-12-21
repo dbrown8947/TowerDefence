@@ -64,7 +64,7 @@
   const {
     balance: {
       startingCoins, startingLives, initialEnemySpawnDelay, baseAttackInterval,
-      simulationStep,
+      simulationStep, maxWave,
     },
     towers, towerUpgrades, maps, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
     enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
@@ -150,6 +150,7 @@
   sceneHorn.src = "audio/cutscenes/hunting-horn-benboncan.ogg";
   let hornReady = Promise.resolve();
   let finalVictorySeen = false;
+  let finalRunVictorySeen = false;
   let defeatSeen = false;
 
   function setOpeningPending(pending) {
@@ -379,6 +380,7 @@
     lastAnnouncedState = null;
     lastMessage = null;
     finalVictorySeen = false;
+    finalRunVictorySeen = false;
     defeatSeen = false;
     setOpeningPending(showOpening || awaitingStart);
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
@@ -469,7 +471,7 @@
   }
 
   function getPlacementPreview() {
-    if (!pointer || !selectedTower || game.gameState === "over" || towerAt(pointer)) return null;
+    if (!pointer || !selectedTower || gameEnded() || towerAt(pointer)) return null;
     const { x, y } = pointer;
     return {
       x,
@@ -534,6 +536,8 @@
         } else {
           showAnnouncement(game.wave % 5 === 0 ? `${game.wave} Waves Cleared!` : "Wave Cleared");
         }
+      } else if (game.gameState === "complete") {
+        showAnnouncement("All waves cleared!");
       } else if (game.gameState === "over") {
         showAnnouncement("Game Over");
       }
@@ -573,6 +577,7 @@
       selectedFlavor.textContent = definition.flavor;
       selectedInstruction.textContent = preview
         ? game.gameState === "over" ? "The game is over; reset to place defences."
+          : game.gameState === "complete" ? "All waves are cleared; reset to place defences."
           : game.coins < definition.price
             ? `Build cost ${definition.price} coins · Need ${definition.price - game.coins} more coins.`
             : `Build cost ${definition.price} coins · Click the field to place.`
@@ -605,9 +610,9 @@
         const chosen = button.dataset.upgrade === branch;
         const price = options[button.dataset.upgrade].price;
         button.setAttribute("aria-pressed", String(chosen));
-        button.disabled = preview || hasUpgrade || game.gameState === "over" || game.coins < price;
+        button.disabled = preview || hasUpgrade || gameEnded() || game.coins < price;
         button.querySelector(".upgrade-action").textContent = preview ? "Preview" : chosen ? "Selected"
-          : hasUpgrade || game.gameState === "over" ? "Unavailable"
+          : hasUpgrade || gameEnded() ? "Unavailable"
             : game.coins < price ? `Need ${price - game.coins} coins` : "Upgrade";
       });
       targetControl.hidden = preview;
@@ -616,10 +621,10 @@
         const selected = button.dataset.priority === (selectedPlacedTower?.targetPriority ?? "first");
         button.classList.toggle("selected", selected);
         button.setAttribute("aria-pressed", String(selected));
-        button.disabled = preview || game.gameState === "over";
+        button.disabled = preview || gameEnded();
       });
       if (selectedPlacedTower) sellButton.textContent = `Sell for ${Math.floor(selectedPlacedTower.spent * 0.75)} coins`;
-      sellButton.disabled = preview || game.gameState === "over";
+      sellButton.disabled = preview || gameEnded();
     }
 
     if (game.gameState === "ready") {
@@ -639,6 +644,13 @@
         : "Your defences held. Upgrade or add towers before the next wave.";
       waveButton.textContent = `Start wave ${game.wave + 1}`;
       waveButton.disabled = false;
+    } else if (game.gameState === "complete") {
+      waveTitle.textContent = "All waves cleared";
+      waveCopy.textContent = mapIndex + 1 < maps.length
+        ? `Wave ${maxWave} cleared. Move on to the next map or reset to play again.`
+        : `Wave ${maxWave} cleared. The campaign is complete.`;
+      waveButton.textContent = "Defence complete";
+      waveButton.disabled = true;
     } else {
       waveTitle.textContent = "Game over";
       waveCopy.textContent = `${game.kills} enemies defeated. Rebuild and try again.`;
@@ -650,9 +662,9 @@
       defeatSeen = true;
       playSimulationEvents();
       showScene("defeat");
-    } else if (!activeScene && !openingPending && mapIndex === 2 && game.gameState === "between"
-               && game.wave === 20 && !finalVictorySeen) {
-      finalVictorySeen = true;
+    } else if (!activeScene && !openingPending && finalVictoryPending()) {
+      if (game.gameState === "complete") finalRunVictorySeen = true;
+      else finalVictorySeen = true;
       playSimulationEvents();
       showScene("victory");
     }
@@ -670,7 +682,7 @@
       playSimulationEvents();
       simulationAccumulator -= simulationStep;
       if ((game.gameState === "over" && !defeatSeen) ||
-          (mapIndex === 2 && game.gameState === "between" && game.wave === 20 && !finalVictorySeen)) {
+          finalVictoryPending()) {
         break;
       }
     }
@@ -717,8 +729,18 @@
     updateInterface();
   });
   function canMoveOn() {
-    return (game.gameState === "between" && game.wave >= 20) ||
+    return game.gameState === "complete" || (game.gameState === "between" && game.wave >= 20) ||
       (game.gameState === "over" && game.wave > 20);
+  }
+
+  function gameEnded() {
+    return game.gameState === "over" || game.gameState === "complete";
+  }
+
+  function finalVictoryPending() {
+    return mapIndex === maps.length - 1 &&
+      ((game.gameState === "between" && game.wave === 20 && !finalVictorySeen) ||
+       (game.gameState === "complete" && !finalRunVictorySeen));
   }
 
   moveOnButton.addEventListener("click", (event) => {

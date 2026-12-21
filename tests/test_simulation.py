@@ -32,6 +32,64 @@ class SimulationTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_wave_health_curve_preserves_early_waves_and_hits_approved_milestones(self):
+        result = self.page.evaluate("""() => {
+          const rules = TowerDefenceDefinitions;
+          const stats = wave => [rules.enemyStatsForWave(wave, 2).hp,
+                                 rules.enemyStatsForWave(wave, 1).hp];
+          return {
+            early: Array.from({length: 20}, (_, i) => stats(i + 1)),
+            later: Array.from({length: 80}, (_, i) => stats(i + 21)),
+            unchanged: [20, 21, 30, 50, 100].map(wave => [
+              rules.enemyStatsForWave(wave, 2).speed,
+              rules.enemyStatsForWave(wave, 1).speed,
+              rules.enemySpawnIntervalForWave(wave),
+              rules.enemyCountForWave(wave),
+            ]),
+          };
+        }""")
+        self.assertEqual(result["early"], [
+            [4, 4], [4, 4], [5, 6], [5, 6], [7, 8], [7, 8], [8, 9], [8, 9],
+            [9, 10], [10, 11], [11, 12], [12, 13], [14, 15], [14, 16],
+            [18, 19], [19, 20], [21, 23], [22, 24], [25, 27], [29, 31],
+        ])
+        for wave, hp in ((30, 57), (40, 84), (50, 112), (60, 140),
+                         (70, 167), (80, 195), (90, 222), (100, 250)):
+            self.assertEqual(result["later"][wave - 21], [hp, hp + 2])
+        self.assertTrue(all(b[0] > a[0] and b[1] > a[1]
+                            for a, b in zip([result["early"][-1], *result["later"]],
+                                            result["later"])))
+        for actual, expected in zip(result["unchanged"], [
+            [159.85, 162.15, 0.46, 45], [169.25125, 171.58575, 0.45, 47],
+            [249.9525, 252.5975, 0.36, 65], [481.9075, 485.2425, 0.32, 105],
+            [1363.67, 1368.73, 0.32, 205],
+        ]):
+            for value, baseline in zip(actual, expected):
+                self.assertAlmostEqual(value, baseline)
+
+    def test_wave_one_hundred_completes_run_without_starting_another(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(160, 200, "small");
+          Object.assign(sim.state, {wave: 99, gameState: "between"});
+          sim.startWave();
+          const started = [sim.state.wave, sim.state.gameState, sim.state.spawnRemaining];
+          sim.state.spawnRemaining = 0;
+          sim.update(1 / 60);
+          const completed = [sim.state.wave, sim.state.gameState, sim.state.message];
+          sim.startWave();
+          const actions = [sim.addTower(200, 200, "small"), sim.sellTower(tower),
+            sim.upgradeTower(tower, "captain"), sim.setTargetPriority(tower, "last")];
+          return {started, completed, wave: sim.state.wave, state: sim.state.gameState, actions,
+                  events: sim.drainEvents().map(event => event.name)};
+        }""")
+        self.assertEqual(result["started"], [100, "playing", 205])
+        self.assertEqual(result["completed"], [100, "complete", "All 100 waves cleared!"])
+        self.assertEqual((result["wave"], result["state"]), (100, "complete"))
+        self.assertEqual(result["actions"], [None, False, False, False])
+        self.assertEqual(result["events"].count("waveEnd"), 1)
+
     def test_ember_burn_tick_boundaries_refresh_and_expiration(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();

@@ -177,6 +177,42 @@ class CutsceneTest(unittest.TestCase):
                 self.assertEqual(page.locator("body").get_attribute("data-map"), str(int(initial_map) + 1))
                 page.close()
 
+    def test_wave_one_hundred_ends_each_map_and_final_map_shows_victory(self):
+        page = self.open_game((ROOT / "index.html").as_uri() + "?map=2")
+
+        def finish_last_wave():
+            page.evaluate("""() => {
+              const sim = window.testSimulation;
+              Object.assign(sim.state, {wave: 99, gameState: 'between', enemies: []});
+              sim.startWave();
+              Object.assign(sim.state, {spawnRemaining: 0, enemies: []});
+              sim.update(1 / 60);
+            }""")
+            page.wait_for_function("document.querySelector('#wave-title').textContent === 'All waves cleared'")
+            self.assertEqual(page.evaluate("window.testSimulation.state.wave"), 100)
+            self.assertTrue(page.locator("#wave-button").is_disabled())
+            page.evaluate("window.testSimulation.startWave()")
+            self.assertEqual(page.evaluate("window.testSimulation.state.wave"), 100)
+
+        finish_last_wave()
+        self.assertTrue(page.locator(".move-on-button").is_enabled())
+        self.assertFalse(page.locator(".move-on-button").evaluate(
+            "el => el.classList.contains('ready-to-advance')"))
+        page.locator(".move-on-button").click()
+        page.locator("#cutscene-skip").click()
+        page.locator("#cutscene-stay").click()
+        self.assertEqual(page.evaluate("window.testSimulation.state.gameState"), "complete")
+        page.locator(".move-on-button").click()
+        self.skip_progression(page)
+        self.assertIn("MAP 3", page.locator("#map-name").inner_text())
+        finish_last_wave()
+        self.scene(page, "victory")
+        self.assertTrue(page.locator("#cutscene-choices").is_hidden())
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(page.locator(".move-on-button").is_disabled())
+        self.assertIn("campaign is complete", page.locator("#wave-copy").inner_text())
+        self.assertFalse(page.locator("#cutscene").evaluate("el => el.open"))
+
     def screenshot(self, page, name):
         directory = os.environ.get("CUTSCENE_SCREENSHOTS")
         if directory:
