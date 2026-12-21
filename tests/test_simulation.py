@@ -1333,6 +1333,8 @@ class SimulationTest(unittest.TestCase):
             const count = sim.state.spawnRemaining;
             sim.startWave();
             sim.state.spawnRemaining = 0;
+            sim.spawnEnemy(true);
+            sim.state.enemies[0].hp = 0;
             sim.update(1 / 60);
             sim.update(1 / 60);
             return {count, state: sim.state, events: sim.drainEvents()};
@@ -1341,7 +1343,8 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["state"]["gameState"], "between")
         self.assertIn("Congratulations", result["state"]["message"])
         self.assertEqual(result["events"], [
-            {"name": "waveStart"}, {"name": "waveEnd"}, {"name": "milestone", "delay": 0.24},
+            {"name": "waveStart"}, {"name": "goblinSpawn"}, {"name": "waveEnd"},
+            {"name": "milestone", "delay": 0.24},
         ])
 
     def test_leak_causes_game_over_and_reset_restores_state(self):
