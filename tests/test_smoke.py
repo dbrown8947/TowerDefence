@@ -57,6 +57,8 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertEqual(page.evaluate("testSimulation.state.projectiles.length"), 0)
                 page.locator('[data-priority="first"]').click()
                 self.assertEqual(page.evaluate("feedbackScene.targetFeedback.distance"), 220)
+                page.evaluate("testSimulation.state.enemies[1].hp = 0")
+                page.wait_for_function("!feedbackScene.targetFeedback")
                 page.evaluate("testSimulation.state.enemies = []")
                 page.locator('[data-priority="last"]').click()
                 self.assertIsNone(page.evaluate("feedbackScene.targetFeedback"))

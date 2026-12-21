@@ -432,6 +432,7 @@
   function setSelectedTower(type) {
     selectedTower = type;
     selectedPlacedTower = null;
+    targetFeedback = null;
     towerCards.forEach((card) => {
       const selected = card.dataset.tower === type;
       card.classList.toggle("selected", selected);
