@@ -96,7 +96,9 @@
       game.bossPending = isBossWave(game.wave);
       game.spawnTimer = balance.initialEnemySpawnDelay;
       game.gameState = "playing";
-      game.message = `Wave ${game.wave} incoming — keep the trail clear!`;
+      game.message = game.bossPending
+        ? `Wave ${game.wave} incoming — a goblin boss leads the attack!`
+        : `Wave ${game.wave} incoming — keep the trail clear!`;
       this.events.push({ name: "waveStart" });
     }
 

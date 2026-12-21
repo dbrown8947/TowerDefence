@@ -82,7 +82,7 @@
       simulationStep, maxWave,
     },
     towers, towerUpgrades, maps, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
-    enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
+    enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel, isBossWave,
   } = window.TowerDefenceDefinitions;
   // Temporary Map 2 review shortcut; normal play starts on Map 1.
   let mapIndex = new URLSearchParams(window.location.search).get("map") === "2" ? 1 : 0;
@@ -671,7 +671,7 @@
             showScene("opening");
           } : null);
       } else if (game.gameState === "playing") {
-        showAnnouncement(`Wave ${game.wave}`);
+        showAnnouncement(`Wave ${game.wave}`, isBossWave(game.wave) ? "Goblin boss incoming!" : "");
       } else if (game.gameState === "between") {
         if (game.wave === 20) {
           showAnnouncement("Level Cleared!", "Continue or move on!");
@@ -789,7 +789,7 @@
       waveButton.disabled = false;
     } else if (game.gameState === "playing") {
       waveTitle.textContent = `Wave ${game.wave} underway`;
-      waveCopy.textContent = `${game.enemies.length + game.spawnRemaining} enemies left in this wave.`;
+      waveCopy.textContent = `${game.enemies.length + game.spawnRemaining + (game.bossPending ? 1 : 0)} enemies left in this wave.`;
       waveButton.textContent = "Wave in progress";
       waveButton.disabled = true;
     } else if (game.gameState === "between") {

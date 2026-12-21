@@ -142,6 +142,18 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual(result, [["playing", True], False, 0])
 
+    def test_boss_wave_announces_the_incoming_boss(self):
+        messages = self.page.evaluate("""() => [9, 10, 11, 15].map(wave => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave:wave-1, gameState:'between'});
+          sim.startWave();
+          return sim.state.message;
+        })""")
+        self.assertNotIn("boss", messages[0])
+        self.assertIn("boss", messages[1])
+        self.assertNotIn("boss", messages[2])
+        self.assertIn("boss", messages[3])
+
     def test_boss_death_snapshot_and_reward_are_recorded_once(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();
