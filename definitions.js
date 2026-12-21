@@ -20,12 +20,17 @@
     towerFootprintRadius: 10,
   };
   const towers = {
-    small: { name: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
-    fast: { name: "Gearshot", price: 75, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef" },
-    tall: { name: "Anvil Spire", price: 90, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788" },
-    wide: { name: "Twin-Furnace", price: 135, damage: 1, targets: 2, speed: 2, range: 137, color: "#84d9d2" },
+    small: { name: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd",
+      flavor: "A steady eye on the road and a bolt for every trespasser." },
+    fast: { name: "Gearshot", price: 75, damage: 1, targets: 1, speed: 3, range: 129, color: "#91cdef",
+      flavor: "A tireless contraption that keeps the bolts flying." },
+    tall: { name: "Anvil Spire", price: 90, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788",
+      flavor: "A heavy hammer for foes that refuse to fall." },
+    wide: { name: "Twin-Furnace", price: 135, damage: 1, targets: 2, speed: 2, range: 137, color: "#84d9d2",
+      flavor: "Twin furnaces share their heat with more than one foe." },
     ember: { name: "Ember Brewer", price: 110, damage: 1, targets: 1, speed: 1, range: 129, color: "#f5a45f",
-      burnDamage: 1, burnDuration: 2, description: "Hits burn for 1 damage per game second for 2 game seconds." },
+      burnDamage: 1, burnDuration: 2, description: "Hits burn for 1 damage per game second for 2 game seconds.",
+      flavor: "A travelling brewer serving sparks and slow-burning trouble." },
   };
   const upgradePrice = (type) => Math.ceil(towers[type].price * 1.5);
   const towerUpgrades = {

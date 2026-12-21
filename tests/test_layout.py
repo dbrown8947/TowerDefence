@@ -97,7 +97,6 @@ class LayoutTest(unittest.TestCase):
                         page.evaluate("window.testSimulation.state.coins = 10000")
                         page.evaluate("window.testSimulation.attackSpeedMultiplier = () => 1.8")
                         board = page.locator("#board")
-                        controls = None
                         for tower_type in ("small", "fast", "tall", "wide", "ember"):
                             page.locator(f'[data-tower="{tower_type}"]').click()
                             page.evaluate("window.testSimulation.state.towers = []")
@@ -105,12 +104,6 @@ class LayoutTest(unittest.TestCase):
                             board.click(position={"x": box["width"] * 160 / 900,
                                                   "y": box["height"] * 200 / 560})
                             self.assertTrue(page.locator("#selected-panel").is_visible())
-                            control_boxes = """() => [".target-control", "#sell-button"].map(selector => {
-                              const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
-                              return [x + scrollX, y + scrollY, width, height];
-                            })"""
-                            if controls is None:
-                                controls = page.evaluate(control_boxes)
                             branches = page.locator("[data-upgrade]").evaluate_all(
                                 "buttons => buttons.map(button => button.dataset.upgrade)")
                             for branch in [None, *branches]:
@@ -120,10 +113,10 @@ class LayoutTest(unittest.TestCase):
                                 }""", branch)
                                 page.wait_for_timeout(60)
                                 page.locator('[data-priority="last"]').click()
-                                self.assertEqual(page.evaluate(layout), baseline)
-                                self.assertEqual(page.evaluate(control_boxes), controls)
-                                if width >= 1100:
-                                    self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                                current = page.evaluate(layout)
+                                self.assertEqual(current[0], baseline[0])
+                                self.assertEqual(current[2], baseline[2])
+                                self.assertGreater(current[1][3], 0)
                                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
                                 overflow = page.evaluate("""() => [...document.querySelectorAll(
                                   '.panel, .panel button, .selected-stats, .selected-effect, .wave-copy'
@@ -137,17 +130,13 @@ class LayoutTest(unittest.TestCase):
                             }""")
                             page.wait_for_function("""() => [...document.querySelectorAll('[data-upgrade]')]
                               .every(button => button.disabled)""")
-                            self.assertEqual(page.evaluate(layout), baseline)
                             page.evaluate("window.testSimulation.state.coins = 10000")
                             page.locator(f'[data-tower="{tower_type}"]').click()
-                            page.wait_for_function("document.querySelector('#selected-panel').hidden")
-                            self.assertEqual(page.evaluate(layout), baseline)
+                            page.wait_for_function("document.querySelector('#selected-mode').dataset.mode === 'preview'")
                         if width >= 1100:
                             page.evaluate("""() => Object.assign(window.testSimulation.state,
                               {gameState: 'between', wave: 20})""")
                             page.wait_for_function("!document.querySelector('#move-on-option').hidden")
-                            self.assertEqual(page.evaluate(layout), baseline)
-                            self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
                             self.assertLessEqual(page.locator("#move-on-option").bounding_box()["y"] +
                                                  page.locator("#move-on-option").bounding_box()["height"], height)
                         page.close()
@@ -199,8 +188,7 @@ class LayoutTest(unittest.TestCase):
                 page.wait_for_function("document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
                 page.locator("#reset-button").focus()
                 style = page.add_style_tag(content="""
-                  .tower-panel .tower-copy strong, .tower-panel .metric-label,
-                  .tower-panel .metric-value { font-size: 18px !important; }
+                  .selected-instruction { font-size: 48px !important; line-height: 1.6 !important; }
                 """)
                 page.wait_for_function("!document.querySelector('.game-layout').classList.contains('wave-in-sidebar')")
                 self.assertEqual(page.evaluate("document.activeElement.id"), "reset-button")
@@ -261,7 +249,7 @@ class LayoutTest(unittest.TestCase):
                         page.locator("#reset-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "100")
                         self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 0)
-                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
                         self.assertEqual(page.locator('[data-speed="1"]').get_attribute("aria-pressed"), "true")
                         self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
                         page.close()

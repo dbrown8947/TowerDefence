@@ -3,6 +3,48 @@
 (() => {
   const maxBackingScale = 2;
   const resolutionSteps = 4;
+  const portraitCache = new Map();
+
+  function drawTowerPortrait(canvas, type, upgrade = null) {
+    const key = `${type}:${upgrade ?? "base"}`;
+    let portrait = portraitCache.get(key);
+    if (!portrait) {
+      const source = document.createElement("canvas");
+      source.width = source.height = 288;
+      const ctx = source.getContext("2d");
+      if (!ctx) throw new Error(`Could not create portrait for ${type}.`);
+      ctx.setTransform(3, 0, 0, 3, 144, 144);
+      const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
+      drawTowerShadow(0, 0, type === "wide" ? 14 : type === "tall" ? 11 : 12);
+      drawTowerArt(type, { type, x: 0, y: 0, upgrade }, { angles: [0], facing: 0, recoil: 0, idle: 0 });
+      const pixels = ctx.getImageData(0, 0, 288, 288).data;
+      let minX = 288, minY = 288, maxX = -1, maxY = -1;
+      for (let y = 0; y < 288; y += 1) {
+        for (let x = 0; x < 288; x += 1) {
+          if (pixels[(y * 288 + x) * 4 + 3] <= 16) continue;
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+        }
+      }
+      if (maxX < minX || maxY < minY || minX === 0 || minY === 0 || maxX === 287 || maxY === 287) {
+        throw new Error(`Could not frame portrait for ${type}.`);
+      }
+      const size = Math.max(maxX - minX + 1, maxY - minY + 1) * 1.24;
+      portrait = document.createElement("canvas");
+      portrait.width = portrait.height = 192;
+      const portraitContext = portrait.getContext("2d");
+      if (!portraitContext) throw new Error(`Could not create portrait for ${type}.`);
+      portraitContext.drawImage(source, (minX + maxX + 1 - size) / 2, (minY + maxY + 1 - size) / 2,
+        size, size, 0, 0, 192, 192);
+      portraitCache.set(key, portrait);
+    }
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error(`Could not draw portrait for ${type}.`);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(portrait, 0, 0, canvas.width, canvas.height);
+  }
 
   class TowerDefenceGraphics {
     constructor({ canvas, path, roadWidth, roadInnerWidth, terrain, lavaPools, towers, towerCards, goblinPalette }) {
@@ -120,18 +162,13 @@
         ctx.restore();
       }
 
+      this.drawTowerPortrait = drawTowerPortrait;
+
       function drawTowerIcons() {
         towerCards.forEach((card) => {
           const icon = card.querySelector("[data-tower-icon]");
           if (!icon) throw new Error(`Missing tower portrait for ${card.dataset.tower}.`);
-          const iconContext = icon.getContext("2d");
-          if (!iconContext) throw new Error(`Could not create tower portrait for ${card.dataset.tower}.`);
-          iconContext.clearRect(0, 0, icon.width, icon.height);
-          iconContext.imageSmoothingEnabled = false;
-          const { drawTowerShadow, drawTowerArt } = createTowerGraphics(iconContext);
-          const tower = { x: 20, y: 20 };
-          drawTowerShadow(20, 20, card.dataset.tower === "wide" ? 14 : card.dataset.tower === "tall" ? 11 : 12);
-          drawTowerArt(card.dataset.tower, tower, { angles: [0], recoil: 0, idle: 0 });
+          drawTowerPortrait(icon, card.dataset.tower);
         });
       }
 

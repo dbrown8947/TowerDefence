@@ -59,6 +59,31 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_details_portraits_include_each_upgrade_without_cropping(self):
+        portraits = self.page.evaluate("""() => {
+          const result = {};
+          for (const [type, upgrades] of Object.entries(TowerDefenceDefinitions.towerUpgrades)) {
+            result[type] = [null, ...Object.keys(upgrades)].map(upgrade => {
+              const canvas = document.createElement('canvas');
+              canvas.width = canvas.height = 192;
+              testGraphics.drawTowerPortrait(canvas, type, upgrade);
+              const pixels = canvas.getContext('2d').getImageData(0, 0, 192, 192).data;
+              let cropped = false, opaque = 0;
+              for (let y = 0; y < 192; y++) for (let x = 0; x < 192; x++) {
+                const alpha = pixels[(y * 192 + x) * 4 + 3];
+                if (alpha > 16) opaque++;
+                if (alpha && (x === 0 || y === 0 || x === 191 || y === 191)) cropped = true;
+              }
+              return {image: canvas.toDataURL(), cropped, opaque};
+            });
+          }
+          return result;
+        }""")
+        for tower_type, variants in portraits.items():
+            with self.subTest(tower_type=tower_type):
+                self.assertEqual(len({variant["image"] for variant in variants}), 3)
+                self.assertTrue(all(not variant["cropped"] and variant["opaque"] > 1000 for variant in variants))
+
     def test_only_selected_attack_range_and_captain_buff_aura_are_rendered(self):
         result = self.page.evaluate("""() => {
           const ctx = graphicsContext;

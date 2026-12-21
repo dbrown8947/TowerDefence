@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101a22">
     <title>Tower Defence</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="ironroot.css">
-    <script src="definitions.js?v=uniform-spacing" defer></script>
+    <link rel="stylesheet" href="style.css?v=defence-details">
+    <link rel="stylesheet" href="ironroot.css?v=defence-details">
+    <script src="definitions.js?v=defence-details" defer></script>
     <script src="simulation.js?v=uniform-spacing" defer></script>
     <script src="graphics-cinderforge.js" defer></script>
     <script src="graphics-map.js" defer></script>
@@ -17,12 +17,12 @@
     <script src="graphics-towers.js" defer></script>
     <script src="graphics-goblins.js" defer></script>
     <script src="graphics-projectiles.js" defer></script>
-    <script src="graphics.js?v=close-placement" defer></script>
+    <script src="graphics.js?v=defence-details" defer></script>
     <script src="audio.js?v=music-controls-2" defer></script>
     <script src="cutscenes.js" defer></script>
     <script src="cutscene-art.js" defer></script>
     <script src="cutscene-voices.js" defer></script>
-    <script src="game.js?v=uniform-spacing" defer></script>
+    <script src="game.js?v=defence-details" defer></script>
   </head>
   <body>
     <main class="game-shell">
@@ -70,8 +70,8 @@
             <div class="tower-list" role="group" aria-label="Choose a tower"></div>
             <template id="tower-card-template">
               <button class="tower-card" type="button" aria-pressed="false">
-                <canvas class="tower-icon" width="40" height="40" aria-hidden="true"></canvas>
-                <span class="tower-copy">
+                <canvas class="tower-icon" width="96" height="96" aria-hidden="true"></canvas>
+                <span class="tower-copy screen-reader-only">
                   <strong class="tower-name"></strong>
                   <span class="tower-metrics">
                     <span><span class="metric-label">Damage</span><strong class="metric-value" data-stat="damage"></strong></span>
@@ -88,17 +88,27 @@
 
           <div class="selected-slot">
             <section class="panel selected-empty" id="selected-empty">
-              <p class="eyebrow">Selected defence</p>
+              <p class="eyebrow">Defence details</p>
               <h2>No defence selected</h2>
-              <p>Select a placed defence to inspect, upgrade or sell it.</p>
+              <p>Choose a defence to preview it, or select a placed defence to inspect it.</p>
             </section>
             <section class="panel selected-panel" id="selected-panel" aria-labelledby="selected-title" hidden>
               <div class="panel-heading">
                 <div>
-                  <p class="eyebrow">Selected defence</p>
-                  <h2 id="selected-title"></h2>
+                  <p class="eyebrow">Defence details</p>
+                  <h2>Your selection</h2>
+                </div>
+                <span class="build-hint" id="selected-mode-hint"></span>
+              </div>
+              <div class="selected-identity">
+                <canvas class="selected-portrait" id="selected-portrait" width="192" height="192" aria-hidden="true"></canvas>
+                <div>
+                  <span class="selected-mode" id="selected-mode"></span>
+                  <h3 id="selected-title"></h3>
+                  <p class="selected-flavor" id="selected-flavor"></p>
                 </div>
               </div>
+              <p class="selected-instruction" id="selected-instruction"></p>
               <p class="selected-stats" id="selected-stats"></p>
               <p class="selected-effect" id="selected-effect"></p>
               <div class="target-control">

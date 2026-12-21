@@ -532,7 +532,7 @@ class MapsTest(unittest.TestCase):
                     }"""), ["ready", 0, 0, 0, 1, None,
                             page.evaluate("window.testSimulation.totalPathLength")])
                     self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
-                    self.assertTrue(page.locator("#selected-panel").is_hidden())
+                    self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
                     self.assertTrue(page.locator("#move-on-option").is_hidden())
                     self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "true")
                     self.assertEqual(board.evaluate("e => [e.width, e.height]"),
@@ -629,7 +629,7 @@ class MapsTest(unittest.TestCase):
                         window.testScene.selectedTower, window.TowerDefenceRules.pathLength];
                     }"""), ["ready", 0, 100, 20, 1, 0, 0, 0, None, 1378])
                     self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
-                    self.assertTrue(page.locator("#selected-panel").is_hidden())
+                    self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
                     self.assertTrue(page.locator("#move-on-option").is_hidden())
                     self.assertEqual(board.evaluate("e => [e.width, e.height]"),
                                      [1125, 700] if width == 390 else [900, 560])

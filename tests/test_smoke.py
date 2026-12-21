@@ -21,6 +21,60 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_shared_details_preview_and_placed_state(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width in (1440, 390):
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width": width, "height": 900})
+                        page.add_init_script(CAPTURE_SIMULATION)
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#start-game").click()
+                        page.locator("#cutscene-skip").click()
+                        page.evaluate("testSimulation.state.coins = 0")
+                        for tower_type in ("small", "fast", "tall", "ember", "wide"):
+                            page.locator(f'[data-tower="{tower_type}"]').click()
+                            definition = page.evaluate("type => TowerDefenceDefinitions.towers[type]", tower_type)
+                            self.assertEqual(page.locator("#selected-title").inner_text(), definition["name"])
+                            self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
+                            self.assertEqual(page.locator("#selected-flavor").text_content(), definition["flavor"])
+                            self.assertIn(f'Need {definition["price"]} more coins', page.locator("#selected-instruction").inner_text())
+                            self.assertIn(f'Damage {definition["damage"]}', page.locator("#selected-stats").inner_text())
+                            self.assertEqual(page.locator("#upgrade-options [data-upgrade]").count(), 2)
+                            self.assertEqual(page.locator("#upgrade-options [data-upgrade]:disabled").count(), 2)
+                            self.assertEqual(page.locator(".upgrade-action").all_text_contents(), ["Preview", "Preview"])
+                            self.assertTrue(page.locator(".target-control").is_hidden())
+                            self.assertTrue(page.locator("#sell-button").is_hidden())
+                        page.evaluate("testSimulation.state.coins = 1000")
+                        page.locator('[data-tower="small"]').click()
+                        preview_portrait = page.locator("#selected-portrait").evaluate("canvas => canvas.toDataURL()")
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 100 / 900, "y": box["height"] * 200 / 560})
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
+                        self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "false")
+                        self.assertTrue(page.locator('[data-upgrade="captain"]').is_enabled())
+                        page.evaluate("""() => testSimulation.state.towers.push({
+                          type:'small', upgrade:'captain', x:120, y:200, spent:75, cooldown:1
+                        })""")
+                        page.wait_for_function("document.querySelector('#selected-stats').textContent.includes('Speed 1.2')")
+                        self.assertIn("Attack speed bonus: +20%", page.locator("#selected-effect").inner_text())
+                        page.evaluate("testSimulation.state.coins = 0")
+                        page.wait_for_function("document.querySelector('[data-upgrade=\"captain\"]').disabled")
+                        self.assertEqual(page.locator('[data-upgrade="captain"] .upgrade-action').text_content(), "Need 45 coins")
+                        page.evaluate("testSimulation.state.coins = 1000")
+                        page.wait_for_function("!document.querySelector('[data-upgrade=\"captain\"]').disabled")
+                        page.locator('[data-upgrade="captain"]').click()
+                        self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Captain")
+                        self.assertNotEqual(preview_portrait, page.locator("#selected-portrait").evaluate("canvas => canvas.toDataURL()"))
+                        self.assert_upgrade_locked(page, "captain")
+                        self.assertTrue(page.locator(".target-control").is_visible())
+                        self.assertTrue(page.locator("#sell-button").is_visible())
+                        page.close()
+            finally:
+                browser.close()
+
     def test_exact_minimum_spacing_is_placeable_and_both_towers_remain_selectable(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -332,7 +386,7 @@ class GameSmokeTest(unittest.TestCase):
                         page.once("dialog", lambda dialog: dialog.accept())
                         page.locator("#reset-button").click()
                         self.assertEqual(page.locator("#coins").inner_text(), "100")
-                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
                         self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 0)
                         page.close()
             finally:
@@ -683,7 +737,7 @@ class GameSmokeTest(unittest.TestCase):
                             box = board.bounding_box()
                             board.click(position={"x": box["width"] * x / 900, "y": box["height"] * y / 560})
                         click_board(120, 92)
-                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
                         self.assertIsNone(page.evaluate("window.selectedPosition"))
                         click_board(160, 200)
                         self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
@@ -714,7 +768,7 @@ class GameSmokeTest(unittest.TestCase):
                         click_board(160, 200)
                         page.once("dialog", lambda dialog: dialog.accept())
                         page.locator("#reset-button").click()
-                        self.assertTrue(page.locator("#selected-panel").is_hidden())
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
                         page.close()
             finally:
                 browser.close()
