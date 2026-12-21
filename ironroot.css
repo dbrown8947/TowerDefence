@@ -53,13 +53,13 @@ h1, .panel h2, .cutscene-heading h2 {
   letter-spacing: 0;
 }
 .eyebrow, .wave-mark { color: var(--iron-bright); }
-.stat, .sound-toggle {
+.stat, .sound-toggle, .gallery-link {
   border: 2px ridge var(--iron-edge);
   border-radius: 0;
   background: linear-gradient(145deg, var(--iron-tint), var(--iron-base));
   box-shadow: inset 0 0 0 1px #111914, inset 0 1px #ffffff18;
 }
-.stat-label, .sound-toggle, .sound-toggle[data-level="0"] { color: var(--iron-muted); }
+.stat-label, .sound-toggle, .sound-toggle[data-level="0"], .gallery-link { color: var(--iron-muted); }
 .sound-toggle[data-level="0"] { background: var(--iron-base); border-color: var(--iron-edge); }
 #lives { color: #f4c9ac; }
 #coins { color: #f6d487; }

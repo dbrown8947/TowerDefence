@@ -50,6 +50,7 @@ class CutsceneTest(unittest.TestCase):
           });
         })();""")
         page.goto(url)
+        page.locator("#start-game").click()
         self.addCleanup(page.close)
         return page
 
@@ -87,6 +88,66 @@ class CutsceneTest(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertNotEqual(transform, element.evaluate("node => getComputedStyle(node).transform"))
 
+    def test_start_gate_unlocks_sound_before_welcome_and_scene(self):
+        browser = self.playwright.chromium.launch(args=["--autoplay-policy=user-gesture-required"])
+        self.addCleanup(browser.close)
+        for url in ((ROOT / "index.html").as_uri(),
+                    f"http://127.0.0.1:{self.server.server_port}/index.html"):
+            with self.subTest(url=url):
+                page = browser.new_page(viewport={"width": 390, "height": 844})
+                self.addCleanup(page.close)
+                page.add_init_script("""(() => {
+                  const nativePlay = HTMLMediaElement.prototype.play;
+                  window.hornStarts = [];
+                  HTMLMediaElement.prototype.play = function() {
+                    if (this.src.includes('hunting-horn-benboncan.ogg')) {
+                      window.hornStarts.push({muted: this.muted, active: navigator.userActivation.isActive,
+                        sceneOpen: document.querySelector('#cutscene').open, clip: this});
+                    }
+                    return nativePlay.call(this);
+                  };
+                })();""")
+                page.goto(url)
+                self.assertTrue(page.locator("#start-gate").evaluate("element => element.open"))
+                self.assertEqual(page.evaluate("document.activeElement.id"), "start-game")
+                self.assertTrue(page.locator("#board-announcement").is_hidden())
+                self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+                self.assertEqual(page.evaluate("window.hornStarts.length"), 0)
+                page.evaluate("document.querySelector('#wave-button').click()")
+                self.assertEqual(page.locator("#wave").inner_text(), "0")
+                page.keyboard.press("Enter")
+                self.assertTrue(page.locator("#start-gate").is_hidden())
+                self.assertTrue(page.locator("#board-announcement").is_visible())
+                self.assertFalse(page.locator("#cutscene").evaluate("element => element.open"))
+                self.assertEqual(page.evaluate("window.hornStarts.map(({muted, active, sceneOpen}) => [muted, active, sceneOpen])"),
+                                 [[True, True, False]])
+                self.scene(page, "opening")
+                page.wait_for_function("window.hornStarts.length === 2 && window.hornStarts[1].clip.currentTime > 0")
+                self.assertFalse(page.evaluate("window.hornStarts[1].muted"))
+                self.assertTrue(page.evaluate("window.hornStarts[1].sceneOpen"))
+                self.assertTrue(page.locator("#cutscene-horn-retry").is_hidden())
+                page.close()
+
+    def test_start_gate_preserves_muted_choice(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          const nativePlay = HTMLMediaElement.prototype.play;
+          window.hornStarts = [];
+          HTMLMediaElement.prototype.play = function() {
+            if (this.src.includes('hunting-horn-benboncan.ogg')) window.hornStarts.push(this.muted);
+            return nativePlay.call(this);
+          };
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-sound").click()
+        page.locator("#start-sound").click()
+        self.assertEqual(page.locator("#start-sound").inner_text(), "Sound 0%")
+        page.locator("#start-game").click()
+        self.scene(page, "opening")
+        self.assertEqual(page.locator("#cutscene-sound").inner_text(), "Sound 0%")
+        self.assertEqual(page.evaluate("window.hornStarts"), [True])
+
     def test_recorded_horn_loads_over_file_and_http(self):
         for url in ((ROOT / "index.html").as_uri(),
                     f"http://127.0.0.1:{self.server.server_port}/index.html"):
@@ -101,6 +162,7 @@ class CutsceneTest(unittest.TestCase):
                   };
                 })();""")
                 page.goto(url)
+                page.locator("#start-game").click()
                 self.scene(page, "opening")
                 page.wait_for_function("window.recordedHorn")
                 if page.locator("#cutscene-horn-retry").is_visible():
@@ -200,19 +262,22 @@ class CutsceneTest(unittest.TestCase):
           const nativePause = HTMLMediaElement.prototype.pause;
           HTMLMediaElement.prototype.play = function() {
             if (!this.src.includes('hunting-horn-benboncan.ogg')) return nativePlay.call(this);
-            this.testPaused = false;
-            window.horns.push(this);
+            if (this.muted) return Promise.resolve();
+            const attempt = {testPaused: false, get volume() { return this.element.volume; }, element: this};
+            this.testAttempt = attempt;
+            window.horns.push(attempt);
             return new Promise((resolve, reject) => {
-              this.resolvePlay = resolve;
-              this.rejectPlay = reject;
+              attempt.resolvePlay = resolve;
+              attempt.rejectPlay = reject;
             });
           };
           HTMLMediaElement.prototype.pause = function() {
             if (!this.src.includes('hunting-horn-benboncan.ogg')) return nativePause.call(this);
-            this.testPaused = true;
+            if (this.testAttempt) this.testAttempt.testPaused = true;
           };
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-game").click()
         return page
 
     def test_move_on_after_defeat_requires_clearing_wave_twenty(self):
@@ -560,6 +625,7 @@ class CutsceneTest(unittest.TestCase):
           };
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-game").click()
         page.locator("#cutscene-voice-enabled").check()
         page.locator("#cutscene-next").click()
         page.wait_for_function(
@@ -614,6 +680,7 @@ class CutsceneTest(unittest.TestCase):
                   };
                 })();""" % path.name)
                 page.goto(url)
+                page.locator("#start-game").click()
                 page.locator("#cutscene-voice-enabled").check()
                 page.locator("#cutscene-next").click()
                 page.wait_for_function("window.lastTestClip && !window.lastTestClip.paused")
@@ -634,6 +701,7 @@ class CutsceneTest(unittest.TestCase):
                 page = self.browser.new_page()
                 self.addCleanup(page.close)
                 page.goto(url)
+                page.locator("#start-game").click()
                 results = page.evaluate("""async () => {
                   const ids = Object.values(window.TowerDefenceCutscenes)
                     .flatMap(scene => scene.beats.map(beat => beat[2]).filter(Boolean));
@@ -675,6 +743,7 @@ class CutsceneTest(unittest.TestCase):
           };
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-game").click()
         page.locator("#cutscene-voice-enabled").check()
         page.wait_for_function("!document.querySelector('#cutscene-audio-retry').hidden")
         self.assertIn("blocked", page.locator("#cutscene-audio-status").inner_text())
@@ -725,6 +794,7 @@ class CutsceneTest(unittest.TestCase):
                       };
                     })();""")
                     page.goto(url)
+                    page.locator("#start-game").click()
                     checkbox = page.get_by_role("checkbox", name="Enable voice acting")
                     self.assertFalse(checkbox.is_checked())
                     self.assertEqual(page.evaluate("window.testClips.length"), 0)
@@ -778,6 +848,7 @@ class CutsceneTest(unittest.TestCase):
                     self.assertTrue(checkbox.is_checked())
                     checkbox.uncheck()
                     page.reload()
+                    page.locator("#start-game").click()
                     self.scene(page, "opening")
                     self.assertFalse(checkbox.is_checked())
                     self.assertEqual(page.evaluate("window.testClips.length"), 0)
@@ -816,6 +887,7 @@ class CutsceneTest(unittest.TestCase):
                 url = ((ROOT / "index.html").as_uri() if transport == "file"
                        else f"http://127.0.0.1:{self.server.server_port}/index.html")
                 page.goto(url)
+                page.locator("#start-game").click()
                 announcement = page.locator("#board-announcement")
                 self.assertTrue(announcement.is_visible())
                 self.assertEqual(page.locator("#announcement-title").inner_text(), "Welcome to Tower Defence")
@@ -850,6 +922,7 @@ class CutsceneTest(unittest.TestCase):
         page = self.browser.new_page()
         self.addCleanup(page.close)
         page.goto((ROOT / "index.html").as_uri() + "?map=2")
+        page.locator("#start-game").click()
         self.assertFalse(page.locator("#cutscene").evaluate("node => node.open"))
         self.assertTrue(page.locator("#board-announcement").is_visible())
         self.assertEqual(page.locator("#announcement-title").inner_text(), "Map 2: Stonehold")

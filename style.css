@@ -30,6 +30,21 @@ button:focus-visible, a:focus-visible {
   outline-offset: 3px;
 }
 
+.start-gate {
+  width: min(360px, calc(100vw - 32px));
+  margin: auto;
+  padding: 28px;
+  border: 5px ridge #d2ac70;
+  background: #17241d;
+  color: #f0e5d4;
+  text-align: center;
+  box-shadow: inset 0 0 0 2px #111a15, 0 16px 70px #000c;
+}
+.start-gate::backdrop { background: rgb(10 8 7 / 88%); }
+.start-gate h2 { color: #ffe2aa; font: 700 28px/1.1 Georgia, serif; }
+.start-gate p { margin: 12px 0 20px; }
+.start-gate .primary-button { display: block; width: 100%; margin-bottom: 12px; }
+
 .cutscene {
   width: min(680px, calc(100vw - 24px));
   max-width: none;
@@ -182,7 +197,7 @@ h2 { margin: 0; font-size: 19px; letter-spacing: -.035em; }
 
 .topbar-tools { display: flex; align-items: stretch; gap: 9px; }
 .status-strip { display: flex; gap: 9px; }
-.sound-toggle {
+.sound-toggle, .gallery-link {
   min-width: 88px;
   padding: 9px 12px;
   border: 1px solid #8a6038;
@@ -194,8 +209,9 @@ h2 { margin: 0; font-size: 19px; letter-spacing: -.035em; }
   font-weight: 700;
   box-shadow: inset 0 1px rgb(255 230 190 / 10%), inset 0 -2px rgb(0 0 0 / 24%);
 }
-.sound-toggle:hover { border-color: #e2b665; }
-.sound-toggle:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%); }
+.gallery-link { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.sound-toggle:hover, .gallery-link:hover { border-color: #e2b665; }
+.sound-toggle:active, .gallery-link:active { box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%); }
 .sound-toggle span { display: block; }
 .sound-toggle .sound-level { margin-top: 3px; font-size: 15px; }
 .sound-toggle[data-level="0"] { background: #2b2520; color: #c1ae95; border-color: #5a4836; }

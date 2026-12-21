@@ -38,6 +38,29 @@ class TowerGalleryTest(unittest.TestCase):
         cls.browser.close()
         cls.playwright.stop()
 
+    def test_banner_link_opens_gallery(self):
+        urls = [
+            (ROOT / "index.html").as_uri(),
+            f"http://127.0.0.1:{self.server.server_port}/reference/index.html",
+        ]
+        for url, width in ((urls[0], 1440), (urls[1], 320)):
+            with self.subTest(url=url, width=width):
+                page = self.browser.new_page(viewport={"width": width, "height": 900})
+                self.addCleanup(page.close)
+                page.goto(url)
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                link = page.get_by_role("link", name="Tower gallery")
+                self.assertTrue(link.is_visible())
+                self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                link.focus()
+                self.assertTrue(link.evaluate("element => element === document.activeElement"))
+                page.keyboard.press("Enter")
+                page.wait_for_url("**/tower-gallery.html")
+                self.assertTrue(page.url.endswith("/tower-gallery.html"))
+                self.assertTrue(page.locator("#tower-gallery").is_visible())
+                page.close()
+
     def test_all_variants_and_facings_render_with_relative_paths(self):
         urls = [
             (ROOT / "tower-gallery.html").as_uri(),

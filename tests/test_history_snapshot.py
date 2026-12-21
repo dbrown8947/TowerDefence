@@ -66,6 +66,8 @@ class HistorySnapshotTest(unittest.TestCase):
                                 page.on("response", lambda response: errors.append(
                                     f"{response.status} {response.url}") if response.status >= 400 else None)
                                 page.goto(base + path)
+                                if path == "":
+                                    page.locator("#start-game").click()
                                 if path != "history/first/":
                                     page.locator("#cutscene-skip").click()
                                 self.assertEqual(page.locator("#coins").inner_text(), "100")

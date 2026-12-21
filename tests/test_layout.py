@@ -21,6 +21,7 @@ class LayoutTest(unittest.TestCase):
           });
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-game").click()
         page.wait_for_function("document.body.dataset.map !== '0' || document.querySelector('#cutscene').open")
         page.evaluate("document.querySelector('#cutscene-skip').click()")
         return page

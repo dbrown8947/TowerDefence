@@ -44,6 +44,9 @@
   cutsceneVoiceEnabled.checked = false;
   const cutsceneNext = document.querySelector("#cutscene-next");
   const cutsceneSkip = document.querySelector("#cutscene-skip");
+  const startGate = document.querySelector("#start-gate");
+  const startButton = document.querySelector("#start-game");
+  const startSound = document.querySelector("#start-sound");
 
   const {
     balance: {
@@ -113,6 +116,7 @@
   let announcementTimer;
   let announcementExitSoundTimer;
   let pendingAnnouncement = null;
+  let awaitingStart = true;
   let openingPending = false;
   const audio = new window.TowerDefenceAudio();
   let activeScene = null;
@@ -122,6 +126,9 @@
   let voiceGeneration = 0;
   let hornClip = null;
   let hornGeneration = 0;
+  const sceneHorn = document.createElement("audio");
+  sceneHorn.src = "audio/cutscenes/hunting-horn-benboncan.ogg";
+  let hornReady = Promise.resolve();
   let finalVictorySeen = false;
   let defeatSeen = false;
 
@@ -155,13 +162,27 @@
     cutsceneHornRetry.hidden = true;
   }
 
+  function unlockSceneHorn() {
+    sceneHorn.muted = true;
+    try {
+      hornReady = Promise.resolve(sceneHorn.play()).then(() => {
+        sceneHorn.pause();
+        sceneHorn.currentTime = 0;
+      }).catch((error) => {
+        console.warn("Could not unlock the scene horn:", error);
+      }).finally(() => { sceneHorn.muted = false; });
+    } catch (error) {
+      sceneHorn.muted = false;
+      console.warn("Could not unlock the scene horn:", error);
+    }
+  }
+
   function playSceneHorn() {
     stopSceneHorn();
     if (audio.level === 0) return;
     const generation = hornGeneration;
-    const clip = document.createElement("audio");
+    const clip = sceneHorn;
     hornClip = clip;
-    clip.src = "audio/cutscenes/hunting-horn-benboncan.ogg";
     clip.volume = audio.level;
     let reported = false;
     function reportFailure(error) {
@@ -175,14 +196,19 @@
         cutsceneHornStatus.textContent = "Scene horn unavailable.";
       }
     }
-    clip.addEventListener("error", () => reportFailure(clip.error));
-    try {
-      Promise.resolve(clip.play()).then(() => {
-        if (generation !== hornGeneration) clip.pause();
-      }, reportFailure);
-    } catch (error) {
-      reportFailure(error);
-    }
+    clip.onerror = () => reportFailure(clip.error);
+    hornReady.then(() => {
+      if (generation !== hornGeneration || audio.level === 0) return;
+      clip.volume = audio.level;
+      try {
+        clip.currentTime = 0;
+        Promise.resolve(clip.play()).then(() => {
+          if (generation !== hornGeneration && hornClip !== clip) clip.pause();
+        }, reportFailure);
+      } catch (error) {
+        reportFailure(error);
+      }
+    }, reportFailure);
   }
 
   function updateScene() {
@@ -310,7 +336,7 @@
     lastMessage = null;
     finalVictorySeen = false;
     defeatSeen = false;
-    setOpeningPending(showOpening);
+    setOpeningPending(showOpening || awaitingStart);
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
     document.body.dataset.map = String(mapIndex);
     setSelectedTower("small");
@@ -447,7 +473,7 @@
 
   function updateInterface() {
     const stateKey = `${game.gameState}:${game.wave}`;
-    if (stateKey !== lastAnnouncedState) {
+    if (!awaitingStart && stateKey !== lastAnnouncedState) {
       if (game.gameState === "ready") {
         showAnnouncement(mapIndex === 0 ? "Welcome to Tower Defence" : `Map ${mapIndex + 1}: ${currentMap.name}`,
           "", openingPending ? () => {
@@ -467,7 +493,7 @@
       }
       lastAnnouncedState = stateKey;
       lastMessage = game.message;
-    } else if (game.message !== lastMessage) {
+    } else if (!awaitingStart && game.message !== lastMessage) {
       gameAnnouncer.textContent = game.message;
       lastMessage = game.message;
     }
@@ -677,6 +703,8 @@
     soundToggle.dataset.level = level;
     cutsceneSound.textContent = `Sound ${percentage}`;
     cutsceneSound.setAttribute("aria-label", `Sound: ${percentage}`);
+    startSound.textContent = `Sound ${percentage}`;
+    startSound.setAttribute("aria-label", `Sound: ${percentage}`);
     if (activeScene) {
       if (level === 0) stopSceneHorn();
       else if (hornClip) hornClip.volume = level;
@@ -697,6 +725,17 @@
     if (!activeScene) changeSound(event);
   });
   cutsceneSound.addEventListener("click", changeSound);
+  startSound.addEventListener("click", changeSound);
+  startGate.addEventListener("cancel", (event) => event.preventDefault());
+  startButton.addEventListener("click", (event) => {
+    if (!awaitingStart) return;
+    audio.unlock(event);
+    unlockSceneHorn();
+    awaitingStart = false;
+    if (mapIndex !== 0) setOpeningPending(false);
+    startGate.close();
+    updateInterface();
+  });
   canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
   canvas.addEventListener("pointerleave", () => { pointer = null; });
   const gameLayout = document.querySelector(".game-layout");
@@ -754,5 +793,7 @@
   });
 
   resetGame({ showOpening: mapIndex === 0 });
+  startGate.showModal();
+  startButton.focus();
   requestAnimationFrame(frame);
 })();
