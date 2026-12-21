@@ -347,7 +347,7 @@
         ctx.restore();
       }
 
-      function drawPlacementPreview(preview) {
+      function drawPlacementPreview(preview, enemies, enemyPosition) {
         const definition = towers[preview.towerType];
         ctx.beginPath();
         ctx.arc(preview.x, preview.y, definition.range, 0, Math.PI * 2);
@@ -366,14 +366,23 @@
           ctx.save();
           ctx.font = `bold ${fontSize}px sans-serif`;
           const textWidth = Math.min(width - 16, ctx.measureText(preview.reason).width + 16);
-          const x = Math.max(8, Math.min(width - textWidth - 8, preview.x - textWidth / 2));
-          const y = Math.max(8, Math.min(height - fontSize - 18, preview.y + 18));
+          const labelHeight = fontSize + 12;
+          const positions = enemies.map((enemy) => enemyPosition(enemy));
+          const candidates = [18, -labelHeight - 22, 55, -labelHeight - 65, 100, -labelHeight - 110]
+            .flatMap((offsetY) => [0, -80, 80].map((offsetX) => ({
+              x: Math.max(8, Math.min(width - textWidth - 8, preview.x - textWidth / 2 + offsetX)),
+              y: Math.max(8, Math.min(height - labelHeight - 8, preview.y + offsetY)),
+            })));
+          const { x, y } = candidates.find((candidate) => positions.every((position) =>
+            candidate.x + textWidth < position.x - 16 || candidate.x > position.x + 16 ||
+            candidate.y + labelHeight < position.y - 30 || candidate.y > position.y + 20
+          )) ?? candidates[0];
           ctx.fillStyle = preview.rejected ? "#6e1515" : "#361d1b";
-          ctx.fillRect(x, y, textWidth, fontSize + 12);
+          ctx.fillRect(x, y, textWidth, labelHeight);
           ctx.fillStyle = "#fff4df";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(preview.reason, x + textWidth / 2, y + (fontSize + 12) / 2, textWidth - 12);
+          ctx.fillText(preview.reason, x + textWidth / 2, y + labelHeight / 2, textWidth - 12);
           ctx.restore();
         }
       }
@@ -470,7 +479,7 @@
         });
         drawProjectiles(projectiles);
         drawDamageEffects();
-        if (placementPreview) drawPlacementPreview(placementPreview);
+        if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition);
       };
 
       this.resize();
