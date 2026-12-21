@@ -254,5 +254,69 @@
     }
   }
 
+  const musicTracks = [
+    "audio/music/celtic-impulse.mp3",
+    "audio/music/angevin.mp3",
+    "audio/music/the-descent.mp3",
+  ];
+
+  class TowerDefenceMusic {
+    constructor(onStatus) {
+      this.clip = document.createElement("audio");
+      this.clip.loop = true;
+      this.clip.preload = "none";
+      this.onStatus = onStatus;
+      this.mapIndex = null;
+      this.requested = false;
+      this.generation = 0;
+    }
+
+    update(mapIndex, level, enabled) {
+      const source = musicTracks[mapIndex];
+      if (!source) throw new RangeError("Missing map music");
+      if (this.mapIndex !== mapIndex) {
+        this.generation += 1;
+        this.requested = false;
+        this.clip.pause();
+        this.mapIndex = mapIndex;
+        this.clip.src = source;
+        this.onStatus("");
+      }
+      this.clip.volume = level * 0.18;
+      if (!enabled || level === 0) {
+        if (level === 0) this.onStatus("");
+        if (this.requested) {
+          this.generation += 1;
+          this.requested = false;
+          this.clip.pause();
+        }
+        return;
+      }
+      if (this.requested) return;
+      this.requested = true;
+      const generation = ++this.generation;
+      let reported = false;
+      const reportFailure = (error) => {
+        if (reported || generation !== this.generation) return;
+        reported = true;
+        this.requested = false;
+        console.warn("Background music unavailable:", error);
+        this.onStatus(error?.name === "NotAllowedError"
+          ? "Music blocked by the browser; toggle sound to retry."
+          : "Background music unavailable.");
+      };
+      this.onStatus("");
+      this.clip.onerror = () => reportFailure(this.clip.error);
+      try {
+        Promise.resolve(this.clip.play()).then(() => {
+          if (generation !== this.generation && !this.requested) this.clip.pause();
+        }, reportFailure);
+      } catch (error) {
+        reportFailure(error);
+      }
+    }
+  }
+
   window.TowerDefenceAudio = TowerDefenceAudio;
+  window.TowerDefenceMusic = TowerDefenceMusic;
 })();

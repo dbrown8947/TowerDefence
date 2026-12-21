@@ -11,6 +11,7 @@
   const waveButton = document.querySelector("#wave-button");
   const resetButton = document.querySelector("#reset-button");
   const soundToggle = document.querySelector("#sound-toggle");
+  const musicStatus = document.querySelector("#music-status");
   const announcement = document.querySelector("#board-announcement");
   const announcementPlaque = announcement.querySelector(".announcement-plaque");
   const announcementTitle = document.querySelector("#announcement-title");
@@ -119,6 +120,7 @@
   let awaitingStart = true;
   let openingPending = false;
   const audio = new window.TowerDefenceAudio();
+  const music = new window.TowerDefenceMusic((message) => { musicStatus.textContent = message; });
   let activeScene = null;
   let sceneIndex = 0;
   let sceneComplete = null;
@@ -139,9 +141,14 @@
     document.querySelector(".wave-panel").inert = pending;
   }
 
+  function syncMusic() {
+    music.update(mapIndex, audio.level, !awaitingStart && !activeScene);
+  }
+
   function showScene(name, onComplete = null) {
     if (activeScene) return;
     activeScene = window.TowerDefenceCutscenes[name];
+    syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
     simulationAccumulator = 0;
@@ -283,6 +290,7 @@
     simulationAccumulator = 0;
     lastFrame = 0;
     if (onComplete) onComplete();
+    syncMusic();
     if (pendingAnnouncement) {
       const [title, subtitle] = pendingAnnouncement;
       pendingAnnouncement = null;
@@ -343,6 +351,7 @@
     setGameSpeed(1);
     render();
     updateInterface();
+    syncMusic();
   }
 
   function setGameSpeed(speed) {
@@ -695,6 +704,7 @@
     const previousLevel = audio.level;
     const level = audio.level === 1 ? 0.5 : audio.level === 0.5 ? 0 : 1;
     audio.setLevel(level);
+    syncMusic();
     if (level === 0) clearTimeout(announcementExitSoundTimer);
     else audio.unlock(event);
     const percentage = `${level * 100}%`;
@@ -732,6 +742,7 @@
     audio.unlock(event);
     unlockSceneHorn();
     awaitingStart = false;
+    syncMusic();
     if (mapIndex !== 0) setOpeningPending(false);
     startGate.close();
     updateInterface();

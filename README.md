@@ -15,6 +15,8 @@ To run locally, open `index.html` in a browser or run `python -m http.server 800
 Voices were generated with Piper using Bryce Beattie's public-domain [Norman, John and ManyVoice models](https://brycebeattie.com/files/tts/).
 The cutscene horn is the unmodified low-quality preview of [Hunting Horn.wav](https://freesound.org/people/Benboncan/sounds/72753/) by Benboncan, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+Unmodified music by Kevin MacLeod (incompetech.com), each licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Celtic Impulse](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100297), [Angevin](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200110), and [The Descent](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200094).
+
 ## Tests
 
 ```sh

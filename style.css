@@ -155,6 +155,8 @@ button:focus-visible, a:focus-visible {
 .cutscene-audio-status { margin: 0; color: #c1ae95; font-size: 11px; }
 .cutscene-audio-status:empty { display: none; }
 .sound-credits { margin-top: 16px; color: #d7d2be; font-size: 12px; }
+.music-status { margin: 0 0 8px; color: #f0cf9a; font-size: 12px; }
+.music-status:empty { display: none; }
 .sound-credits summary { cursor: pointer; }
 .sound-credits a { color: inherit; }
 .cutscene-audio-retry, .cutscene-sound { padding: 6px 9px; border: 1px solid #8a6743; border-radius: 4px; background: #35261c; color: #f2dfc1; cursor: pointer; font-size: 11px; }

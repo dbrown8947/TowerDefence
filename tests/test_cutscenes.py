@@ -148,6 +148,125 @@ class CutsceneTest(unittest.TestCase):
         self.assertEqual(page.locator("#cutscene-sound").inner_text(), "Sound 0%")
         self.assertEqual(page.evaluate("window.hornStarts"), [True])
 
+    def test_map_music_follows_scenes_sound_and_reset(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          let Simulation;
+          window.musicEvents = [];
+          Object.defineProperty(window, 'TowerDefenceSimulation', {
+            configurable: true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; },
+            get() { return Simulation; },
+          });
+          const nativePlay = HTMLMediaElement.prototype.play;
+          const nativePause = HTMLMediaElement.prototype.pause;
+          HTMLMediaElement.prototype.play = function() {
+            if (!this.src.includes('/audio/music/')) return nativePlay.call(this);
+            this.testPlaying = true;
+            window.musicClip = this;
+            window.musicEvents.push({action: 'play', src: this.src, loop: this.loop});
+            return Promise.resolve();
+          };
+          HTMLMediaElement.prototype.pause = function() {
+            if (!this.src.includes('/audio/music/')) return nativePause.call(this);
+            this.testPlaying = false;
+            window.musicEvents.push({action: 'pause', src: this.src});
+          };
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        self.assertEqual(page.evaluate("window.musicEvents.length"), 0)
+        page.locator("#start-game").click()
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        self.assertTrue(page.evaluate("window.musicEvents.at(-1).loop"))
+        self.assertTrue(page.evaluate("window.musicClip.src.endsWith('celtic-impulse.mp3')"))
+        self.scene(page, "opening")
+        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        page.locator("#sound-toggle").click()
+        self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.09)
+        page.locator("#sound-toggle").click()
+        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+        page.locator("#sound-toggle").click()
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        plays = page.evaluate("window.musicEvents.filter(event => event.action === 'play').length")
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#reset-button").click()
+        self.assertEqual(page.evaluate("window.musicEvents.filter(event => event.action === 'play').length"), plays)
+        for scene, filename in (("stonehold", "angevin.mp3"), ("forge", "the-descent.mp3")):
+            self.clear_wave(page)
+            page.locator(".move-on-button").click()
+            self.scene(page, scene)
+            self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+            page.locator("#cutscene-skip").click()
+            self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+            self.assertTrue(page.evaluate("(name) => window.musicClip.src.endsWith(name)", filename))
+        page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
+        self.scene(page, "defeat")
+        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+
+    def test_map_music_files_play_over_file_and_http(self):
+        for url in ((ROOT / "index.html").as_uri(),
+                    f"http://127.0.0.1:{self.server.server_port}/index.html"):
+            with self.subTest(url=url):
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.add_init_script("""(() => {
+                  let Simulation;
+                  Object.defineProperty(window, 'TowerDefenceSimulation', {
+                    configurable: true,
+                    set(Base) { Simulation = class extends Base {
+                      constructor(...args) { super(...args); window.testSimulation = this; }
+                    }; },
+                    get() { return Simulation; },
+                  });
+                  const nativePlay = HTMLMediaElement.prototype.play;
+                  HTMLMediaElement.prototype.play = function() {
+                    if (this.src.includes('/audio/music/')) window.musicClip = this;
+                    return nativePlay.call(this);
+                  };
+                })();""")
+                page.goto(url)
+                page.locator("#start-game").click()
+                page.wait_for_function("window.musicClip && window.musicClip.currentTime > 0")
+                self.scene(page, "opening")
+                self.assertTrue(page.evaluate("window.musicClip.paused"))
+                page.locator("#cutscene-skip").click()
+                for index, filename in enumerate(("celtic-impulse.mp3", "angevin.mp3", "the-descent.mp3")):
+                    page.wait_for_function(
+                        "name => window.musicClip.src.endsWith(name) && window.musicClip.currentTime > 0",
+                        arg=filename)
+                    result = page.evaluate("({duration: window.musicClip.duration, time: window.musicClip.currentTime})")
+                    self.assertGreater(result["duration"], 100)
+                    self.assertGreater(result["time"], 0)
+                    page.evaluate("window.musicClip.currentTime = window.musicClip.duration - 0.2")
+                    page.wait_for_function("window.musicClip.currentTime < 1 && !window.musicClip.paused")
+                    if index < 2:
+                        self.clear_wave(page)
+                        page.locator(".move-on-button").click()
+                        page.locator("#cutscene-skip").click()
+                self.assertEqual(page.locator("#music-status").inner_text(), "")
+                page.close()
+
+    def test_music_credits_are_available_in_game(self):
+        page = self.open_game((ROOT / "index.html").as_uri())
+        page.locator("#cutscene-skip").click()
+        page.locator(".sound-credits summary").click()
+        credits = page.locator(".sound-credits p").nth(1)
+        self.assertIn("Kevin MacLeod", credits.inner_text())
+        self.assertIn("unmodified", credits.inner_text())
+        for title, isrc in (("Celtic Impulse", "USUAN1100297"),
+                            ("Angevin", "USUAN1200110"),
+                            ("The Descent", "USUAN1200094")):
+            self.assertIn(isrc, credits.get_by_role("link", name=title).get_attribute("href"))
+        self.assertEqual(credits.get_by_role("link", name="CC BY 4.0").get_attribute("href"),
+                         "https://creativecommons.org/licenses/by/4.0/")
+
     def test_recorded_horn_loads_over_file_and_http(self):
         for url in ((ROOT / "index.html").as_uri(),
                     f"http://127.0.0.1:{self.server.server_port}/index.html"):

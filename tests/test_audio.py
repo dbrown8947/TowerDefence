@@ -62,6 +62,84 @@ class AudioTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_map_music_switching_mute_and_pending_playback(self):
+        result = self.page.evaluate("""async () => {
+          const nativeCreate = document.createElement.bind(document);
+          const clip = {
+            volume: 0, paused: true, plays: [], pauses: 0,
+            play() {
+              this.paused = false;
+              return new Promise((resolve, reject) => this.plays.push({resolve, reject, src: this.src}));
+            },
+            pause() { this.paused = true; this.pauses++; },
+          };
+          document.createElement = name => name === "audio" ? clip : nativeCreate(name);
+          const statuses = [];
+          const music = new TowerDefenceMusic(message => statuses.push(message));
+          music.update(0, 1, false);
+          const beforeStart = clip.plays.length;
+          music.update(0, 1, true);
+          music.update(0, .5, true);
+          const first = {src: clip.src, volume: clip.volume, plays: clip.plays.length, loop: clip.loop};
+          music.update(0, .5, false);
+          const paused = clip.paused;
+          music.update(1, .5, true);
+          const second = {src: clip.src, volume: clip.volume, plays: clip.plays.length};
+          clip.plays[0].resolve();
+          await Promise.resolve();
+          const staleDidNotStopNewTrack = !clip.paused;
+          music.update(1, 0, true);
+          const muted = clip.paused;
+          clip.plays[1].resolve();
+          await Promise.resolve();
+          const staleDidNotRestartMutedTrack = clip.paused;
+          music.update(2, 1, true);
+          clip.plays[2].reject(new DOMException("blocked", "NotAllowedError"));
+          await Promise.resolve();
+          const blocked = statuses.at(-1);
+          music.update(2, 1, true);
+          const retry = {src: clip.src, plays: clip.plays.length};
+          document.createElement = nativeCreate;
+          return {beforeStart, first, paused, second, staleDidNotStopNewTrack, muted,
+                  staleDidNotRestartMutedTrack, blocked, retry};
+        }""")
+        self.assertEqual(result["beforeStart"], 0)
+        self.assertEqual(result["first"], {"src": "audio/music/celtic-impulse.mp3", "volume": 0.09, "plays": 1, "loop": True})
+        self.assertTrue(result["paused"])
+        self.assertEqual(result["second"], {"src": "audio/music/angevin.mp3", "volume": 0.09, "plays": 2})
+        self.assertTrue(result["staleDidNotStopNewTrack"])
+        self.assertTrue(result["muted"])
+        self.assertTrue(result["staleDidNotRestartMutedTrack"])
+        self.assertIn("blocked", result["blocked"])
+        self.assertEqual(result["retry"], {"src": "audio/music/the-descent.mp3", "plays": 4})
+
+    def test_map_music_reports_current_errors_and_ignores_stale_ones(self):
+        result = self.page.evaluate("""async () => {
+          const nativeCreate = document.createElement.bind(document);
+          const clip = {
+            volume: 0, attempts: [],
+            play() { return new Promise((resolve, reject) => this.attempts.push({resolve, reject})); },
+            pause() {},
+          };
+          document.createElement = name => name === "audio" ? clip : nativeCreate(name);
+          let status = "";
+          const music = new TowerDefenceMusic(message => { status = message; });
+          music.update(0, 1, true);
+          music.update(1, 1, true);
+          clip.attempts[0].reject(new Error("old track"));
+          await Promise.resolve();
+          const staleStatus = status;
+          clip.attempts[1].reject(new Error("missing track"));
+          await Promise.resolve();
+          const currentStatus = status;
+          music.update(1, 0, true);
+          document.createElement = nativeCreate;
+          return {staleStatus, currentStatus, mutedStatus: status};
+        }""")
+        self.assertEqual(result["staleStatus"], "")
+        self.assertEqual(result["currentStatus"], "Background music unavailable.")
+        self.assertEqual(result["mutedStatus"], "")
+
     def test_tower_mapping_and_group_rate_limits(self):
         result = self.page.evaluate("""() => {
           const mapped = [];
