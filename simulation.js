@@ -3,9 +3,29 @@
 (() => {
   const {
     balance, towers, towerUpgrades, enemyCountForWave, enemyStatsForWave,
-    enemySpawnIntervalForWave, killRewardForLevel,
+    enemySpawnIntervalForWave, killRewardForLevel, lavaPoolOutline,
   } = globalThis.TowerDefenceDefinitions;
   const splashBoundaryTolerance = 1e-9;
+
+  function distanceToSegment(x, y, a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / lengthSquared)) : 0;
+    return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
+  }
+
+  function touchesPolygon(x, y, polygon, radius) {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const a = polygon[i], b = polygon[j];
+      if (distanceToSegment(x, y, a, b) <= radius) return true;
+      if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
+        inside = !inside;
+      }
+    }
+    return inside;
+  }
 
   function refreshStatusEffect(effects, strength, duration) {
     const existing = effects.find((effect) => effect.strength === strength);
@@ -14,13 +34,16 @@
   }
 
   class TowerDefenceSimulation {
-    constructor({ width, height, path, grid, roadWidth, buildingFootprints = [] }) {
+    constructor({ width, height, path, roadWidth, buildingFootprints = [], lavaPools = [] }) {
       this.width = width;
       this.height = height;
       this.path = path;
-      this.grid = grid;
       this.roadHalfWidth = roadWidth / 2;
       this.buildingFootprints = buildingFootprints;
+      this.lavaFootprints = lavaPools.map(pool => lavaPoolOutline.map(([x, y]) => ({
+        x: pool.x + x * pool.width / 200,
+        y: pool.y + y * pool.height / 130,
+      })));
       this.pathLengths = [];
       this.totalPathLength = 0;
       for (let i = 1; i < path.length; i += 1) {
@@ -69,10 +92,7 @@
       for (let i = 1; i < this.path.length; i += 1) {
         const a = this.path[i - 1];
         const b = this.path[i];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy)));
-        minDistance = Math.min(minDistance, Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy)));
+        minDistance = Math.min(minDistance, distanceToSegment(x, y, a, b));
       }
       return minDistance;
     }
@@ -83,18 +103,30 @@
       if (game.coins < definition.price) {
         return `You need ${definition.price} coins for a ${definition.name} tower.`;
       }
-      if (x < 28 || x > this.width - 28 || y < 28 || y > this.height - 28) {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x < 28 || x > this.width - 28 || y < 28 || y > this.height - 28) {
         return "Place towers inside the field.";
       }
-      if (this.distanceToPath(x, y) <= this.roadHalfWidth) {
-        return "Keep the tower center off the road.";
+      if (this.distanceToPath(x, y) <= this.roadHalfWidth + balance.towerFootprintRadius) {
+        return "Keep the tower base off the road.";
       }
-      if (this.buildingFootprints.some(({ minX, maxX, minY, maxY }) =>
-        x >= minX && x <= maxX && y >= minY && y <= maxY)) {
-        return "Keep tower centers clear of Cinderforge buildings.";
+      if (this.buildingFootprints.some(({ minX, maxX, minY, maxY }) => Math.hypot(
+        x - Math.max(minX, Math.min(x, maxX)),
+        y - Math.max(minY, Math.min(y, maxY)),
+      ) <= balance.towerFootprintRadius)) {
+        return "Keep tower bases clear of buildings.";
       }
-      if (game.towers.some((tower) => Math.hypot(tower.x - x, tower.y - y) < balance.minimumTowerSpacing)) {
-        return "Those towers would overlap. Choose another tile.";
+      if (this.lavaFootprints.some(polygon => touchesPolygon(x, y, polygon, balance.towerFootprintRadius + 2))) {
+        return "Keep tower bases clear of lava pools.";
+      }
+      if (game.towers.some((tower) => {
+        const includesAnvil = type === "tall" || tower.type === "tall";
+        const includesEmber = type === "ember" || tower.type === "ember";
+        const spacing = includesAnvil
+          ? (includesEmber ? balance.anvilEmberSpacing : balance.anvilTowerSpacing)
+          : balance.minimumTowerSpacing;
+        return Math.hypot(tower.x - x, tower.y - y) < spacing;
+      })) {
+        return "Those towers would overlap too much. Choose another spot.";
       }
       return null;
     }
@@ -103,14 +135,13 @@
       const game = this.state;
       if (game.gameState === "over") return null;
       const definition = towers[type];
-      const snapped = { x: Math.round(x / this.grid) * this.grid, y: Math.round(y / this.grid) * this.grid };
-      const error = this.placementError(snapped.x, snapped.y, type);
+      const error = this.placementError(x, y, type);
       if (error) {
         game.message = error;
         return null;
       }
       game.coins -= definition.price;
-      const tower = { x: snapped.x, y: snapped.y, type, cooldown: 0.15, spent: definition.price, targetPriority: "first" };
+      const tower = { x, y, type, cooldown: 0.15, spent: definition.price, targetPriority: "first" };
       game.towers.push(tower);
       game.message = `${definition.name} tower built. It will fire automatically when enemies enter range.`;
       return tower;

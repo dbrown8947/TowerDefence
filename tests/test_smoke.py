@@ -21,6 +21,77 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_free_placement_tracks_pointer_and_selects_nearest_on_mouse_and_touch(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, touch in ((1440, False), (390, True)):
+                    with self.subTest(width=width, touch=touch):
+                        page = browser.new_page(viewport={"width": width, "height": 900}, has_touch=touch)
+                        page.add_init_script(CAPTURE_SIMULATION)
+                        page.add_init_script("""(() => {
+                          let Graphics;
+                          Object.defineProperty(window, 'TowerDefenceGraphics', {
+                            configurable: true,
+                            set(Base) { Graphics = class extends Base {
+                              constructor(...args) {
+                                super(...args);
+                                const render = this.render;
+                                this.render = scene => { window.testPreview = scene.placementPreview; render(scene); };
+                              }
+                            }; },
+                            get() { return Graphics; },
+                          });
+                          window.addEventListener('click', event => {
+                            if (event.target.id !== 'board') return;
+                            const rect = event.target.getBoundingClientRect();
+                            window.lastBoardClick = [(event.clientX - rect.left) * 900 / rect.width,
+                                                     (event.clientY - rect.top) * 560 / rect.height];
+                          }, true);
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#cutscene-skip").click()
+                        page.evaluate("window.testSimulation.state.coins = 1000")
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+
+                        def point(x, y):
+                            return (box["x"] + box["width"] * x / 900,
+                                    box["y"] + box["height"] * y / 560)
+
+                        def click(x, y):
+                            coords = point(x, y)
+                            if touch:
+                                page.touchscreen.tap(*coords)
+                            else:
+                                page.mouse.click(*coords)
+
+                        if not touch:
+                            page.mouse.move(*point(121.5, 200.5))
+                            page.wait_for_function("window.testPreview?.valid === true")
+                            preview = page.evaluate("window.testPreview")
+                            self.assertAlmostEqual(preview["x"], 121.5, delta=2)
+                            self.assertAlmostEqual(preview["y"], 200.5, delta=2)
+                            self.assertNotEqual(preview["x"] % 40, 0)
+                        click(121.5, 200.5)
+                        first = page.evaluate("window.testSimulation.state.towers[0]")
+                        actual_click = page.evaluate("window.lastBoardClick")
+                        self.assertAlmostEqual(first["x"], actual_click[0])
+                        self.assertAlmostEqual(first["y"], actual_click[1])
+                        page.locator('[data-tower="fast"]').click()
+                        click(149.5, 200.5)
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 2)
+                        second = page.evaluate("window.testSimulation.state.towers[1]")
+                        actual_click = page.evaluate("window.lastBoardClick")
+                        self.assertAlmostEqual(second["x"], actual_click[0])
+                        self.assertAlmostEqual(second["y"], actual_click[1])
+                        click(137.5, 200.5)
+                        self.assertEqual(page.locator("#selected-title").inner_text(), "Gearshot")
+                        self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 2)
+                        page.close()
+            finally:
+                browser.close()
+
     def assert_upgrade_locked(self, page, branch):
         chosen = page.locator(f'[data-upgrade="{branch}"]')
         self.assertTrue(page.locator("#upgrade-options").is_visible())
@@ -558,24 +629,28 @@ class GameSmokeTest(unittest.TestCase):
                         self.assertIsNone(page.evaluate("window.selectedPosition"))
                         click_board(160, 200)
                         self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
-                        self.assertEqual(page.evaluate("window.selectedPosition"), [160, 200])
+                        first_position = page.evaluate("window.selectedPosition")
+                        self.assertEqual(first_position, page.evaluate(
+                            "window.testSimulation.state.towers.map(t => [t.x, t.y])[0]"))
                         self.assertGreater(page.locator("#selected-panel").bounding_box()["y"],
                                            page.locator(".tower-panel").bounding_box()["y"])
                         self.assertIn("Damage 1", page.locator("#selected-stats").inner_text())
                         self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 22 coins")
                         click_board(320, 160)
                         self.assertTrue(page.locator("#selected-panel").is_visible())
-                        self.assertEqual(page.evaluate("window.selectedPosition"), [320, 160])
+                        second_position = page.evaluate("window.selectedPosition")
+                        self.assertEqual(second_position, page.evaluate(
+                            "window.testSimulation.state.towers.map(t => [t.x, t.y])[1]"))
                         self.assertEqual(page.locator("#coins").inner_text(), "40")
                         click_board(120, 92)
                         self.assertIn("road", page.locator("#game-announcer").inner_text())
                         self.assertTrue(page.locator("#selected-panel").is_visible())
-                        self.assertEqual(page.evaluate("window.selectedPosition"), [320, 160])
+                        self.assertEqual(page.evaluate("window.selectedPosition"), second_position)
                         page.locator("#sell-button").click()
                         self.assertTrue(page.locator("#selected-panel").is_hidden())
                         self.assertEqual(page.locator("#coins").inner_text(), "62")
                         self.assertEqual(page.evaluate("window.testSimulation.state.towers.map(t => [t.x, t.y])"),
-                                         [[160, 200]])
+                                         [first_position])
                         click_board(160, 200)
                         page.once("dialog", lambda dialog: dialog.accept())
                         page.locator("#reset-button").click()
@@ -678,7 +753,9 @@ class GameSmokeTest(unittest.TestCase):
                             "y": size["height"] * 200 / 560,
                         })
                         tower = page.evaluate("window.testSimulation.state.towers[0]")
-                        self.assertEqual((tower["x"], tower["y"], tower["type"]), (160, 200, "small"))
+                        self.assertEqual(tower["type"], "small")
+                        self.assertAlmostEqual(tower["x"], 160, delta=900 / size["width"])
+                        self.assertAlmostEqual(tower["y"], 200, delta=560 / size["height"])
                         self.assertEqual(page.locator("#coins").inner_text(), "70")
                         self.assertTrue(page.locator("#wave-button").is_visible())
                         page.close()

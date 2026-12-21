@@ -1,9 +1,11 @@
 "use strict";
 
 (() => {
-  const pools = [[-26, 380, 210, 137], [264, 22, 205, 133], [474, 382, 225, 146], [710, 379, 208, 135]];
+  const { lavaPoolOutline } = globalThis.TowerDefenceDefinitions;
+  const poolOutlinePath = `M${lavaPoolOutline.map(([x, y]) => `${x} ${y}`).join(" ")}Z`;
 
-  globalThis.createCinderforgeGraphics = (mapCtx, ctx) => {
+  globalThis.createCinderforgeGraphics = (mapCtx, ctx, lavaPools) => {
+    const pools = lavaPools.map(({ x, y, width, height }) => [x, y, width, height]);
     function shape(target, path, fill, stroke, lineWidth = 1) {
       const outline = new Path2D(path);
       if (fill) { target.fillStyle = fill; target.fill(outline); }
@@ -24,7 +26,7 @@
       mapCtx.translate(-100, -65);
       mapCtx.fillRect(0, -25, 200, 180);
       mapCtx.restore();
-      shape(mapCtx, "M22 64 30 47 44 43 50 31 69 34 82 24 99 30 114 23 130 31 148 28 156 39 172 43 179 56 174 70 180 81 164 93 150 94 140 104 122 100 105 109 88 102 73 107 60 96 43 97 36 85 25 81Z", "#100f10", "#5b3023", 4);
+      shape(mapCtx, poolOutlinePath, "#100f10", "#5b3023", 4);
       const molten = mapCtx.createLinearGradient(42, 38, 146, 94);
       molten.addColorStop(0, "#ffd275"); molten.addColorStop(.2, "#ff9a2c");
       molten.addColorStop(.55, "#f15a13"); molten.addColorStop(1, "#a92c12");

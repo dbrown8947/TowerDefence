@@ -54,7 +54,7 @@
   // Temporary Map 2 review shortcut; normal play starts on Map 1.
   let mapIndex = new URLSearchParams(window.location.search).get("map") === "2" ? 1 : 0;
   let currentMap = maps[mapIndex];
-  let { width, height, grid } = currentMap;
+  let { width, height } = currentMap;
   const towerList = document.querySelector(".tower-list");
   const cardTemplate = document.querySelector("#tower-card-template");
   const towerEntries = Object.entries(towers).sort(([, a], [, b]) => a.price - b.price);
@@ -350,8 +350,7 @@
 
   function getPlacementPreview() {
     if (!pointer || !selectedTower || game.gameState === "over" || towerAt(pointer)) return null;
-    const x = Math.round(pointer.x / grid) * grid;
-    const y = Math.round(pointer.y / grid) * grid;
+    const { x, y } = pointer;
     return {
       x,
       y,
@@ -540,7 +539,10 @@
   }
 
   function towerAt(point) {
-    return game.towers.find((tower) => Math.hypot(tower.x - point.x, tower.y - point.y) <= 18);
+    return game.towers.reduce((nearest, tower) => {
+      const distance = Math.hypot(tower.x - point.x, tower.y - point.y);
+      return distance <= 18 && (!nearest || distance < nearest.distance) ? { tower, distance } : nearest;
+    }, null)?.tower;
   }
 
   towerCards.forEach((card) => {
@@ -575,7 +577,7 @@
     showScene(mapIndex === 0 ? "stonehold" : "forge", () => {
       mapIndex += 1;
       currentMap = maps[mapIndex];
-      ({ width, height, grid } = currentMap);
+      ({ width, height } = currentMap);
       simulation = new window.TowerDefenceSimulation(currentMap);
       graphics = createGraphics();
       resetGame();

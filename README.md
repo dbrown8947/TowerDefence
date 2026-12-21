@@ -11,11 +11,11 @@ See the [snapshot notes](history/README.md) for their original commits.
 
 ## Play
 
-Choose a defence, place it off the road, and start a wave. Select placed towers to upgrade, change targeting, or sell them. Use the controls to adjust speed and sound or reset the current map.
+Choose a defence, place it precisely where you click or tap, and start a wave. Tower bases must stay off roads and clear of buildings and lava pools. Most tower centers can be as close as 24 board units; the larger Anvil needs 38 units, or 40 beside an Ember Brewer, to limit artwork overlap. Select placed towers to upgrade, change targeting, or sell them. Use the controls to adjust speed and sound or reset the current map.
 
 Each tower can choose one upgrade. The selected branch remains highlighted in its inspection pane; the other branch becomes unavailable.
 
-On Cinderforge, tower centers must also stay clear of the two forge buildings. Lava pools are scenery and remain buildable. The pools animate during play; reduced-motion settings keep them still.
+On Cinderforge, lava pools animate during play; reduced-motion settings keep them still.
 
 After Wave 20 on Map 1 or 2, choose **Move on** to start the next map with fresh resources, or keep playing the current map. Cutscenes pause gameplay; use **Next**, **Skip scene**, or Escape to continue. Voice acting is muted by default; enable it with the scene checkbox. If autoplay is blocked, select **Enable scene audio**.
 

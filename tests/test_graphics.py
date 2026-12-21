@@ -138,7 +138,7 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertTrue(unchanged)
 
-    def test_warden_variants_do_not_overlap_at_minimum_spacing(self):
+    def test_warden_variants_do_not_overlap_at_32_unit_spacing(self):
         overlap = self.page.evaluate("""() => {
           const shapes = [];
           for (const upgrade of [null, 'captain', 'trapper']) {
@@ -346,7 +346,7 @@ class GraphicsTest(unittest.TestCase):
             for gearshot in result["gearshots"]:
                 self.assertGreaterEqual(gearshot / result["warden"], 0.73)
 
-    def test_gearshot_overlap_at_minimum_spacing_matches_warden(self):
+    def test_gearshot_overlap_at_32_unit_spacing_matches_warden(self):
         overlap = self.page.evaluate("""() => {
           const shapes = {small: [], fast: []};
           for (const [type, upgrades] of [['small', [null, 'captain', 'trapper']],
@@ -1050,7 +1050,7 @@ class GraphicsTest(unittest.TestCase):
             self.assertEqual(variant["fired"], expected)
             self.assertEqual(variant["idle"], ["body"] + [0] * count)
 
-    def test_furnace_variants_do_not_overlap_at_minimum_spacing(self):
+    def test_furnace_variants_do_not_overlap_at_32_unit_spacing(self):
         overlap = self.page.evaluate("""() => {
           const shapes = [];
           for (const upgrade of [null, 'fourfold', 'explosive']) {

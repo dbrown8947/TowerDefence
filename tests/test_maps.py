@@ -126,8 +126,8 @@ class MapsTest(unittest.TestCase):
             groundColor: [...ctx.getImageData(200, 60, 1, 1).data],
             length: sim.totalPathLength,
             road: sim.placementError(160, 180, 'small'),
-            ground: sim.placementError(80, 80, 'small'),
-            place: sim.addTower(80, 80, 'small'),
+            ground: sim.placementError(200, 80, 'small'),
+            place: sim.addTower(200, 80, 'small'),
           };
         }""")
         self.assertNotEqual(result["firstPath"], result["secondPath"])
@@ -160,7 +160,7 @@ class MapsTest(unittest.TestCase):
         self.assertGreater(result["length"], 1000)
         self.assertIn("road", result["road"])
         self.assertIsNone(result["ground"])
-        self.assertEqual((result["place"]["x"], result["place"]["y"]), (80, 80))
+        self.assertEqual((result["place"]["x"], result["place"]["y"]), (200, 80))
 
     def test_stonehold_artwork_is_deterministic_and_keeps_details_buildable(self):
         page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
@@ -193,7 +193,7 @@ class MapsTest(unittest.TestCase):
         self.assertTrue(result["stable"])
         self.assertGreater(result["skeleton"], 30)
         self.assertGreater(result["sign"], 10)
-        self.assertIsNone(result["skeletonPlacement"])
+        self.assertIn("road", result["skeletonPlacement"])
         self.assertIsNone(result["signPlacement"])
 
     def test_stonehold_matches_approved_vector_concept(self):
@@ -254,7 +254,7 @@ class MapsTest(unittest.TestCase):
                     page.locator("#sound-toggle").click()
                     board = page.locator("#board")
                     box = board.bounding_box()
-                    board.click(position={"x": box["width"] * 80 / 900, "y": box["height"] * 80 / 560})
+                    board.click(position={"x": box["width"] * 200 / 900, "y": box["height"] * 80 / 560})
                     self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
                     page.locator("#wave-button").click()
                     self.assertEqual(page.locator("#wave").inner_text(), "1")
@@ -273,7 +273,7 @@ class MapsTest(unittest.TestCase):
                     self.assertTrue(page.locator("#move-on-option").is_hidden())
                     page.close()
 
-    def test_map_three_route_is_shortest_and_lava_is_scenery(self):
+    def test_map_three_route_is_shortest_and_lava_blocks_placement(self):
         page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
         result = page.evaluate("""() => {
           const maps = TowerDefenceDefinitions.maps;
@@ -315,7 +315,7 @@ class MapsTest(unittest.TestCase):
         self.assertLess(result["lengths"][2], min(result["lengths"][:2]))
         self.assertGreater(result["buildable"], 100)
         self.assertIn("road", result["road"])
-        self.assertIsNone(result["lava"])
+        self.assertIn("lava", result["lava"])
         self.assertGreater(result["lavaPixel"][0], result["lavaPixel"][1] + 30)
         for color in result["roadPixels"]:
             self.assertGreater(color[0] - color[1], 4)
@@ -335,13 +335,13 @@ class MapsTest(unittest.TestCase):
                     max(a["y"], b["y"]), max(c["y"], d["y"]))
                 self.assertFalse(overlaps_x and overlaps_y)
 
-    def test_cinderforge_building_footprints_only_block_their_inclusive_bounds(self):
+    def test_cinderforge_building_footprints_block_tower_bases(self):
         page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
         result = page.evaluate("""() => {
           const [grassland, stonehold, cinderforge] = TowerDefenceDefinitions.maps;
-          const cinderforgeSimulation = new TowerDefenceSimulation(cinderforge);
+          const cinderforgeSimulation = new TowerDefenceSimulation({...cinderforge, lavaPools: []});
           const {buildingFootprints, ...withoutBuildings} = cinderforge;
-          const baselineSimulation = new TowerDefenceSimulation(withoutBuildings);
+          const baselineSimulation = new TowerDefenceSimulation({...withoutBuildings, lavaPools: []});
           const blockedCenters = [];
           const changedCenters = [];
           for (let x = 40; x <= 840; x += 40) {
@@ -360,8 +360,8 @@ class MapsTest(unittest.TestCase):
             [163, 420], [291, 420], [163, 498], [291, 498],
           ];
           const justOutside = [
-            [565.99, 60], [716.01, 60], [640, 112.01],
-            [162.99, 460], [291.01, 460], [220, 419.99], [220, 498.01],
+            [555.99, 60], [726.01, 60], [640, 122.01],
+            [152.99, 460], [301.01, 460], [220, 409.99], [220, 508.01],
           ];
           return {
             changedCenters: changedCenters.map(({x, y}) => [x, y]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
@@ -371,21 +371,23 @@ class MapsTest(unittest.TestCase):
             outsideErrors: justOutside.map(([x, y]) => cinderforgeSimulation.placementError(x, y, "small")),
             otherMapErrors: [grassland, stonehold].map(map =>
               new TowerDefenceSimulation(map).placementError(600, 40, "small")),
-            lavaError: cinderforgeSimulation.placementError(80, 440, "small"),
+            lavaError: new TowerDefenceSimulation(cinderforge).placementError(80, 440, "small"),
           };
         }""")
         expected = sorted(
             [[x, y] for x in (600, 640, 680) for y in (40, 80)] +
             [[x, y] for x in (200, 240, 280) for y in (440, 480)])
         expected.sort(key=lambda point: (point[0], point[1]))
-        self.assertEqual(result["changedCenters"], expected)
+        expected_expanded = expected + [[x, y] for x in (560, 720) for y in (40, 80, 120)] + [
+            [160, 440], [160, 480], [600, 120], [640, 120], [680, 120]]
+        self.assertEqual(result["changedCenters"], sorted(expected_expanded))
         self.assertEqual(result["blockedCenters"], expected)
-        self.assertEqual(result["changedErrors"], ["Keep tower centers clear of Cinderforge buildings."])
+        self.assertEqual(result["changedErrors"], ["Keep tower bases clear of buildings."])
         self.assertTrue(all(result["boundaryErrors"]))
         self.assertTrue(all("buildings" in error for error in result["boundaryErrors"]))
         self.assertEqual(result["outsideErrors"], [None] * 7)
         self.assertEqual(result["otherMapErrors"], [None, None])
-        self.assertIsNone(result["lavaError"])
+        self.assertIn("lava", result["lavaError"])
 
     def test_cinderforge_lava_animation_stays_inside_pools(self):
         page = self.open_game((ROOT / "index.html").as_uri(), 1366, 768)
@@ -458,6 +460,8 @@ class MapsTest(unittest.TestCase):
                 click_board(600, 80)
                 self.assertIn("buildings", page.locator("#game-announcer").inner_text())
                 click_board(80, 440)
+                self.assertIn("lava", page.locator("#game-announcer").inner_text())
+                click_board(80, 120)
                 self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
                 self.assertEqual(page.locator("#coins").inner_text(), "70")
                 page.locator("#wave-button").click()
@@ -535,7 +539,7 @@ class MapsTest(unittest.TestCase):
 
                     click_board(160, 180)
                     self.assertIn("road", page.locator("#game-announcer").inner_text())
-                    click_board(80, 80)
+                    click_board(200, 80)
                     self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
                     self.assertEqual(page.locator("#coins").inner_text(), "70")
                     page.locator('[data-speed="5"]').click()
@@ -550,12 +554,14 @@ class MapsTest(unittest.TestCase):
                                      [0, 0, 100])
                     self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
                     page.set_viewport_size({"width": 1920 if width == 390 else 1440, "height": 900})
-                    click_board(80, 80)
+                    click_board(200, 80)
                     self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
-                    self.assertEqual(page.evaluate("""() => {
+                    position = page.evaluate("""() => {
                       const tower = window.testSimulation.state.towers[0];
                       return [tower.x, tower.y];
-                    }"""), [80, 80])
+                    }""")
+                    self.assertAlmostEqual(position[0], 200, delta=2)
+                    self.assertAlmostEqual(position[1], 80, delta=2)
                     page.evaluate("""() => Object.assign(window.testSimulation.state,
                       {wave: 20, gameState: 'between'})""")
                     page.wait_for_function("!document.querySelector('#move-on-option').hidden")
@@ -582,7 +588,7 @@ class MapsTest(unittest.TestCase):
 
                     page.locator("#sound-toggle").click()
                     page.locator('[data-speed="5"]').click()
-                    click_board(80, 80)
+                    click_board(200, 80)
                     page.evaluate("""() => {
                       const sim = window.testSimulation;
                       Object.assign(sim.state, {wave: 19, gameState: 'between'});
@@ -645,10 +651,12 @@ class MapsTest(unittest.TestCase):
                     self.assertEqual(page.locator("#sound-toggle").get_attribute("data-level"), "0.5")
                     page.set_viewport_size({"width": 1920 if width == 390 else 1440, "height": 900})
                     click_board(80, 120)
-                    self.assertEqual(page.evaluate("""() => {
+                    position = page.evaluate("""() => {
                       const tower = window.testSimulation.state.towers[0];
                       return [tower.x, tower.y];
-                    }"""), [80, 120])
+                    }""")
+                    self.assertAlmostEqual(position[0], 80, delta=2)
+                    self.assertAlmostEqual(position[1], 120, delta=2)
                     page.evaluate("""() => Object.assign(window.testSimulation.state,
                       {wave: 20, gameState: 'between'})""")
                     page.wait_for_function("!document.querySelector('#move-on-option').hidden")

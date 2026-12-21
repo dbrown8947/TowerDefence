@@ -5,13 +5,13 @@
   const resolutionSteps = 4;
 
   class TowerDefenceGraphics {
-    constructor({ canvas, path, grid, roadWidth, roadInnerWidth, terrain, towers, towerCards, goblinPalette }) {
+    constructor({ canvas, path, roadWidth, roadInnerWidth, terrain, lavaPools, towers, towerCards, goblinPalette }) {
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Could not create the game canvas context.");
 
       const width = canvas.width;
       const height = canvas.height;
-      const { drawBackground, setResolution } = createMapGraphics({ ctx, path, grid, roadWidth, roadInnerWidth, width, height, terrain });
+      const { drawBackground, setResolution } = createMapGraphics({ ctx, path, roadWidth, roadInnerWidth, width, height, terrain, lavaPools });
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
       const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
       const { drawProjectiles } = createProjectileGraphics(ctx);

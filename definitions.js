@@ -16,7 +16,10 @@
     killRewardsByLevel: [4, 5, 6],
     baseAttackInterval: 1.24,
     simulationStep: 1 / 60,
-    minimumTowerSpacing: 32,
+    minimumTowerSpacing: 24,
+    anvilTowerSpacing: 38,
+    anvilEmberSpacing: 40,
+    towerFootprintRadius: 10,
   };
   const towers = {
     small: { name: "Trail Warden", price: 30, damage: 1, targets: 1, speed: 1, range: 129, color: "#b8edbd" },
@@ -88,6 +91,12 @@
     grid: 40,
     roadWidth: 63,
     roadInnerWidth: 53,
+    buildingFootprints: [
+      { minX: 0, maxX: 126, minY: 11, maxY: 59 },
+      { minX: 0, maxX: 126, minY: 125, maxY: 173 },
+      { minX: 774, maxX: 900, minY: 419, maxY: 467 },
+      { minX: 774, maxX: 900, minY: 533, maxY: 560 },
+    ],
     path: [
       { x: -18, y: 92 },
       { x: 218, y: 92 },
@@ -101,12 +110,23 @@
       { x: 920, y: 500 },
     ],
   };
+  const lavaPoolOutline = [
+    [22, 64], [30, 47], [44, 43], [50, 31], [69, 34], [82, 24],
+    [99, 30], [114, 23], [130, 31], [148, 28], [156, 39], [172, 43],
+    [179, 56], [174, 70], [180, 81], [164, 93], [150, 94], [140, 104],
+    [122, 100], [105, 109], [88, 102], [73, 107], [60, 96], [43, 97],
+    [36, 85], [25, 81],
+  ];
   const maps = [
     map,
     {
       ...map,
       name: "Stonehold",
       terrain: "stone",
+      buildingFootprints: [
+        { minX: 22, maxX: 86, minY: 45, maxY: 99 },
+        { minX: 788, maxX: 840, minY: 56, maxY: 99 },
+      ],
       path: [
         { x: -18, y: 180 },
         { x: 160, y: 180 },
@@ -124,6 +144,12 @@
       ...map,
       name: "Cinderforge",
       terrain: "lava",
+      lavaPools: [
+        { x: -26, y: 380, width: 210, height: 137 },
+        { x: 264, y: 22, width: 205, height: 133 },
+        { x: 474, y: 382, width: 225, height: 146 },
+        { x: 710, y: 379, width: 208, height: 135 },
+      ],
       buildingFootprints: [
         { minX: 566, maxX: 716, minY: 20, maxY: 112 },
         { minX: 163, maxX: 291, minY: 420, maxY: 498 },
@@ -180,7 +206,7 @@
   }
 
   globalThis.TowerDefenceDefinitions = {
-    balance, towers, towerUpgrades, map, maps, goblinPalette,
+    balance, towers, towerUpgrades, map, maps, goblinPalette, lavaPoolOutline,
     enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
     enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
   };

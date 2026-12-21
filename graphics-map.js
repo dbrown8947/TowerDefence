@@ -1,11 +1,11 @@
 "use strict";
 
 (() => {
-  globalThis.createMapGraphics = ({ ctx, path, grid, roadWidth, roadInnerWidth, width, height, terrain }) => {
+  globalThis.createMapGraphics = ({ ctx, path, roadWidth, roadInnerWidth, width, height, terrain, lavaPools }) => {
     const mapArtwork = document.createElement("canvas");
     const mapCtx = mapArtwork.getContext("2d");
     if (!mapCtx) throw new Error("Could not create the map artwork context.");
-    const cinderforge = terrain === "lava" ? createCinderforgeGraphics(mapCtx, ctx) : null;
+    const cinderforge = terrain === "lava" ? createCinderforgeGraphics(mapCtx, ctx, lavaPools) : null;
     let resolution = 0;
 
     function traceMapPath(target) {
@@ -572,21 +572,6 @@
       if (terrain !== "lava") {
         mapCtx.fillStyle = shade;
         mapCtx.fillRect(0, 0, width, height);
-      }
-
-      mapCtx.strokeStyle = terrain ? "rgba(39, 35, 27, .12)" : "rgba(39, 53, 38, .055)";
-      mapCtx.lineWidth = 1;
-      for (let x = 0; !terrain && x <= width; x += grid) {
-        mapCtx.beginPath();
-        mapCtx.moveTo(x, 0);
-        mapCtx.lineTo(x, height);
-        mapCtx.stroke();
-      }
-      for (let y = 0; !terrain && y <= height; y += grid) {
-        mapCtx.beginPath();
-        mapCtx.moveTo(0, y);
-        mapCtx.lineTo(width, y);
-        mapCtx.stroke();
       }
 
       mapCtx.lineCap = "round";

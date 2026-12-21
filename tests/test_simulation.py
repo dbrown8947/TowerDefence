@@ -224,11 +224,93 @@ class SimulationTest(unittest.TestCase):
                     coins: sim.state.coins, count: sim.state.towers.length};
         }""")
         self.assertEqual(result["outside"], "Place towers inside the field.")
-        self.assertEqual(result["road"], "Keep the tower center off the road.")
-        self.assertEqual((result["built"]["x"], result["built"]["y"]), (160, 200))
+        self.assertEqual(result["road"], "Keep the tower base off the road.")
+        self.assertEqual((result["built"]["x"], result["built"]["y"]), (158, 198))
         self.assertIn("overlap", result["overlap"])
         self.assertIn("135 coins", result["price"])
         self.assertEqual((result["coins"], result["count"]), (70, 1))
+
+    def test_free_placement_obeys_precise_footprints_and_close_spacing(self):
+        result = self.page.evaluate("""() => {
+          const {maps, balance} = TowerDefenceDefinitions;
+          const roads = maps.map(map => {
+            const sim = new TowerDefenceSimulation(map);
+            const x = map.path[1].x - 55;
+            const y = map.path[0].y - map.roadWidth / 2 - balance.towerFootprintRadius;
+            return [sim.placementError(x, y, 'small'), sim.placementError(x, y - .01, 'small')];
+          });
+          const sim = new TowerDefenceSimulation(maps[0]);
+          sim.state.coins = 1000;
+          const first = sim.addTower(100.25, 200.75, 'small');
+          const tooClose = sim.placementError(124.249, 200.75, 'small');
+          const second = sim.addTower(124.25, 200.75, 'small');
+          return {
+            roads, first: [first.x, first.y], second: [second.x, second.y], tooClose,
+            invalid: [NaN, Infinity, -Infinity].map(x => sim.placementError(x, 100, 'small')),
+            bounds: [sim.placementError(27.99, 200, 'small'), sim.placementError(28, 200, 'small')],
+          };
+        }""")
+        for boundary, outside in result["roads"]:
+            self.assertIn("road", boundary)
+            self.assertIsNone(outside)
+        self.assertEqual(result["first"], [100.25, 200.75])
+        self.assertEqual(result["second"], [124.25, 200.75])
+        self.assertIn("overlap", result["tooClose"])
+        self.assertTrue(all(result["invalid"]))
+        self.assertIn("inside", result["bounds"][0])
+        self.assertIsNone(result["bounds"][1])
+
+    def test_lava_outline_and_clearance_match_artwork_on_every_pool(self):
+        result = self.page.evaluate("""() => {
+          const sim = new TowerDefenceSimulation(TowerDefenceDefinitions.maps[2]);
+          const centers = sim.lavaFootprints.map(points => {
+            const center = points.reduce((v, p) => ({x: v.x + p.x / points.length,
+                                                       y: v.y + p.y / points.length}), {x: 0, y: 0});
+            return sim.placementError(center.x, center.y, 'small');
+          });
+          const [a, b] = [sim.lavaFootprints[1][5], sim.lavaFootprints[1][6]];
+          const dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy);
+          const sample = distance => sim.placementError(
+            (a.x + b.x) / 2 + dy / length * distance,
+            (a.y + b.y) / 2 - dx / length * distance, 'small');
+          return {centers, edge: sample(0), within: sample(11.99), outside: sample(12.01)};
+        }""")
+        self.assertTrue(all(error and "lava" in error for error in result["centers"]))
+        self.assertIn("lava", result["edge"])
+        self.assertIn("lava", result["within"])
+        self.assertIsNone(result["outside"])
+
+    def test_anvil_spacing_limits_artwork_overlap_in_both_placement_orders(self):
+        pairs = self.page.evaluate("""() => {
+          const pairs = [['tall', 'small', 38], ['small', 'tall', 38],
+                         ['tall', 'tall', 38], ['tall', 'ember', 40], ['ember', 'tall', 40]];
+          return pairs.map(([first, second, spacing]) => {
+            const sim = new TowerDefenceSimulation(TowerDefenceDefinitions.maps[0]);
+            sim.state.coins = 1000;
+            sim.addTower(300, 360, first);
+            return [sim.placementError(300 + spacing - .01, 360, second),
+                    sim.placementError(300 + spacing, 360, second)];
+          });
+        }""")
+        for too_close, allowed in pairs:
+            self.assertIn("overlap", too_close)
+            self.assertIsNone(allowed)
+
+    def test_map_buildings_block_tower_bases(self):
+        errors = self.page.evaluate("""() => {
+          const maps = TowerDefenceDefinitions.maps;
+          const points = [
+            [[70, 40], [70, 150], [830, 445]],
+            [[55, 80], [813, 75]],
+            [[640, 60], [220, 460]],
+          ];
+          return maps.map((map, i) => {
+            const sim = new TowerDefenceSimulation(map);
+            return points[i].map(([x, y]) => sim.placementError(x, y, 'small'));
+          });
+        }""")
+        for map_errors in errors:
+            self.assertTrue(all(error and "buildings" in error for error in map_errors))
 
     def test_selling_refunds_a_rounded_down_share_once(self):
         result = self.page.evaluate("""() => {
