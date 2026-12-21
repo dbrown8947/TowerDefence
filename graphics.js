@@ -462,7 +462,6 @@
           ctx.lineWidth = 2;
           ctx.stroke();
         }
-        enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
         if (targetFeedback) {
           const position = enemyPosition(targetFeedback);
           ctx.beginPath();
@@ -471,6 +470,7 @@
           ctx.strokeStyle = "#fff1a7";
           ctx.stroke();
         }
+        enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
         bloodParticles.forEach((particle) => {
           const progress = particle.age / particle.duration;
           ctx.beginPath();
