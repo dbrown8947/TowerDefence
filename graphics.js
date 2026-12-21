@@ -347,7 +347,7 @@
         ctx.restore();
       }
 
-      function drawPlacementPreview(preview, enemies, enemyPosition) {
+      function drawPlacementPreview(preview, enemies, enemyPosition, obstruction) {
         const definition = towers[preview.towerType];
         ctx.beginPath();
         ctx.arc(preview.x, preview.y, definition.range, 0, Math.PI * 2);
@@ -373,10 +373,13 @@
               x: Math.max(8, Math.min(width - textWidth - 8, preview.x - textWidth / 2 + offsetX)),
               y: Math.max(8, Math.min(height - labelHeight - 8, preview.y + offsetY)),
             })));
-          const { x, y } = candidates.find((candidate) => positions.every((position) =>
-            candidate.x + textWidth < position.x - 16 || candidate.x > position.x + 16 ||
-            candidate.y + labelHeight < position.y - 30 || candidate.y > position.y + 20
-          )) ?? candidates[0];
+          const { x, y } = candidates.find((candidate) =>
+            (!obstruction || candidate.x + textWidth < obstruction.x || candidate.x > obstruction.x + obstruction.width ||
+              candidate.y + labelHeight < obstruction.y || candidate.y > obstruction.y + obstruction.height) &&
+            positions.every((position) =>
+              candidate.x + textWidth < position.x - 16 || candidate.x > position.x + 16 ||
+              candidate.y + labelHeight < position.y - 30 || candidate.y > position.y + 20)
+          ) ?? candidates[0];
           ctx.fillStyle = preview.rejected ? "#6e1515" : "#361d1b";
           ctx.fillRect(x, y, textWidth, labelHeight);
           ctx.fillStyle = "#fff4df";
@@ -387,7 +390,7 @@
         }
       }
 
-      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, towerFeedback, targetFeedback, selectedTower, hoveredTower, enemyPosition, escapeFeedback, time }) => {
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, feedbackObstruction, towerFeedback, targetFeedback, selectedTower, hoveredTower, enemyPosition, escapeFeedback, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
         ctx.drawImage(poolLayer, 0, 0, width, height);
@@ -494,7 +497,7 @@
           ctx.stroke();
           ctx.restore();
         }
-        if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition);
+        if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition, feedbackObstruction);
       };
 
       this.resize();

@@ -602,12 +602,25 @@
 
   function render(time = performance.now()) {
     const hoveredTower = !activeScene && !openingPending && hoverPointer ? towerAt(hoverPointer) : null;
+    const placementPreview = getPlacementPreview();
+    let feedbackObstruction = null;
+    if (placementPreview?.reason) {
+      const board = canvas.getBoundingClientRect();
+      const indicator = speedIndicator.getBoundingClientRect();
+      feedbackObstruction = {
+        x: (indicator.left - board.left) * width / board.width,
+        y: (indicator.top - board.top) * height / board.height,
+        width: indicator.width * width / board.width,
+        height: indicator.height * height / board.height,
+      };
+    }
     canvas.style.cursor = hoveredTower ? "pointer" : selectedTower ? "crosshair" : "default";
     graphics.render({
       towers: game.towers,
       enemies: game.enemies,
       projectiles: game.projectiles,
-      placementPreview: getPlacementPreview(),
+      placementPreview,
+      feedbackObstruction,
       towerFeedback: towerFeedback && time < towerFeedback.until && game.towers.includes(towerFeedback.tower)
         ? towerFeedback.tower : null,
       targetFeedback: targetFeedback && time < targetFeedback.until &&

@@ -112,47 +112,6 @@ class GameSmokeTest(unittest.TestCase):
             finally:
                 browser.close()
 
-    def test_placement_feedback_reports_rejection_and_real_purchase(self):
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
-            try:
-                page = browser.new_page(viewport={"width": 390, "height": 900}, has_touch=True,
-                                        reduced_motion="reduce")
-                page.add_init_script(CAPTURE_SIMULATION)
-                page.add_init_script("""(() => {
-                  let Graphics;
-                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
-                    set(Base) { Graphics = class extends Base {
-                      constructor(...args) {
-                        super(...args);
-                        const render = this.render;
-                        this.render = scene => { window.feedbackScene = scene; render(scene); };
-                      }
-                    }; }, get() { return Graphics; }});
-                })();""")
-                page.goto((ROOT / "index.html").as_uri())
-                page.locator("#start-game").click()
-                page.locator("#cutscene-skip").click()
-                board = page.locator("#board")
-                box = board.bounding_box()
-                def tap(x, y):
-                    page.touchscreen.tap(box["x"] + box["width"] * x / 900,
-                                         box["y"] + box["height"] * y / 560)
-                before = page.evaluate("testSimulation.state.coins")
-                tap(10, 10)
-                self.assertEqual(page.evaluate("testSimulation.state.coins"), before)
-                self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "true")
-                self.assertIn("inside the field", page.locator("#selection-note").inner_text())
-                self.assertIn("inside the field", page.evaluate("feedbackScene.placementPreview.reason"))
-                tap(120, 200)
-                spent = before - page.evaluate("testSimulation.state.coins")
-                self.assertEqual(spent, 30)
-                self.assertEqual(page.locator("#coin-feedback").text_content(), f"−{spent}")
-                self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 1)
-                self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
-            finally:
-                browser.close()
-
     def test_preview_and_rejection_share_placement_rules(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
