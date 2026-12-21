@@ -299,12 +299,25 @@ class AudioTest(unittest.TestCase):
             audio.play("goblinSpawn");
             audio.play("goblinEscape");
             const immediate = context.sources.length;
-            audio.lastPlayed.set("goblin", performance.now() - 4100);
+            audio.lastPlayed.set("goblinEscape", performance.now() - 300);
             audio.play("goblinEscape");
             return {active, stopped, immediate, later:context.sources.length};
           } finally { window.Audio = NativeAudio; }
         }""")
-        self.assertEqual(result, {"active": 6, "stopped": 4, "immediate": 2, "later": 4})
+        self.assertEqual(result, {"active": 6, "stopped": 4, "immediate": 4, "later": 6})
+
+    def test_spawn_and_escape_cues_do_not_mute_each_other(self):
+        result = self.page.evaluate("""() => {
+          const audio = new TowerDefenceAudio(), context = makeContext();
+          audio.context = context;
+          audio.play("goblinSpawn");
+          audio.play("goblinEscape");
+          const both = context.sources.length;
+          audio.play("goblinSpawn");
+          audio.play("goblinEscape");
+          return {both, throttled:context.sources.length};
+        }""")
+        self.assertEqual(result, {"both": 4, "throttled": 4})
 
     def test_all_tower_types_and_upgrades_use_their_own_pair(self):
         result = self.page.evaluate("""() => {
