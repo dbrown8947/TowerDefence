@@ -40,9 +40,11 @@ button:focus-visible, a:focus-visible, .cutscene-voice-toggle input:focus-visibl
 }
 
 .topbar {
+  border-left: 3px ridge var(--iron-edge);
+  border-right: 3px ridge var(--iron-edge);
   border-bottom: 3px ridge var(--iron-edge);
   background: linear-gradient(90deg, var(--iron-tint), transparent), url("assets/ui/carved-iron.svg");
-  box-shadow: 0 5px 12px #0007;
+  box-shadow: inset 1px 0 #111a15, inset -1px 0 #111a15, 0 5px 12px #0007;
 }
 
 h1, .panel h2, .cutscene-heading h2 {
@@ -67,7 +69,9 @@ h1, .panel h2, .cutscene-heading h2 {
   border: 2px ridge var(--iron-edge);
   border-radius: 0;
   background: var(--iron-base);
-  box-shadow: 0 0 0 1px #0a110e, 0 0 0 2px var(--iron-edge), 0 7px 20px #0009;
+  box-shadow: 0 0 0 1px #101a15, 0 0 0 3px var(--iron-edge),
+    0 0 0 5px var(--iron-base), 0 0 0 7px var(--iron-edge),
+    0 0 0 8px #101a15, 0 0 0 9px var(--iron-bright), 0 8px 20px #0009;
 }
 .board-announcement { z-index: 2; }
 .announcement-plaque {
@@ -98,6 +102,10 @@ h1, .panel h2, .cutscene-heading h2 {
   background:
     radial-gradient(circle, var(--iron-bright) 1px, #26352a 2px, transparent 3px) 5px 5px / 8px 8px no-repeat,
     radial-gradient(circle, var(--iron-bright) 1px, #26352a 2px, transparent 3px) calc(100% - 13px) 5px / 8px 8px no-repeat,
+    radial-gradient(circle, var(--iron-bright) 1px, #26352a 2px, transparent 3px) 5px calc(100% - 13px) / 8px 8px no-repeat,
+    radial-gradient(circle, var(--iron-bright) 1px, #26352a 2px, transparent 3px) calc(100% - 13px) calc(100% - 13px) / 8px 8px no-repeat,
+    linear-gradient(90deg, var(--iron-edge), var(--iron-base), transparent) left / 5px 100% no-repeat,
+    linear-gradient(270deg, var(--iron-edge), var(--iron-base), transparent) right / 5px 100% no-repeat,
     linear-gradient(115deg, color-mix(in srgb, var(--iron-tint) 76%, transparent), color-mix(in srgb, var(--iron-base) 86%, transparent)), url("assets/ui/carved-iron.svg");
   box-shadow: inset 0 0 0 2px #101a14, inset 0 0 0 3px #d8c78844, inset 0 0 20px #0008, 0 6px 15px #0007;
 }
@@ -220,6 +228,25 @@ h1, .panel h2, .cutscene-heading h2 {
   .cutscene { border-width: 3px; }
 }
 @media (min-width: 1100px) {
+  .topbar {
+    position: relative;
+    isolation: isolate;
+    border-left: 0;
+    border-right: 0;
+    border-bottom-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  .topbar::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(50% - 50vw) -3px;
+    border-bottom: 3px ridge var(--iron-edge);
+    background: linear-gradient(90deg, var(--iron-tint), transparent), url("assets/ui/carved-iron.svg");
+    box-shadow: 0 5px 12px #0007;
+    pointer-events: none;
+  }
   .selected-panel:not([hidden]) {
     grid-template-rows: 40px 20px minmax(35px, max-content) 50px minmax(110px, max-content) 38px;
   }

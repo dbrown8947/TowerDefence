@@ -21,8 +21,30 @@ class LayoutTest(unittest.TestCase):
           });
         })();""")
         page.goto((ROOT / "index.html").as_uri())
+        page.wait_for_function("document.body.dataset.map !== '0' || document.querySelector('#cutscene').open")
         page.evaluate("document.querySelector('#cutscene-skip').click()")
         return page
+
+    def test_title_ribbon_spans_wide_viewports_without_horizontal_overflow(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height in ((1440, 900), (1920, 1080), (390, 844)):
+                    with self.subTest(width=width):
+                        page = self.open_game(browser, width, height)
+                        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                        if width >= 1100:
+                            ribbon = page.locator(".topbar").evaluate("""node => {
+                              const box = node.getBoundingClientRect();
+                              const style = getComputedStyle(node, '::before');
+                              return {left: box.left + parseFloat(style.left),
+                                      width: parseFloat(style.width)};
+                            }""")
+                            self.assertAlmostEqual(ribbon["left"], 0, delta=1)
+                            self.assertAlmostEqual(ribbon["width"], width, delta=1)
+                        page.close()
+            finally:
+                browser.close()
 
     def test_map_palette_tracks_progression_and_reset(self):
         with sync_playwright() as playwright:

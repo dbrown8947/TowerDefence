@@ -655,12 +655,23 @@ class CutsceneTest(unittest.TestCase):
                     self.assertEqual(page.evaluate("window.testClips.length"), 0)
                     page.close()
 
-    def test_welcome_waits_for_opening_and_plays_once(self):
-        for action in ("complete", "skip", "shortcut"):
-            with self.subTest(action=action):
-                page = self.browser.new_page()
+    def test_welcome_finishes_before_opening_without_starting_gameplay(self):
+        for transport, motion, action in (("file", "no-preference", "skip"),
+                                          ("http", "reduce", "complete")):
+            with self.subTest(transport=transport, reduced_motion=motion, action=action):
+                page = self.browser.new_page(reduced_motion=motion)
                 self.addCleanup(page.close)
                 page.add_init_script("""(() => {
+                  let Simulation;
+                  window.testUpdates = 0;
+                  Object.defineProperty(window, 'TowerDefenceSimulation', {
+                    configurable: true,
+                    set(Base) { Simulation = class extends Base {
+                      constructor(...args) { super(...args); window.testSimulation = this; }
+                      update(...args) { window.testUpdates++; return super.update(...args); }
+                    }; },
+                    get() { return Simulation; },
+                  });
                   let AudioClass;
                   window.testCues = [];
                   Object.defineProperty(window, 'TowerDefenceAudio', {
@@ -674,30 +685,47 @@ class CutsceneTest(unittest.TestCase):
                     get() { return AudioClass; },
                   });
                 })();""")
-                suffix = "?map=2" if action == "shortcut" else ""
-                page.goto((ROOT / "index.html").as_uri() + suffix)
+                url = ((ROOT / "index.html").as_uri() if transport == "file"
+                       else f"http://127.0.0.1:{self.server.server_port}/index.html")
+                page.goto(url)
                 announcement = page.locator("#board-announcement")
-                if action != "shortcut":
-                    self.scene(page, "opening")
-                    self.assertTrue(announcement.is_hidden())
-                    self.assertNotIn("announcementSpin", page.evaluate("window.testCues"))
-                    if action == "skip":
-                        page.wait_for_timeout(3100)
-                        self.assertTrue(announcement.is_hidden())
-                        page.locator("#cutscene-skip").click()
-                    else:
-                        while page.locator("#cutscene").evaluate("element => element.open"):
-                            page.locator("#cutscene-next").click()
                 self.assertTrue(announcement.is_visible())
-                self.assertEqual(page.locator("#announcement-title").inner_text(),
-                                 "Map 2: Stonehold" if action == "shortcut" else "Welcome to Tower Defence")
+                self.assertEqual(page.locator("#announcement-title").inner_text(), "Welcome to Tower Defence")
+                self.assertFalse(page.locator("#cutscene").evaluate("node => node.open"))
                 self.assertEqual(page.evaluate("window.testCues.filter(name => name === 'announcementSpin').length"), 1)
-                remaining = announcement.evaluate("""element => {
-                  const animation = element.getAnimations()[0];
-                  return animation.effect.getTiming().duration - animation.currentTime;
+                page.evaluate("""() => {
+                  document.querySelector('#wave-button').click();
+                  document.querySelector('#board').click();
+                  document.querySelector('#reset-button').click();
                 }""")
-                self.assertGreater(remaining, 2000)
+                page.wait_for_timeout(500)
+                self.assertEqual(page.evaluate("window.testUpdates"), 0)
+                self.assertEqual(page.evaluate("window.testSimulation.state.wave"), 0)
+                self.assertEqual(page.evaluate("window.testSimulation.state.towers.length"), 0)
+                self.assertFalse(page.locator("#cutscene").evaluate("node => node.open"))
+                self.scene(page, "opening")
+                self.assertTrue(announcement.is_hidden())
+                self.assertEqual(page.evaluate("window.testCues.filter(name => name === 'announcementSpin').length"), 2)
+                self.assertEqual(page.evaluate("window.testUpdates"), 0)
+                if action == "skip":
+                    page.locator("#cutscene-skip").click()
+                else:
+                    while page.locator("#cutscene").evaluate("element => element.open"):
+                        page.locator("#cutscene-next").click()
+                self.assertTrue(announcement.is_hidden())
+                page.wait_for_timeout(250)
+                self.assertEqual(page.evaluate("window.testCues.filter(name => name === 'announcementSpin').length"), 2)
+                self.assertGreater(page.evaluate("window.testUpdates"), 0)
                 page.close()
+
+    def test_map_shortcut_does_not_show_opening_cutscene(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.goto((ROOT / "index.html").as_uri() + "?map=2")
+        self.assertFalse(page.locator("#cutscene").evaluate("node => node.open"))
+        self.assertTrue(page.locator("#board-announcement").is_visible())
+        self.assertEqual(page.locator("#announcement-title").inner_text(), "Map 2: Stonehold")
+        self.assertFalse(page.locator("#wave-button").evaluate("node => node.closest('[inert]') !== null"))
 
     def test_all_dialogue_and_controls_fit_small_screen(self):
         page = self.open_game((ROOT / "index.html").as_uri(), 320, 480)

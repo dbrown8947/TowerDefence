@@ -2,6 +2,13 @@
 
 A browser-based tower-defence game and AI experiment. Open `index.html` in a modern browser or serve the folder with a static file server. No build step is required.
 
+## Historical versions
+
+- [First version](history/first/index.html)
+- [Playable prototype](history/playable-prototype/index.html)
+
+See the [snapshot notes](history/README.md) for their original commits.
+
 ## Play
 
 Choose a defence, place it off the road, and start a wave. Select placed towers to upgrade, change targeting, or sell them. Use the controls to adjust speed and sound or reset the current map.

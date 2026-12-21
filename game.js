@@ -111,6 +111,7 @@
   let announcementTimer;
   let announcementExitSoundTimer;
   let pendingAnnouncement = null;
+  let openingPending = false;
   const audio = new window.TowerDefenceAudio();
   let activeScene = null;
   let sceneIndex = 0;
@@ -119,6 +120,13 @@
   let voiceGeneration = 0;
   let finalVictorySeen = false;
   let defeatSeen = false;
+
+  function setOpeningPending(pending) {
+    openingPending = pending;
+    canvas.inert = pending;
+    document.querySelector(".sidebar").inert = pending;
+    document.querySelector(".wave-panel").inert = pending;
+  }
 
   function showScene(name, onComplete = null) {
     if (activeScene) return;
@@ -254,12 +262,12 @@
     lastMessage = null;
     finalVictorySeen = false;
     defeatSeen = false;
+    setOpeningPending(showOpening);
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
     document.body.dataset.map = String(mapIndex);
     setSelectedTower("small");
     setGameSpeed(1);
     render();
-    if (showOpening) showScene("opening");
     updateInterface();
   }
 
@@ -297,7 +305,7 @@
     announcement.style.setProperty("--announcement-travel", `${distance}px`);
   }
 
-  function showAnnouncement(title, subtitle = "") {
+  function showAnnouncement(title, subtitle = "", onComplete = null) {
     if (activeScene) {
       pendingAnnouncement = [title, subtitle];
       return;
@@ -318,9 +326,25 @@
     if (audio.level !== 0) {
       announcementExitSoundTimer = setTimeout(() => audio.play("announcementSpin"), duration * 0.82);
     }
-    announcementTimer = setTimeout(() => {
+    function finishAnnouncement() {
+      announcement.removeEventListener("animationend", onAnimationEnd);
+      announcement.removeEventListener("animationcancel", onAnimationEnd);
+      clearTimeout(announcementTimer);
       announcement.hidden = true;
       announcement.classList.remove("is-visible");
+      if (onComplete) onComplete();
+    }
+    function onAnimationEnd(event) {
+      if (event.target === announcement) finishAnnouncement();
+    }
+    if (onComplete) {
+      announcement.addEventListener("animationend", onAnimationEnd);
+      announcement.addEventListener("animationcancel", onAnimationEnd);
+    }
+    announcementTimer = setTimeout(() => {
+      if (!onComplete || !announcement.getAnimations().some(animation => animation.playState === "running")) {
+        finishAnnouncement();
+      }
     }, duration);
   }
 
@@ -378,7 +402,11 @@
     const stateKey = `${game.gameState}:${game.wave}`;
     if (stateKey !== lastAnnouncedState) {
       if (game.gameState === "ready") {
-        showAnnouncement(mapIndex === 0 ? "Welcome to Tower Defence" : `Map ${mapIndex + 1}: ${currentMap.name}`);
+        showAnnouncement(mapIndex === 0 ? "Welcome to Tower Defence" : `Map ${mapIndex + 1}: ${currentMap.name}`,
+          "", openingPending ? () => {
+            setOpeningPending(false);
+            showScene("opening");
+          } : null);
       } else if (game.gameState === "playing") {
         showAnnouncement(`Wave ${game.wave}`);
       } else if (game.gameState === "between") {
@@ -470,11 +498,11 @@
       waveButton.disabled = true;
     }
 
-    if (!activeScene && game.gameState === "over" && !defeatSeen) {
+    if (!activeScene && !openingPending && game.gameState === "over" && !defeatSeen) {
       defeatSeen = true;
       playSimulationEvents();
       showScene("defeat");
-    } else if (!activeScene && mapIndex === 2 && game.gameState === "between"
+    } else if (!activeScene && !openingPending && mapIndex === 2 && game.gameState === "between"
                && game.wave === 20 && !finalVictorySeen) {
       finalVictorySeen = true;
       playSimulationEvents();
@@ -485,8 +513,8 @@
   function frame(timestamp) {
     const delta = lastFrame === 0 ? 0 : Math.max(0, Math.min((timestamp - lastFrame) / 1000, 0.05));
     lastFrame = timestamp;
-    if (!activeScene) simulationAccumulator += delta * game.simulationSpeed;
-    while (!activeScene && simulationAccumulator >= simulationStep) {
+    if (!activeScene && !openingPending) simulationAccumulator += delta * game.simulationSpeed;
+    while (!activeScene && !openingPending && simulationAccumulator >= simulationStep) {
       simulation.update(simulationStep);
       graphics.advanceAnimations(simulationStep);
       // Capture shots that may expire before the next rendered frame.
@@ -517,20 +545,20 @@
 
   towerCards.forEach((card) => {
     card.addEventListener("click", (event) => {
-      if (activeScene) return;
+      if (activeScene || openingPending) return;
       audio.unlock(event);
       setSelectedTower(card.dataset.tower);
     });
   });
   speedButtons.forEach((button) => {
     button.addEventListener("click", (event) => {
-      if (activeScene) return;
+      if (activeScene || openingPending) return;
       audio.unlock(event);
       setGameSpeed(Number(button.dataset.speed));
     });
   });
   waveButton.addEventListener("click", (event) => {
-    if (activeScene) return;
+    if (activeScene || openingPending) return;
     audio.unlock(event);
     simulation.startWave();
     playSimulationEvents();
@@ -542,7 +570,7 @@
   }
 
   moveOnButton.addEventListener("click", (event) => {
-    if (activeScene || !canMoveOn() || mapIndex + 1 >= maps.length) return;
+    if (activeScene || openingPending || !canMoveOn() || mapIndex + 1 >= maps.length) return;
     audio.unlock(event);
     showScene(mapIndex === 0 ? "stonehold" : "forge", () => {
       mapIndex += 1;
@@ -554,14 +582,14 @@
     });
   });
   resetButton.addEventListener("click", (event) => {
-    if (activeScene) return;
+    if (activeScene || openingPending) return;
     if (window.confirm("Reset the game? All current progress will be lost.")) {
       audio.unlock(event);
       resetGame();
     }
   });
   sellButton.addEventListener("click", (event) => {
-    if (activeScene) return;
+    if (activeScene || openingPending) return;
     audio.unlock(event);
     if (selectedPlacedTower && simulation.sellTower(selectedPlacedTower)) {
       graphics.forgetTower(selectedPlacedTower);
@@ -571,7 +599,7 @@
     updateInterface();
   });
   upgradeOptions.addEventListener("click", (event) => {
-    if (activeScene) return;
+    if (activeScene || openingPending) return;
     const button = event.target.closest("[data-upgrade]");
     if (!button || !upgradeOptions.contains(button)) return;
     audio.unlock(event);
@@ -581,7 +609,7 @@
   });
   targetButtons.forEach((button) => {
     button.addEventListener("click", (event) => {
-      if (activeScene) return;
+      if (activeScene || openingPending) return;
       audio.unlock(event);
       if (selectedPlacedTower) simulation.setTargetPriority(selectedPlacedTower, button.dataset.priority);
       updateInterface();
@@ -660,7 +688,7 @@
   }
   updateWaveLayout();
   canvas.addEventListener("click", (event) => {
-    if (activeScene) return;
+    if (activeScene || openingPending) return;
     audio.unlock(event);
     const point = canvasPoint(event);
     const tower = towerAt(point);
