@@ -45,7 +45,7 @@
     },
     fast: {
       overclock: {
-        name: "Gearshot Overclock", price: 90, speedBonus: 0.5, color: "#f0ac62",
+        name: "Gearshot Overclock", price: 35, speedBonus: 0.5, color: "#f0ac62",
         description: "Fires 50% faster. Speed bonuses stack additively.",
       },
       ricochet: {

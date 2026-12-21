@@ -870,7 +870,7 @@ class SimulationTest(unittest.TestCase):
           const sim = makeSimulation();
           sim.state.coins = 1000;
           const tower = sim.addTower(160, 200, "fast");
-          const price = branch === "overclock" ? 90 : 95;
+          const price = branch === "overclock" ? 35 : 95;
           sim.state.coins = price - 1;
           const poor = sim.upgradeTower(tower, branch);
           const message = sim.state.message;
@@ -884,11 +884,34 @@ class SimulationTest(unittest.TestCase):
         for result in results:
             with self.subTest(branch=result["branch"]):
                 self.assertFalse(result["poor"])
-                price = 90 if result["branch"] == "overclock" else 95
+                price = 35 if result["branch"] == "overclock" else 95
                 self.assertIn(f"{price} coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["duplicate"])
                 self.assertEqual((result["spent"], result["refund"]), (75 + price, (75 + price) * 3 // 4))
+
+    def test_overclock_marginal_value_exceeds_new_gearshot_at_fixed_step(self):
+        result = self.page.evaluate("""() => {
+          const measure = upgrade => {
+            const sim = makeSimulation();
+            const tower = {type:'fast', x:80, y:160, cooldown:0, upgrade};
+            const enemy = {distance:80, hp:100000, maxHp:100000, level:1, speed:0};
+            Object.assign(sim.state, {gameState:'playing', spawnRemaining:1, spawnTimer:100000,
+              towers:[tower], enemies:[enemy]});
+            let shots = 0;
+            for (let i = 0; i < 4250; i++) {
+              sim.update(TowerDefenceDefinitions.balance.simulationStep);
+              shots += sim.drainEvents().filter(event => event.name === 'towerFire').length;
+            }
+            return shots;
+          };
+          return {base:measure(null), upgraded:measure('overclock'),
+            towerPrice:TowerDefenceDefinitions.towers.fast.price,
+            upgradePrice:TowerDefenceDefinitions.towerUpgrades.fast.overclock.price};
+        }""")
+        base = result["base"]
+        added = result["upgraded"] - base
+        self.assertGreater(added * result["towerPrice"], base * result["upgradePrice"])
 
     def test_overclock_and_captain_speed_bonuses_add(self):
         result = self.page.evaluate("""() => {

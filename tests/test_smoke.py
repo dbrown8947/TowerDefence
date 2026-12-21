@@ -1378,7 +1378,7 @@ class GameSmokeTest(unittest.TestCase):
             try:
                 for width, branch in [(1440, "overclock"), (390, "ricochet")]:
                     with self.subTest(width=width, branch=branch):
-                        price = 90 if branch == "overclock" else 95
+                        price = 35 if branch == "overclock" else 95
                         refund = (75 + price) * 3 // 4
                         page = browser.new_page(viewport={"width": width, "height": 900})
                         page.add_init_script(CAPTURE_SIMULATION)
