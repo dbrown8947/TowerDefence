@@ -13,6 +13,11 @@
   const waveTitle = document.querySelector("#wave-title");
   const waveCopy = document.querySelector("#wave-copy");
   const waveButton = document.querySelector("#wave-button");
+  const wavePreview = document.querySelector("#wave-preview");
+  const previewTitle = document.querySelector("#preview-title");
+  const previewTotal = document.querySelector("#preview-total");
+  const previewLineup = document.querySelector("#preview-lineup");
+  const previewWarning = document.querySelector("#preview-warning");
   const resetButton = document.querySelector("#reset-button");
   const soundToggle = document.querySelector("#sound-toggle");
   const musicToggle = document.querySelector("#music-toggle");
@@ -82,6 +87,7 @@
     },
     towers, towerUpgrades, maps, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
     enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel, isBossWave,
+    waveLineupForWave,
   } = window.TowerDefenceDefinitions;
   // Temporary Map 2 review shortcut; normal play starts on Map 1.
   let mapIndex = new URLSearchParams(window.location.search).get("map") === "2" ? 1 : 0;
@@ -658,7 +664,43 @@
     displayedUpgradeType = type;
   }
 
+  let displayedPreviewWave = null;
+  function updateWavePreview() {
+    const wave = game.gameState === "ready" || game.gameState === "between" ? game.wave + 1 : null;
+    const incoming = wave !== null && wave <= maxWave ? wave : null;
+    if (incoming === displayedPreviewWave) return;
+    displayedPreviewWave = incoming;
+    if (incoming === null) {
+      wavePreview.hidden = true;
+      return;
+    }
+
+    const lineup = waveLineupForWave(incoming);
+    const standard = enemyStatsForWave(incoming, 2);
+    previewTitle.textContent = `Incoming: Wave ${lineup.wave}`;
+    previewTotal.textContent = `${lineup.totalCount} enemies total`;
+    const rows = [];
+    if (lineup.boss) {
+      const row = document.createElement("li");
+      const label = document.createElement("strong");
+      label.textContent = "Boss";
+      row.append(label, `: 1 · ${lineup.boss.hp} HP · leads wave (${lineup.boss.hp / standard.hp}× health, ${Math.round(lineup.boss.speed / standard.speed * 100)}% speed)`);
+      rows.push(row);
+    }
+    for (const group of lineup.groups) {
+      const row = document.createElement("li");
+      const label = group.level === standard.level && group.hp === standard.hp && group.speed === standard.speed
+        ? "Standard" : "Stronger";
+      row.textContent = `${label}: ${group.count} · ${group.hp} HP`;
+      rows.push(row);
+    }
+    previewLineup.replaceChildren(...rows);
+    previewWarning.textContent = "Escape costs: ordinary 1 life; boss 5 lives.";
+    wavePreview.hidden = false;
+  }
+
   function updateInterface() {
+    updateWavePreview();
     const stateKey = `${game.gameState}:${game.wave}`;
     if (!awaitingStart && stateKey !== lastAnnouncedState) {
       if (game.gameState === "ready") {

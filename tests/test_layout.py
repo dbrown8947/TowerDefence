@@ -26,6 +26,114 @@ class LayoutTest(unittest.TestCase):
         page.evaluate("document.querySelector('#cutscene-skip').click()")
         return page
 
+    def test_incoming_preview_lifecycle_and_boss_details(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height in ((1440, 1000), (390, 844)):
+                    with self.subTest(width=width):
+                        page = self.open_game(browser, width, height)
+                        preview = page.locator("#wave-preview")
+                        self.assertTrue(preview.is_visible())
+                        self.assertIn("Incoming: Wave 1", preview.inner_text())
+                        self.assertIn("7 enemies total", preview.inner_text())
+                        page.evaluate("""() => {
+                          window.previewMutations = 0;
+                          new MutationObserver(records => window.previewMutations += records.length)
+                            .observe(document.querySelector('#wave-preview'), {childList:true, subtree:true, characterData:true});
+                        }""")
+                        page.wait_for_timeout(150)
+                        self.assertEqual(page.evaluate("window.previewMutations"), 0)
+                        page.locator("#wave-button").click()
+                        self.assertTrue(preview.is_hidden())
+                        self.assertIn("Wave 1 underway", page.locator("#wave-title").inner_text())
+                        self.assertIn("enemies left", page.locator("#wave-copy").inner_text())
+
+                        for wave, total, hp, multiplier in ((4, 16, 14, 2), (9, 26, 30, 3)):
+                            page.evaluate("""wave => Object.assign(window.testSimulation.state,
+                              {gameState:'between', wave, enemies:[], spawnRemaining:0, bossPending:false})""", wave)
+                            page.wait_for_function(
+                                "wave => document.querySelector('#preview-title').textContent === `Incoming: Wave ${wave + 1}`",
+                                arg=wave)
+                            text = preview.inner_text()
+                            self.assertIn(f"{total} enemies total", text)
+                            self.assertIn(f"Boss: 1 · {hp} HP · leads wave ({multiplier}× health, 75% speed)", text)
+                            self.assertIn("Standard:", text)
+                            self.assertIn("Stronger:", text)
+                            self.assertIn("ordinary 1 life; boss 5 lives", text)
+                            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                            if wave == 4:
+                                page.locator("#wave-button").click()
+                                self.assertTrue(preview.is_hidden())
+                                self.assertTrue(page.evaluate("window.testSimulation.state.bossPending"))
+                                self.assertEqual(page.locator("#announcement-subtitle").text_content(),
+                                                 "Goblin boss incoming!")
+                        self.assertIn("Standard: 18 · 10 HP", preview.inner_text())
+                        self.assertIn("Stronger: 7 · 11 HP", preview.inner_text())
+                        page.locator("#reset-button").focus()
+                        page.evaluate("""() => Object.assign(window.testSimulation.state,
+                          {gameState:'between', wave:20})""")
+                        page.wait_for_function("document.querySelector('#preview-title').textContent === 'Incoming: Wave 21'")
+                        self.assertEqual(page.evaluate("document.activeElement.id"), "reset-button")
+                        page.locator(".move-on-button").click()
+                        page.locator("#cutscene-skip").click()
+                        page.locator("#cutscene-next-map").click()
+                        page.wait_for_function("document.querySelector('#preview-title').textContent === 'Incoming: Wave 1'")
+                        self.assertEqual(page.locator("body").get_attribute("data-map"), "1")
+                        page.evaluate("""() => Object.assign(window.testSimulation.state,
+                          {gameState:'between', wave:4})""")
+                        page.wait_for_function("document.querySelector('#preview-title').textContent === 'Incoming: Wave 5'")
+                        page.once("dialog", lambda dialog: dialog.accept())
+                        page.locator("#reset-button").click()
+                        self.assertIn("Incoming: Wave 1", preview.inner_text())
+                        for state in ("over", "complete"):
+                            page.evaluate("""state => Object.assign(window.testSimulation.state,
+                              {gameState:state, wave:100, enemies:[], spawnRemaining:0, bossPending:false})""", state)
+                            page.wait_for_function("""state => document.querySelector('#wave-title').textContent ===
+                              (state === 'over' ? 'Game over' : 'All waves cleared')""", arg=state)
+                            page.wait_for_function("document.querySelector('#wave-preview').hidden")
+                            self.assertNotIn("Wave 101", preview.inner_text())
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_boss_preview_fits_and_layout_settles(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width, height in ((1366, 768), (1440, 1000), (1920, 1080), (390, 844)):
+                    with self.subTest(width=width):
+                        page = self.open_game(browser, width, height)
+                        page.evaluate("""() => {
+                          window.layoutChanges = 0;
+                          new MutationObserver(() => window.layoutChanges++)
+                            .observe(document.querySelector('.game-layout'), {attributes:true, attributeFilter:['class']});
+                        }""")
+                        for wave in (4, 9, 19, 99):
+                            page.evaluate("""wave => Object.assign(window.testSimulation.state,
+                              {gameState:'between', wave})""", wave)
+                            page.wait_for_function(
+                                "wave => document.querySelector('#preview-title').textContent === `Incoming: Wave ${wave + 1}`",
+                                arg=wave)
+                            page.wait_for_timeout(200)
+                            baseline = page.evaluate("window.layoutChanges")
+                            page.wait_for_timeout(200)
+                            self.assertEqual(page.evaluate("window.layoutChanges"), baseline)
+                            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                            if width >= 1100:
+                                self.assertEqual(page.evaluate("document.documentElement.scrollHeight"), height)
+                            preview = page.locator("#wave-preview").bounding_box()
+                            start = page.locator("#wave-button").bounding_box()
+                            self.assertLessEqual(preview["y"] + preview["height"], start["y"] + 1)
+                            self.assertEqual(page.evaluate("""() => [...document.querySelectorAll(
+                              '.wave-panel, .wave-panel button, .wave-preview, .wave-preview li'
+                            )].filter(el => el.getClientRects().length &&
+                              (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1))
+                              .map(el => el.outerHTML.slice(0, 120))"""), [])
+                        page.close()
+            finally:
+                browser.close()
+
     def test_title_ribbon_spans_wide_viewports_without_horizontal_overflow(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
