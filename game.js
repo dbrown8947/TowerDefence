@@ -135,6 +135,8 @@
   let coinFeedbackUntil = 0;
   let upgradeFeedback = null;
   let upgradeRejection = null;
+  let targetFeedback = null;
+  let targetNotice = null;
   let hoverPointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
@@ -400,6 +402,8 @@
     coinFeedbackUntil = 0;
     upgradeFeedback = null;
     upgradeRejection = null;
+    targetFeedback = null;
+    targetNotice = null;
     hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
@@ -545,6 +549,10 @@
       placementPreview: getPlacementPreview(),
       towerFeedback: towerFeedback && time < towerFeedback.until && game.towers.includes(towerFeedback.tower)
         ? towerFeedback.tower : null,
+      targetFeedback: targetFeedback && time < targetFeedback.until &&
+        selectedPlacedTower === targetFeedback.tower && game.towers.includes(targetFeedback.tower) &&
+        game.enemies.includes(targetFeedback.enemy) && targetFeedback.enemy.hp > 0 &&
+        targetFeedback.enemy.distance < simulation.totalPathLength ? targetFeedback.enemy : null,
       selectedTower: selectedPlacedTower,
       hoveredTower,
       enemyPosition: (enemy) => simulation.enemyPosition(enemy),
@@ -762,6 +770,10 @@
       coinFeedback.textContent = "";
       coinFeedbackUntil = 0;
     }
+    if (targetNotice && timestamp >= targetNotice.until) {
+      if (selectionNote.textContent === targetNotice.text) selectionNote.textContent = "Choose a defence to place it.";
+      targetNotice = null;
+    }
     render(timestamp);
     updateInterface();
     requestAnimationFrame(frame);
@@ -883,7 +895,18 @@
     button.addEventListener("click", (event) => {
       if (activeScene || openingPending) return;
       audio.unlock(event);
-      if (selectedPlacedTower) simulation.setTargetPriority(selectedPlacedTower, button.dataset.priority);
+      const tower = selectedPlacedTower;
+      const priority = button.dataset.priority;
+      if (tower && tower.targetPriority !== priority && simulation.setTargetPriority(tower, priority)) {
+        const target = simulation.selectTargets(tower, towers[tower.type])[0]?.enemy;
+        const label = priority === "first" ? "First" : "Last";
+        const text = `Targeting: ${label}${target ? "" : " - No enemy in range"}`;
+        targetFeedback = target ? { tower, enemy: target, until: performance.now() + 250 } : null;
+        targetNotice = { text, until: performance.now() + 1200 };
+        selectionNote.textContent = text;
+        gameAnnouncer.textContent = text;
+        render();
+      }
       updateInterface();
     });
   });

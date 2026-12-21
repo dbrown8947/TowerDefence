@@ -21,6 +21,51 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_target_feedback_uses_combat_selection_without_firing(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) {
+                        super(...args);
+                        const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                board.click(position={"x": box["width"] * 120 / 900, "y": box["height"] * 200 / 560})
+                page.evaluate("""() => {
+                  const sim = testSimulation, tower = sim.state.towers[0];
+                  const pos = sim.enemyPosition({distance: 200});
+                  tower.x = pos.x; tower.y = pos.y; tower.cooldown = 9;
+                  sim.state.enemies = [180, 220].map(distance =>
+                    ({distance, hp:10, maxHp:10, speed:0, level:1, radius:12}));
+                }""")
+                page.locator('[data-priority="last"]').click()
+                self.assertEqual(page.evaluate("feedbackScene.targetFeedback.distance"), 180)
+                self.assertEqual(page.evaluate("testSimulation.state.towers[0].cooldown"), 9)
+                self.assertEqual(page.evaluate("testSimulation.state.projectiles.length"), 0)
+                page.locator('[data-priority="first"]').click()
+                self.assertEqual(page.evaluate("feedbackScene.targetFeedback.distance"), 220)
+                page.evaluate("testSimulation.state.enemies = []")
+                page.locator('[data-priority="last"]').click()
+                self.assertIsNone(page.evaluate("feedbackScene.targetFeedback"))
+                self.assertIn("No enemy in range", page.locator("#selection-note").text_content())
+                page.locator("#sell-button").click()
+                self.assertIsNone(page.evaluate("feedbackScene.targetFeedback"))
+            finally:
+                browser.close()
+
     def test_upgrade_feedback_uses_real_changes_and_rejects_stale_funds(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
