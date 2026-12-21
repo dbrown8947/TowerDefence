@@ -373,6 +373,7 @@
 
   function resetGame({ showOpening = false } = {}) {
     audio.stopCreatureClips();
+    audio.resetTowerSounds();
     graphics.clearAnimations();
     simulation.reset();
     game = simulation.state;
@@ -423,12 +424,12 @@
     const deaths = simulation.drainDeaths();
     graphics.observeDeaths(deaths);
     deaths.forEach(() => audio.playGoblinDeath());
-    simulation.drainEvents().forEach(({ name, delay, towerType }) => {
+    simulation.drainEvents().forEach(({ name, delay, tower }) => {
       if (name === "waveStart") {
         graphics.clearCorpses();
         audio.playWaveCry();
       }
-      if (name === "towerFire") audio.playTower(towerType);
+      if (name === "towerFire") audio.playTower(tower);
       else audio.play(name, delay);
     });
   }
@@ -784,6 +785,7 @@
     audio.unlock(event);
     if (selectedPlacedTower && simulation.sellTower(selectedPlacedTower)) {
       graphics.forgetTower(selectedPlacedTower);
+      audio.forgetTower(selectedPlacedTower);
       selectedPlacedTower = null;
     }
     render();

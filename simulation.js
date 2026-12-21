@@ -369,7 +369,7 @@
           });
         });
       }
-      this.events.push({ name: "towerFire", towerType: tower.type });
+      this.events.push({ name: "towerFire", towerType: tower.type, tower });
       return true;
     }
 

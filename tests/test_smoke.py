@@ -21,6 +21,119 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_firing_audio_uses_one_alternating_cue_per_tower_volley(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const NativeAudio = window.Audio;
+                  window.towerSounds = [];
+                  window.Audio = function(url) {
+                    if (!url.startsWith('audio/towers/')) return new NativeAudio(url);
+                    return {
+                      volume: 1, addEventListener() {},
+                      play() { towerSounds.push(url); return Promise.resolve(); },
+                      pause() {},
+                    };
+                  };
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.clock = 1000;
+                  window.advance = () => { nextFrame(clock); clock += 50; };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                result = page.evaluate("""() => {
+                  const sim = testSimulation, defs = TowerDefenceDefinitions.towers;
+                  const first = {type:'wide', x:100, y:100, upgrade:'fourfold'};
+                  const second = {type:'wide', x:100, y:100};
+                  sim.state.enemies = [20, 40, 60, 80].map(distance => ({distance, hp:50}));
+                  const fired = [
+                    sim.fireTower(first, defs.wide), sim.fireTower(second, defs.wide),
+                    sim.fireTower(first, defs.wide), sim.fireTower(first, defs.wide),
+                  ];
+                  const projectiles = sim.state.projectiles.length;
+                  sim.state.enemies = [];
+                  const noTarget = sim.fireTower(first, defs.wide);
+                  advance(); advance();
+                  return {fired, projectiles, noTarget, sounds:towerSounds};
+                }""")
+                self.assertEqual(result["fired"], [True] * 4)
+                self.assertGreater(result["projectiles"], 4)
+                self.assertFalse(result["noTarget"])
+                self.assertEqual(result["sounds"], [
+                    "audio/towers/furnace-a.ogg", "audio/towers/furnace-a.ogg",
+                    "audio/towers/furnace-b.ogg", "audio/towers/furnace-a.ogg",
+                ])
+            finally:
+                browser.close()
+
+    def test_tower_audio_stops_on_mute_sell_reset_and_map_change(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const NativeAudio = window.Audio;
+                  window.towerClips = [];
+                  window.Audio = function(url) {
+                    if (!url.startsWith('audio/towers/')) return new NativeAudio(url);
+                    const clip = {url, paused:false, addEventListener() {},
+                      play() { return Promise.resolve(); }, pause() { this.paused = true; }};
+                    towerClips.push(clip);
+                    return clip;
+                  };
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.clock = 1000;
+                  window.advance = () => { nextFrame(clock); clock += 50; };
+                  window.fire = () => {
+                    const sim = testSimulation, tower = sim.state.towers[0];
+                    sim.state.enemies = [{distance:110, hp:50}];
+                    sim.fireTower(tower, TowerDefenceDefinitions.towers[tower.type]);
+                    advance(); advance();
+                  };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+
+                def place_tower():
+                    page.locator('[data-tower="small"]').click()
+                    board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+
+                place_tower()
+                page.evaluate("fire()")
+                page.locator("#sound-toggle").click()
+                self.assertEqual(page.evaluate("towerClips.at(-1).volume"), .06)
+                page.locator("#sound-toggle").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+                page.evaluate("fire()")
+                self.assertEqual(page.evaluate("towerClips.length"), 1)
+                page.locator("#sound-toggle").click()
+                page.evaluate("fire()")
+                self.assertEqual(page.evaluate("towerClips.at(-1).url"), "audio/towers/warden-a.ogg")
+                page.locator("#sell-button").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+                place_tower()
+                page.evaluate("fire()")
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+                place_tower()
+                page.evaluate("fire()")
+                page.evaluate("Object.assign(testSimulation.state, {gameState:'between', wave:20}); advance()")
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                page.locator("#cutscene-next-map").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+            finally:
+                browser.close()
+
     def test_captain_aura_advances_in_play_and_intermission_but_not_when_paused(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
