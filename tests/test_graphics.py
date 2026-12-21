@@ -279,6 +279,75 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertEqual(result, [1, 101, 102])
 
+    def test_fallen_goblins_preserve_upright_proportions_for_all_levels_and_facings(self):
+        result = self.page.evaluate("""() => {
+          const definitions = TowerDefenceDefinitions;
+          const cases = [];
+          for (const level of [1, 2, 3]) for (const distance of [50, 260, 650, 1350]) {
+            for (const angle of [-Math.PI / 2, Math.PI / 2]) {
+              const upright = document.createElement('canvas'), fallen = document.createElement('canvas');
+              upright.width = upright.height = fallen.width = fallen.height = 128;
+              const a = upright.getContext('2d'), b = fallen.getContext('2d');
+              const options = {path:definitions.map.path, goblinPalette:definitions.goblinPalette, showHealthBars:false};
+              const enemy = {x:64, y:64, distance, level, radius:11 + level};
+              a.translate(64, 64); a.rotate(angle); a.translate(-64, -64);
+              createGoblinGraphics({ctx:a, ...options}).drawEnemy(enemy, () => enemy);
+              createGoblinGraphics({ctx:b, ...options}).drawFallenEnemy(enemy, 1, angle);
+              cases.push(upright.toDataURL() === fallen.toDataURL());
+            }
+          }
+          return cases;
+        }""")
+        self.assertEqual(len(result), 24)
+        self.assertTrue(all(result))
+
+    def test_fall_directions_vary_and_remain_stable_when_corpses_settle(self):
+        result = self.page.evaluate("""() => {
+          const factory = window.createGoblinGraphics, random = Math.random, media = window.matchMedia;
+          const records = [];
+          let reduced = false, calls = 0;
+          window.matchMedia = () => ({get matches() { return reduced; }});
+          window.createGoblinGraphics = options => {
+            const art = factory(options), draw = art.drawFallenEnemy;
+            art.drawFallenEnemy = (enemy, progress, angle) => {
+              records.push({x:enemy.x, progress, angle, layer:options.ctx.canvas.dataset.layer || 'board'});
+              draw(enemy, progress, angle);
+            };
+            return art;
+          };
+          try {
+            const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            Math.random = () => { calls++; return .5; };
+            graphics.observeDeaths(Array.from({length:12}, (_, i) =>
+              ({x:60 + i * 60, y:200, distance:318, level:i % 3 + 1, radius:12})));
+            graphics.advanceAnimations(.15);
+            graphics.render({towers:[], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
+              enemyPosition: () => ({}), time:0});
+            graphics.advanceAnimations(.25);
+            reduced = true;
+            graphics.observeDeaths([{x:850, y:200, distance:318, level:2, radius:12}]);
+            const animated = records.filter(record => record.layer === 'board');
+            const settled = records.filter(record => record.layer === 'corpses' && record.x !== 850);
+            const immediate = records.find(record => record.layer === 'corpses' && record.x === 850);
+            return {calls, animated, settled, immediate};
+          } finally {
+            window.createGoblinGraphics = factory; Math.random = random; window.matchMedia = media;
+          }
+        }""")
+        self.assertEqual(result["calls"], 0)
+        self.assertEqual(len(result["animated"]), 12)
+        self.assertEqual(len(result["settled"]), 12)
+        animated = {record["x"]: record["angle"] for record in result["animated"]}
+        settled = {record["x"]: record["angle"] for record in result["settled"]}
+        self.assertEqual(animated, settled)
+        self.assertTrue(any(angle < 0 for angle in animated.values()))
+        self.assertTrue(any(angle > 0 for angle in animated.values()))
+        self.assertGreater(len(set(animated.values())), 2)
+        self.assertEqual(result["immediate"]["progress"], 1)
+
     def test_blood_pools_grow_for_1_25_seconds_and_clear_with_corpses(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document);

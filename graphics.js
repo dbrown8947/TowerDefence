@@ -218,18 +218,25 @@
 
       this.observeDeaths = (deaths) => {
         deaths.forEach((enemy) => {
+          const angle = (visualRandom() < 0.5 ? -1 : 1) *
+            (Math.PI / 2 + (visualRandom() - 0.5));
           growingPools.push({
             x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0,
-            offsetX: 4 + visualRandom() * 6, offsetY: (visualRandom() - 0.5) * 4,
+            offsetX: Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2,
+            offsetY: -Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2,
             widthScale: 0.82 + visualRandom() * 0.36, heightScale: 0.8 + visualRandom() * 0.4,
-            rotation: (visualRandom() - 0.5) * 0.5, flip: visualRandom() < 0.5 ? -1 : 1,
+            rotation: angle - Math.sign(angle) * Math.PI / 2 + (visualRandom() - 0.5) * 0.3,
+            flip: visualRandom() < 0.5 ? -1 : 1,
             topLobe: (visualRandom() - 0.5) * 9, sideLobe: (visualRandom() - 0.5) * 12,
             bottomLobe: (visualRandom() - 0.5) * 9,
           });
-          if (reduceMotion.matches) settleCorpse(enemy, 1);
+          if (reduceMotion.matches) settleCorpse(enemy, 1, angle);
           else {
-            if (fallingCorpses.length >= maxFallingCorpses) settleCorpse(fallingCorpses.shift().enemy, 1);
-            fallingCorpses.push({ enemy, age: 0 });
+            if (fallingCorpses.length >= maxFallingCorpses) {
+              const overflow = fallingCorpses.shift();
+              settleCorpse(overflow.enemy, 1, overflow.angle);
+            }
+            fallingCorpses.push({ enemy, age: 0, angle });
           }
         });
       };
@@ -253,7 +260,7 @@
         fallingCorpses.forEach((corpse) => { corpse.age += delta; });
         fallingCorpses = fallingCorpses.filter((corpse) => {
           if (corpse.age < fallDuration) return true;
-          settleCorpse(corpse.enemy, 1);
+          settleCorpse(corpse.enemy, 1, corpse.angle);
           return false;
         });
       };
@@ -362,7 +369,7 @@
         ctx.drawImage(poolLayer, 0, 0, width, height);
         growingPools.forEach((pool) => drawBloodPool(ctx, pool, Math.min(1, pool.age / poolDuration)));
         ctx.drawImage(corpseLayer, 0, 0, width, height);
-        fallingCorpses.forEach(({ enemy, age }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration)));
+        fallingCorpses.forEach(({ enemy, age, angle }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration), angle));
         const captains = placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain");
         if (captains.length) {
           ctx.beginPath();

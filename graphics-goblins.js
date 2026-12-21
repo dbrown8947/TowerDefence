@@ -281,12 +281,11 @@
       ctx.restore();
     }
 
-    function drawFallenEnemy(enemy, progress) {
+    function drawFallenEnemy(enemy, progress, angle = Math.PI / 2) {
       const { x, y } = enemy;
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(progress * Math.PI / 2);
-      ctx.scale(1, 1 - progress * 0.3);
+      ctx.rotate(progress * angle);
       ctx.translate(-x, -y);
       drawGoblin(enemy, x, y, goblinAppearanceForLevel(enemy.level),
         goblinFacing(enemy.distance), enemy.radius * 0.31 / 12);
