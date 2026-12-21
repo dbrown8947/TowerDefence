@@ -368,7 +368,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["outside"], "Place towers inside the field.")
         self.assertEqual(result["road"], "Keep the tower base off the road.")
         self.assertEqual((result["built"]["x"], result["built"]["y"]), (158, 198))
-        self.assertIn("18 board units", result["overlap"])
+        self.assertEqual(result["overlap"], "Towers need to be further apart.")
         self.assertIn("135 coins", result["price"])
         self.assertEqual((result["coins"], result["count"]), (70, 1))
 
@@ -397,7 +397,7 @@ class SimulationTest(unittest.TestCase):
             self.assertIsNone(outside)
         self.assertEqual(result["first"], [100.25, 200.75])
         self.assertEqual(result["second"], [118.25, 200.75])
-        self.assertIn("18 board units", result["tooClose"])
+        self.assertEqual(result["tooClose"], "Towers need to be further apart.")
         self.assertTrue(all(result["invalid"]))
         self.assertIn("inside", result["bounds"][0])
         self.assertIsNone(result["bounds"][1])
@@ -442,7 +442,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(len(pairs), 75)
         for pair in pairs:
             with self.subTest(**pair):
-                self.assertIn("18 board units", pair["tooClose"])
+                self.assertEqual(pair["tooClose"], "Towers need to be further apart.")
                 self.assertTrue(pair["allowed"])
 
     def test_map_buildings_block_tower_bases(self):

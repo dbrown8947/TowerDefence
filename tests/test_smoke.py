@@ -165,7 +165,7 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertIn("inside", result[0]["expected"])
                 self.assertIn("road", result[1]["expected"])
                 self.assertIn("buildings", result[2]["expected"])
-                self.assertIn("18 board units", result[3]["expected"])
+                self.assertEqual(result[3]["expected"], "Towers need to be further apart.")
                 self.assertIn("25 more coins", result[4]["expected"])
             finally:
                 browser.close()

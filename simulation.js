@@ -130,7 +130,7 @@
         return "Keep tower bases clear of lava pools.";
       }
       if (game.towers.some((tower) => Math.hypot(tower.x - x, tower.y - y) < balance.minimumTowerSpacing)) {
-        return `Place towers at least ${balance.minimumTowerSpacing} board units apart.`;
+        return "Towers need to be further apart.";
       }
       return null;
     }
