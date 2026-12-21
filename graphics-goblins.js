@@ -240,12 +240,18 @@
       ctx.restore();
     }
 
+    function bossFontSize() {
+      const displayScale = Number.isFinite(width) && width > 0
+        ? ctx.canvas.getBoundingClientRect().width / width || 1 : 1;
+      return Math.max(10, Math.min(20, 8 / displayScale));
+    }
+
     function bossPosition(enemy, x, y) {
       const base = enemy.radius * 0.31 / 12;
       const size = base * enemy.visualScale;
       return {
         x: Math.max(88 * size, Math.min(width - 88 * size, x)),
-        y: Math.max(112 * size + 12, Math.min(height - 52 * size, y - 48 * (size - base))),
+        y: Math.max(112 * size + bossFontSize(), Math.min(height - 52 * size, y - 48 * (size - base))),
       };
     }
 
@@ -277,16 +283,23 @@
       shape([[3, 34], [9, 32], [34, 39], [40, 60], [16, 64], [10, 52]], "#737d7c", "#202527", 3);
       stroke([[14, 53], [32, 57]], "#c2c8bc", 2);
       ctx.restore();
-      shape([[-32, -20], [-22, -28], [24, -28], [35, -18], [31, 19], [19, 30],
-        [-22, 30], [-34, 18]], "#313b3d", "#171d1e", 3);
-      shape([[-24, -18], [23, -18], [24, 6], [0, 17], [-24, 6]], "#536062", "#1a2223", 3);
-      stroke([[-19, -12], [0, -3], [19, -12]], "#899493", 2);
-      stroke([[0, -4], [0, 12]], "#303a3b", 3);
+      shape(side ? [[-30, -20], [-20, -28], [20, -28], [34, -18], [30, 20], [15, 30],
+        [-24, 28], [-34, 16]] : [[-32, -20], [-22, -28], [24, -28], [35, -18], [31, 19],
+        [19, 30], [-22, 30], [-34, 18]], "#313b3d", "#171d1e", 3);
+      shape(side ? [[-23, -18], [19, -18], [27, -10], [22, 6], [-2, 15], [-25, 5]]
+        : [[-24, -18], [23, -18], [24, 6], [0, 17], [-24, 6]], "#536062", "#1a2223", 3);
+      if (side) {
+        stroke([[-19, -12], [9, -6], [22, -11]], "#899493", 2);
+        stroke([[-8, -15], [-4, 10]], "#303a3b", 3);
+      } else {
+        stroke([[-19, -12], [0, -3], [19, -12]], "#899493", 2);
+        stroke([[0, -4], [0, 12]], "#303a3b", 3);
+      }
       shape([[-28, 12], [28, 12], [27, 21], [-28, 21]], "#46352b");
       shape([[-6, 12], [6, 12], [6, 21], [-6, 21]], "#bc9a67");
       for (const sign of [-1, 1]) {
         ctx.save();
-        ctx.scale(sign, 1);
+        ctx.scale(sign, side && sign < 0 ? .85 : 1);
         shape([[26, -19], [36, -22], [45, -10], [44, 13], [36, 19], [27, 12]], "#788d5a");
         shape([[25, -25], [35, -33], [48, -28], [54, -16], [47, -8], [28, -10]],
           "#303b3d", "#161c1d", 3);
@@ -305,12 +318,15 @@
       if (!rear) {
         if (side) {
           shape([[12, -50], [24, -52], [23, -46], [12, -45]], "#e8d494", null);
+          shape([[19, -50], [23, -50], [23, -46], [19, -46]], "#222a20", null);
           stroke([[12, -54], [25, -56]], "#263024", 4);
           shape([[24, -34], [31, -34], [26, -24]], "#e4d7b4");
           stroke([[-8, -56], [0, -42], [-5, -37]], "#60453a", 2);
         } else {
           shape([[-17, -51], [-6, -49], [-7, -44], [-17, -46]], "#e8d494", null);
           shape([[6, -49], [17, -51], [17, -46], [7, -44]], "#e8d494", null);
+          shape([[-10, -49], [-7, -49], [-7, -45], [-10, -45]], "#222a20", null);
+          shape([[7, -49], [10, -49], [10, -45], [7, -45]], "#222a20", null);
           stroke([[-18, -55], [-5, -52]], "#263024", 4);
           stroke([[5, -52], [18, -55]], "#263024", 4);
           shape([[-15, -33], [-8, -33], [-11, -23]], "#e4d7b4");
@@ -360,10 +376,11 @@
       else drawGoblin(enemy, x, y, appearance, goblinFacing(enemy.distance), size);
 
       if (showHealthBars) {
-        const barWidth = enemy.isBoss ? 52 : 26;
+        const fontSize = enemy.isBoss ? bossFontSize() : 0;
+        const barWidth = enemy.isBoss ? Math.max(52, fontSize * 5) : 26;
         const barY = y - (enemy.isBoss ? 99 * size * enemy.visualScale : Math.max(enemy.radius + 9, 72 * size + 5));
         if (enemy.isBoss) {
-          ctx.font = "bold 10px sans-serif";
+          ctx.font = `bold ${fontSize}px sans-serif`;
           ctx.textAlign = "center";
           ctx.fillStyle = "#fff0c7";
           ctx.fillText("BOSS", x, barY - 3);

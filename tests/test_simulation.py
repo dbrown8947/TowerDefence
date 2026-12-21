@@ -174,6 +174,36 @@ class SimulationTest(unittest.TestCase):
         self.assertTrue(result["deaths"][0]["isBoss"])
         self.assertEqual(result["deaths"][0]["visualScale"], 2.25)
 
+    def test_boss_spawns_on_schedule_can_be_overtaken_and_takes_status_effects(self):
+        result = self.page.evaluate("""() => {
+          const sim = new TowerDefenceSimulation({width:20000,height:300,roadWidth:63,
+            path:[{x:0,y:80},{x:20000,y:80}]});
+          Object.assign(sim.state, {wave:9, gameState:'between'});
+          sim.startWave();
+          const delay = TowerDefenceDefinitions.balance.initialEnemySpawnDelay;
+          const interval = TowerDefenceDefinitions.enemySpawnIntervalForWave(10);
+          sim.update(delay - .001);
+          const before = sim.state.enemies.length;
+          sim.update(.002);
+          const boss = sim.state.enemies[0], afterBoss = sim.state.enemies.length;
+          sim.update(interval - .001);
+          const beforeNext = sim.state.enemies.length;
+          sim.update(.002);
+          const normal = sim.state.enemies[1], afterNext = sim.state.enemies.length;
+          sim.moveEnemy(boss, 10); sim.moveEnemy(normal, 10);
+          const overtook = normal.distance > boss.distance;
+          const distance = boss.distance, hp = boss.hp;
+          sim.applySlow(boss, .5, 1);
+          sim.applyBurn(boss, 2, 1);
+          sim.moveEnemy(boss, 1); sim.advanceBurn(boss, 1);
+          return {before,afterBoss,beforeNext,afterNext,overtook,
+            moved:boss.distance-distance, speed:boss.speed, damage:hp-boss.hp};
+        }""")
+        self.assertEqual([result[k] for k in ("before", "afterBoss", "beforeNext", "afterNext")], [0, 1, 1, 2])
+        self.assertTrue(result["overtook"])
+        self.assertAlmostEqual(result["moved"], result["speed"] * .5)
+        self.assertEqual(result["damage"], 2)
+
     def test_tower_totals_count_actual_direct_splash_and_lethal_damage(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();

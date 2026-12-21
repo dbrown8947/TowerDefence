@@ -223,7 +223,7 @@
           const position = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y) : enemy;
           const scale = enemy.isBoss ? enemy.visualScale : 1;
           growingPools.push({
-            x: position.x, y: position.y, radius: enemy.radius * scale, age: 0,
+            x: position.x, y: position.y, radius: enemy.radius * scale * (enemy.isBoss ? 1.75 : 1), age: 0,
             offsetX: (Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2) * scale,
             offsetY: (-Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2) * scale,
             widthScale: 0.82 + visualRandom() * 0.36, heightScale: 0.8 + visualRandom() * 0.4,
@@ -500,7 +500,10 @@
         drawProjectiles(projectiles);
         if (escapeFeedback?.labels) {
           ctx.save();
-          ctx.font = "bold 12px sans-serif";
+          const fontSize = Math.max(12, Math.min(20, 8 / canvasScale()));
+          const rowHeight = fontSize * 1.5;
+          const labelMargin = fontSize * 4.2;
+          ctx.font = `bold ${fontSize}px sans-serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.lineWidth = 3;
@@ -509,10 +512,10 @@
           escapeFeedback.labels.forEach((label, index) => {
             if (time >= label.until) return;
             const progress = reduceMotion.matches ? 0 : Math.max(0, Math.min(1, (time - label.start) / 1000));
-            const rowCount = Math.max(1, Math.floor((height - 35) / 18));
+            const rowCount = Math.max(1, Math.floor((Math.min(height - fontSize, label.position.y) - fontSize) / rowHeight));
             const row = index % rowCount, column = Math.floor(index / rowCount);
-            const x = Math.max(50, Math.min(width - 50, label.position.x - column * 95));
-            const y = Math.max(12, Math.min(height - 12, label.position.y - 20 - row * 18 - progress * 10));
+            const x = Math.max(labelMargin, Math.min(width - labelMargin, label.position.x - column * labelMargin * 2));
+            const y = Math.max(fontSize, Math.min(height - fontSize, label.position.y - rowHeight - row * rowHeight - progress * 10));
             const text = label.isBoss ? "−5 LIVES" : "−1 LIFE";
             ctx.globalAlpha = reduceMotion.matches ? 1 : Math.min(1, (1 - progress) * 4);
             ctx.strokeText(text, x, y);

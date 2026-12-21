@@ -88,11 +88,12 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertEqual(page.locator("#lives-feedback").text_content(), "")
                 page.evaluate("""() => {
                   Object.assign(testSimulation.state, {gameState:'playing', wave:1, lives:1,
-                    spawnRemaining:1, spawnTimer:100, enemies:Array.from({length:2}, () =>
-                      ({distance:testSimulation.totalPathLength, hp:4, speed:0, level:1}))});
+                    spawnRemaining:1, spawnTimer:100, enemies:[true, false].map(isBoss =>
+                      ({distance:testSimulation.totalPathLength, hp:4, speed:0, level:1, isBoss}))});
                   cues.length = 0; advance(50); advance(50);
                 }""")
                 self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.length"), 2)
+                self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.map(label => label.lifeLoss)"), [5, 1])
                 self.assertFalse(page.locator("#cutscene").evaluate("el => el.open"))
                 page.evaluate("advance(900)")
                 self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −1 life.",
@@ -104,6 +105,17 @@ class GameSmokeTest(unittest.TestCase):
                 page.locator("#reset-button").click()
                 self.assertEqual(page.locator("#lives-feedback").text_content(), "")
                 self.assertTrue(page.locator("#cutscene-escape-feedback").is_hidden())
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {gameState:'playing', wave:10, lives:3,
+                    spawnRemaining:1, spawnTimer:100, enemies:[
+                      {distance:testSimulation.totalPathLength, hp:4, speed:0, level:5, isBoss:true}]});
+                  advance(50); advance(50); advance(1200);
+                }""")
+                self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −3 lives.",
+                                 page.evaluate("""() => ({state:testSimulation.state, labels:feedbackScene.escapeFeedback,
+                                   scene:document.querySelector('#cutscene').open, clock})"""))
+                page.locator("#cutscene-skip").click()
+                page.locator("#reset-button").click()
                 page.locator("#pause-button").click()
                 page.evaluate("testSimulation.state.gameState = 'over'; advance(50)")
                 self.assertEqual(page.evaluate("testSimulation.state.simulationSpeed"), 0)

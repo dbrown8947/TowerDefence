@@ -146,6 +146,7 @@
   let chosenSpeed = 1;
   let speedFeedbackUntil = 0;
   let escapeFeedback = null;
+  let fatalEscapeFeedback = null;
   let pendingEscapes = null;
   let lastEscapeSound = -Infinity;
   let hoverPointer = null;
@@ -196,9 +197,10 @@
     if (activeScene) return;
     activeScene = window.TowerDefenceCutscenes[name];
     updateSpeedIndicator();
-    cutsceneEscapeFeedback.hidden = name !== "defeat" || !escapeFeedback;
-    cutsceneEscapeFeedback.textContent = name === "defeat" && escapeFeedback
-      ? `Gate breached: −${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"}.` : "";
+    const defeatEscape = escapeFeedback ?? fatalEscapeFeedback;
+    cutsceneEscapeFeedback.hidden = name !== "defeat" || !defeatEscape;
+    cutsceneEscapeFeedback.textContent = name === "defeat" && defeatEscape
+      ? `Gate breached: −${defeatEscape.lifeLoss} ${defeatEscape.lifeLoss === 1 ? "life" : "lives"}.` : "";
     syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
@@ -423,6 +425,7 @@
     chosenSpeed = 1;
     speedFeedbackUntil = 0;
     escapeFeedback = null;
+    fatalEscapeFeedback = null;
     pendingEscapes = null;
     lastEscapeSound = -Infinity;
     livesFeedback.textContent = "";
@@ -511,6 +514,7 @@
     const labels = (escapeFeedback?.labels ?? []).filter(label => now < label.until);
     labels.push(...pendingEscapes.escapes.map(escape => ({ ...escape, start: now, until: now + 1000 })));
     escapeFeedback = { ...pendingEscapes, labels, lifeLoss: previousLoss + pendingEscapes.lifeLoss, until: now + 1000 };
+    if (game.gameState === "over") fatalEscapeFeedback = escapeFeedback;
     pendingEscapes = null;
     livesFeedback.textContent = `−${escapeFeedback.lifeLoss}`;
     livesAnnouncer.textContent = `${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"} lost.`;
