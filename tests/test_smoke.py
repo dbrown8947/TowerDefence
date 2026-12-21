@@ -21,6 +21,70 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_blood_pool_follows_game_frame_speed_and_pause(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900})
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const create = document.createElement.bind(document);
+                  window.testCanvases = [];
+                  document.createElement = (...args) => {
+                    const element = create(...args);
+                    if (args[0] === 'canvas') testCanvases.push(element);
+                    return element;
+                  };
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) { super(...args); window.testGraphics = this; }
+                    }; }, get() { return Graphics; }});
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.tick = timestamp => nextFrame(timestamp);
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""() => {
+                  window.bloodLayer = () => testCanvases.filter(c => c.dataset.layer === 'blood').at(-1);
+                  window.clock = 1000;
+                  tick(clock);
+                  testGraphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
+                  window.advance = count => {
+                    for (let i = 0; i < count; i++) { clock += 50; tick(clock); }
+                  };
+                }""")
+                blank = page.evaluate("bloodLayer().toDataURL()")
+                page.evaluate("advance(25)")
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.evaluate("testSimulation.state.simulationSpeed = 0; advance(40)")
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.locator('.speed-button[data-speed="2.5"]').click()
+                page.evaluate("advance(9)")
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.evaluate("advance(2)")
+                completed = page.evaluate("bloodLayer().toDataURL()")
+                self.assertNotEqual(completed, blank)
+                page.locator("#wave-button").click()
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), completed)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.evaluate("""() => {
+                  testGraphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
+                  testGraphics.advanceAnimations(2.5);
+                  Object.assign(testSimulation.state, {gameState:'between', wave:20});
+                  advance(1);
+                }""")
+                self.assertNotEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                page.locator("#cutscene-next-map").click()
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+            finally:
+                browser.close()
+
     def test_fallen_goblins_clear_next_wave_reset_and_map_without_clearing_blood(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

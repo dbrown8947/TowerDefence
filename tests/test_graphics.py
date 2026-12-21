@@ -276,6 +276,90 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertEqual(result, [1, 101, 102])
 
+    def test_blood_pools_grow_for_2_5_simulation_seconds_and_survive_wave_clear(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document);
+          const mapFactory = window.createMapGraphics, media = window.matchMedia;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          window.createMapGraphics = ({ctx}) => ({
+            drawBackground: () => ctx.clearRect(0, 0, 900, 560), setResolution: () => {},
+          });
+          window.matchMedia = () => ({matches: true});
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const blood = created.find(c => c.dataset.layer === 'blood');
+            const blank = blood.toDataURL();
+            const scene = {towers:[], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
+              enemyPosition: () => ({}), time:0};
+            const draw = () => {
+              graphics.render(scene);
+              const pixels = canvas.getContext('2d').getImageData(240, 150, 120, 100).data;
+              let visible = 0;
+              for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) visible++;
+              return {visible, image:canvas.toDataURL()};
+            };
+            const emptyScene = draw().image;
+            graphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
+            graphics.clearCorpses();
+            const initial = draw();
+            scene.time = 100000;
+            const paused = draw();
+            graphics.advanceAnimations(1.25);
+            const middle = draw();
+            graphics.advanceAnimations(1.24);
+            const near = draw(), stillGrowing = blood.toDataURL() === blank;
+            graphics.advanceAnimations(.01);
+            const complete = draw(), stored = blood.toDataURL();
+            graphics.clearCorpses();
+            const afterWave = draw();
+            graphics.advanceAnimations(1);
+            const stable = draw();
+            graphics.observeDeaths([{x:500, y:200, distance:318, level:2, radius:12}]);
+            graphics.clearAnimations();
+            const cleared = blood.toDataURL() === blank && draw().image === emptyScene;
+            return {sizes:[initial.visible, middle.visible, near.visible, complete.visible],
+              paused:initial.image === paused.image, stillGrowing, stored:stored !== blank,
+              wave:complete.image === afterWave.image, stable:afterWave.image === stable.image,
+              cleared};
+          } finally {
+            document.createElement = original; window.createMapGraphics = mapFactory; window.matchMedia = media;
+          }
+        }""")
+        sizes = result["sizes"]
+        self.assertTrue(0 < sizes[0] < sizes[1] < sizes[2] <= sizes[3], sizes)
+        self.assertTrue(all(result[key] for key in ("paused", "stillGrowing", "stored", "wave", "stable", "cleared")))
+
+    def test_blood_pool_completes_after_150_fixed_simulation_steps(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document);
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const blood = created.find(c => c.dataset.layer === 'blood'), blank = blood.toDataURL();
+            graphics.observeDeaths([{x:300, y:200, distance:318, level:1, radius:12}]);
+            for (let i = 0; i < 149; i++) graphics.advanceAnimations(1 / 60);
+            const before = blood.toDataURL() === blank;
+            graphics.advanceAnimations(1 / 60);
+            return {before, complete:blood.toDataURL() !== blank};
+          } finally { document.createElement = original; }
+        }""")
+        self.assertTrue(result["before"])
+        self.assertTrue(result["complete"])
+
     def test_details_portraits_include_each_upgrade_without_cropping(self):
         portraits = self.page.evaluate("""() => {
           const result = {};

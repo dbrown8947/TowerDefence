@@ -80,9 +80,11 @@
       const maxBloodParticles = 360;
       const maxFallingCorpses = 100;
       const fallDuration = 0.35;
+      const poolDuration = 2.5;
       let damageEffects = [];
       let bloodParticles = [];
       let fallingCorpses = [];
+      let growingPools = [];
       let backingScale = 0;
       let auraTime = 0;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -112,6 +114,34 @@
         bloodCtx.arc(particle.x + particle.dx, particle.y + particle.dy, particle.radius, 0, Math.PI * 2);
         bloodCtx.fillStyle = particle.color;
         bloodCtx.fill();
+      }
+
+      function drawBloodPool(context, pool, progress) {
+        const scale = (0.12 + 0.88 * progress) * pool.radius / 12;
+        context.save();
+        context.translate(pool.x + 7, pool.y);
+        context.scale(scale, scale);
+        context.beginPath();
+        context.moveTo(-26, -3);
+        context.bezierCurveTo(-31, -10, -20, -14, -11, -13);
+        context.bezierCurveTo(-3, -19, 8, -15, 13, -13);
+        context.bezierCurveTo(23, -15, 34, -9, 32, -4);
+        context.bezierCurveTo(42, 0, 35, 7, 27, 8);
+        context.bezierCurveTo(23, 15, 12, 14, 6, 12);
+        context.bezierCurveTo(-4, 17, -15, 13, -17, 10);
+        context.bezierCurveTo(-29, 11, -34, 5, -26, -3);
+        context.closePath();
+        context.fillStyle = "rgba(91, 13, 17, .9)";
+        context.fill();
+        context.beginPath();
+        context.ellipse(1, 0, 21, 8, -.08, 0, Math.PI * 2);
+        context.fillStyle = "rgba(142, 25, 27, .7)";
+        context.fill();
+        context.beginPath();
+        context.ellipse(14, -5, 7, 1.3, -.12, 0, Math.PI * 2);
+        context.fillStyle = "rgba(203, 76, 63, .5)";
+        context.fill();
+        context.restore();
       }
 
       function emitBlood(x, y) {
@@ -171,6 +201,7 @@
 
       this.observeDeaths = (deaths) => {
         deaths.forEach((enemy) => {
+          growingPools.push({ x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0 });
           if (reduceMotion.matches) settleCorpse(enemy, 1);
           else {
             if (fallingCorpses.length >= maxFallingCorpses) settleCorpse(fallingCorpses.shift().enemy, 1);
@@ -181,6 +212,12 @@
 
       this.advanceAnimations = (delta) => {
         auraTime += delta;
+        growingPools.forEach((pool) => { pool.age += delta; });
+        growingPools = growingPools.filter((pool) => {
+          if (pool.age < poolDuration - 1e-9) return true;
+          drawBloodPool(bloodCtx, pool, 1);
+          return false;
+        });
         damageEffects.forEach((effect) => { effect.age += delta; });
         damageEffects = damageEffects.filter((effect) => effect.age < damageDuration);
         bloodParticles.forEach((particle) => { particle.age += delta; });
@@ -207,6 +244,7 @@
         towerAttacks.clear();
         damageEffects = [];
         bloodParticles = [];
+        growingPools = [];
         bloodCtx.clearRect(0, 0, width, height);
         this.clearCorpses();
       };
@@ -295,6 +333,7 @@
       this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
+        growingPools.forEach((pool) => drawBloodPool(ctx, pool, Math.min(1, pool.age / poolDuration)));
         ctx.drawImage(corpseLayer, 0, 0, width, height);
         fallingCorpses.forEach(({ enemy, age }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration)));
         const captains = placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain");
