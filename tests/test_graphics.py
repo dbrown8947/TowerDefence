@@ -136,6 +136,25 @@ class GraphicsTest(unittest.TestCase):
         self.assertGreaterEqual(boss["height"], 2 * normal["height"])
         self.assertTrue(all(boss[key] for key in ("corpseVisible", "changed", "cleared")))
 
+    def test_escape_labels_are_individual_readable_and_inside_board(self):
+        labels = self.page.evaluate("""() => {
+          const text = [], fillText = graphicsContext.fillText;
+          graphicsContext.fillText = function(value, x, y) {
+            text.push({value,x,y}); return fillText.apply(this, arguments);
+          };
+          try {
+            testGraphics.render({towers:[], enemies:[], projectiles:[], placementPreview:null,
+              enemyPosition:() => ({}), time:100,
+              escapeFeedback:{position:{x:920,y:500},until:1100,
+                labels:[false,true,false].map(isBoss => ({position:{x:920,y:500},
+                  isBoss,start:100,until:1100}))}});
+            return text.filter(item => item.value.includes('LIFE') || item.value.includes('LIVES'));
+          } finally { graphicsContext.fillText = fillText; }
+        }""")
+        self.assertEqual([item["value"] for item in labels], ["−1 LIFE", "−5 LIVES", "−1 LIFE"])
+        self.assertEqual(len({(item["x"], item["y"]) for item in labels}), 3)
+        self.assertTrue(all(50 <= item["x"] <= 850 and 12 <= item["y"] <= 548 for item in labels))
+
     def test_blood_particles_cover_real_hits_land_accumulate_and_reset(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document), random = Math.random;

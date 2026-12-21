@@ -498,6 +498,28 @@
           ctx.fill();
         });
         drawProjectiles(projectiles);
+        if (escapeFeedback?.labels) {
+          ctx.save();
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#301b1a";
+          ctx.fillStyle = "#ffe1b3";
+          escapeFeedback.labels.forEach((label, index) => {
+            if (time >= label.until) return;
+            const progress = reduceMotion.matches ? 0 : Math.max(0, Math.min(1, (time - label.start) / 1000));
+            const rowCount = Math.max(1, Math.floor((height - 35) / 18));
+            const row = index % rowCount, column = Math.floor(index / rowCount);
+            const x = Math.max(50, Math.min(width - 50, label.position.x - column * 95));
+            const y = Math.max(12, Math.min(height - 12, label.position.y - 20 - row * 18 - progress * 10));
+            const text = label.isBoss ? "−5 LIVES" : "−1 LIFE";
+            ctx.globalAlpha = reduceMotion.matches ? 1 : Math.min(1, (1 - progress) * 4);
+            ctx.strokeText(text, x, y);
+            ctx.fillText(text, x, y);
+          });
+          ctx.restore();
+        }
         drawDamageEffects();
         if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition, feedbackObstruction);
       };

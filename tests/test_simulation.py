@@ -1202,7 +1202,8 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual((result["over"]["lives"], result["over"]["gameState"], result["over"]["wave"]), (0, "over", 3))
         self.assertEqual(result["over"]["towers"], [])
         self.assertEqual(result["events"], [
-            {"name": "goblinEscape", "position": {"x": 200, "y": 80}, "count": 1, "lifeLoss": 1},
+            {"name": "goblinEscape", "position": {"x": 200, "y": 80}, "count": 1, "lifeLoss": 1,
+             "escapes": [{"position": {"x": 200, "y": 80}, "lifeLoss": 1, "isBoss": False}]},
             {"name": "gameOver"},
         ])
         reset = result["reset"]
@@ -1226,8 +1227,35 @@ class SimulationTest(unittest.TestCase):
             self.assertEqual((state["lives"], state["kills"], state["deaths"]), (remaining, 0, []))
             self.assertEqual(state["events"][0],
                              {"name": "goblinEscape", "position": {"x": 200, "y": 80},
-                              "count": 3, "lifeLoss": loss})
+                              "count": 3, "lifeLoss": loss,
+                              "escapes": [{"position": {"x": 200, "y": 80}, "lifeLoss": 1,
+                                           "isBoss": False}] * 3})
         self.assertEqual(result[1]["events"][1], {"name": "gameOver"})
+
+    def test_boss_and_mixed_escapes_have_individual_penalties_even_when_fatal(self):
+        result = self.page.evaluate("""() => {
+          function run(lives, bosses) {
+            const sim = makeSimulation(), coins = sim.state.coins;
+            Object.assign(sim.state, {gameState:'playing', wave:10, lives,
+              spawnRemaining:1, spawnTimer:100, enemies:bosses.map(isBoss =>
+                ({isBoss, level:5, hp:20, speed:0, distance:200}))});
+            sim.update(0);
+            return {lives:sim.state.lives, kills:sim.state.kills, coins:sim.state.coins-coins,
+              deaths:sim.drainDeaths(), events:sim.drainEvents()};
+          }
+          return [run(20, [false]), run(20, [true]), run(20, [true,false,true]),
+            run(2, [true,false])];
+        }""")
+        for item, lives, loss, penalties in zip(result, (19, 15, 9, 0), (1, 5, 11, 2),
+                                                ([1], [5], [5, 1, 5], [5, 1])):
+            self.assertEqual((item["lives"], item["kills"], item["coins"], item["deaths"]),
+                             (lives, 0, 0, []))
+            event = item["events"][0]
+            self.assertEqual(event["lifeLoss"], loss)
+            self.assertEqual([escape["lifeLoss"] for escape in event["escapes"]], penalties)
+            self.assertEqual([escape["isBoss"] for escape in event["escapes"]],
+                             [penalty == 5 for penalty in penalties])
+        self.assertEqual(result[-1]["events"][1]["name"], "gameOver")
 
 
 if __name__ == "__main__":

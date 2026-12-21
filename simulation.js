@@ -407,6 +407,7 @@
       let escapes = 0;
       let lifeLoss = 0;
       let escapePosition = null;
+      const escapeDetails = [];
       game.enemies = game.enemies.filter((enemy) => {
         if (enemy.hp <= 0) {
           game.kills += 1;
@@ -419,17 +420,19 @@
           return false;
         }
         if (enemy.distance >= this.totalPathLength) {
-          const loss = Math.min(1, Math.max(0, game.lives));
+          const penalty = enemy.isBoss ? 5 : 1;
+          const loss = Math.min(penalty, Math.max(0, game.lives));
           game.lives -= loss;
           lifeLoss += loss;
           escapes += 1;
           escapePosition = this.enemyPosition(enemy);
+          escapeDetails.push({ position: escapePosition, lifeLoss: penalty, isBoss: !!enemy.isBoss });
           return false;
         }
         return true;
       });
       game.projectiles = game.projectiles.filter((projectile) => (projectile.life -= delta) > 0);
-      if (escapes) this.events.push({ name: "goblinEscape", position: escapePosition, count: escapes, lifeLoss });
+      if (escapes) this.events.push({ name: "goblinEscape", position: escapePosition, count: escapes, lifeLoss, escapes: escapeDetails });
       if (game.lives <= 0) {
         game.lives = 0;
         game.gameState = "over";

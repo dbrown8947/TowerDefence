@@ -92,6 +92,9 @@ class GameSmokeTest(unittest.TestCase):
                       ({distance:testSimulation.totalPathLength, hp:4, speed:0, level:1}))});
                   cues.length = 0; advance(50); advance(50);
                 }""")
+                self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.labels.length"), 2)
+                self.assertFalse(page.locator("#cutscene").evaluate("el => el.open"))
+                page.evaluate("advance(900)")
                 self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −1 life.",
                                  page.evaluate("""() => ({state:testSimulation.state, cues, scene:document.querySelector('#cutscene').open,
                                    speed:document.querySelector('#speed-indicator').textContent})"""))
