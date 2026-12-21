@@ -203,10 +203,10 @@
       speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * balance.enemySpeedIncreasePerLateWave),
     };
   }
-  const isBossWave = (wave) => wave >= 10 && wave <= balance.maxWave && wave % 5 === 0;
+  const isBossWave = (wave) => wave >= 5 && wave <= balance.maxWave && wave % 5 === 0;
   function bossStatsForWave(wave) {
     const stats = enemyStatsForWave(wave, 2);
-    return { ...stats, hp: stats.hp * 3, speed: stats.speed * 0.75 };
+    return { ...stats, hp: stats.hp * (wave === 5 ? 2 : 3), speed: stats.speed * 0.75 };
   }
   function enemySpawnIntervalForWave(wave) {
     const existingInterval = Math.max(0.46, 0.92 - wave * 0.045);

@@ -94,7 +94,7 @@ class SimulationTest(unittest.TestCase):
     def test_boss_wave_schedule_and_normal_sequence(self):
         result = self.page.evaluate("""() => {
           const rules = TowerDefenceDefinitions;
-          return [9, 10, 11, 15, 100].map(wave => {
+          return [1, 4, 5, 6, 9, 10, 11, 15, 100].map(wave => {
             const sim = makeSimulation();
             Object.assign(sim.state, {wave: wave - 1, gameState: 'between'});
             sim.startWave();
@@ -119,18 +119,19 @@ class SimulationTest(unittest.TestCase):
           });
         }""")
         for item in result:
-            boss = item["wave"] in (10, 15, 100)
+            boss = item["wave"] in (5, 10, 15, 100)
             self.assertEqual(item["pending"], boss)
             self.assertEqual(item["remaining"], item["count"] - (not boss))
             self.assertEqual(bool(item["first"].get("isBoss")), boss)
             if boss:
-                self.assertEqual(item["first"]["hp"], 3 * item["hp"])
-                self.assertEqual(item["first"]["maxHp"], 3 * item["hp"])
+                multiplier = 2 if item["wave"] == 5 else 3
+                self.assertEqual(item["first"]["hp"], multiplier * item["hp"])
+                self.assertEqual(item["first"]["maxHp"], multiplier * item["hp"])
                 self.assertAlmostEqual(item["first"]["speed"], .75 * item["speed"])
             self.assertTrue(item["same"] and item["unique"])
         self.assertEqual(self.page.evaluate("""() =>
           Array.from({length:100}, (_, i) => i + 1).filter(TowerDefenceDefinitions.isBossWave)
-        """), list(range(10, 101, 5)))
+        """), list(range(5, 101, 5)))
 
     def test_pending_boss_blocks_completion_and_reset_clears_it(self):
         result = self.page.evaluate("""() => {
@@ -146,7 +147,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result, [["playing", True], False, 0])
 
     def test_boss_wave_announces_the_incoming_boss(self):
-        messages = self.page.evaluate("""() => [9, 10, 11, 15].map(wave => {
+        messages = self.page.evaluate("""() => [4, 5, 6, 10, 11, 15].map(wave => {
           const sim = makeSimulation();
           Object.assign(sim.state, {wave:wave-1, gameState:'between'});
           sim.startWave();
@@ -156,6 +157,8 @@ class SimulationTest(unittest.TestCase):
         self.assertIn("boss", messages[1])
         self.assertNotIn("boss", messages[2])
         self.assertIn("boss", messages[3])
+        self.assertNotIn("boss", messages[4])
+        self.assertIn("boss", messages[5])
 
     def test_boss_death_snapshot_and_reward_are_recorded_once(self):
         result = self.page.evaluate("""() => {
