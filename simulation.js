@@ -112,7 +112,7 @@
       const game = this.state;
       const definition = towers[type];
       if (game.coins < definition.price) {
-        return `You need ${definition.price} coins for a ${definition.name} tower.`;
+        return `Need ${definition.price - game.coins} more coins (${definition.price} coins total).`;
       }
       if (!Number.isFinite(x) || !Number.isFinite(y) || x < 28 || x > this.width - 28 || y < 28 || y > this.height - 28) {
         return "Place towers inside the field.";

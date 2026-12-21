@@ -361,9 +361,24 @@
         ctx.arc(preview.x, preview.y, 11, 0, Math.PI * 2);
         ctx.fillStyle = preview.valid ? `${definition.color}b0` : "rgba(240, 125, 114, .65)";
         ctx.fill();
+        if (preview.reason) {
+          const fontSize = Math.max(13, 12 / canvasScale());
+          ctx.save();
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          const textWidth = Math.min(width - 16, ctx.measureText(preview.reason).width + 16);
+          const x = Math.max(8, Math.min(width - textWidth - 8, preview.x - textWidth / 2));
+          const y = Math.max(8, Math.min(height - fontSize - 18, preview.y + 18));
+          ctx.fillStyle = preview.rejected ? "#6e1515" : "#361d1b";
+          ctx.fillRect(x, y, textWidth, fontSize + 12);
+          ctx.fillStyle = "#fff4df";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(preview.reason, x + textWidth / 2, y + (fontSize + 12) / 2, textWidth - 12);
+          ctx.restore();
+        }
       }
 
-      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, hoveredTower, enemyPosition, time }) => {
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, towerFeedback, selectedTower, hoveredTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
         ctx.drawImage(poolLayer, 0, 0, width, height);
@@ -414,6 +429,13 @@
           ctx.setLineDash([]);
         }
         placedTowers.forEach((tower) => drawTower(tower, time));
+        if (towerFeedback) {
+          ctx.beginPath();
+          ctx.arc(towerFeedback.x, towerFeedback.y, 24, 0, Math.PI * 2);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "#fff0a5";
+          ctx.stroke();
+        }
         if (selectedTower) {
           ctx.beginPath();
           ctx.arc(selectedTower.x, selectedTower.y, towers[selectedTower.type].range, 0, Math.PI * 2);

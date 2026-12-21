@@ -4,6 +4,7 @@
   const canvas = document.querySelector("#board");
   const livesDisplay = document.querySelector("#lives");
   const coinsDisplay = document.querySelector("#coins");
+  const coinFeedback = document.querySelector("#coin-feedback");
   const waveDisplay = document.querySelector("#wave");
   const mapName = document.querySelector("#map-name");
   const waveTitle = document.querySelector("#wave-title");
@@ -122,6 +123,9 @@
   let lastFrame = 0;
   let simulationAccumulator = 0;
   let pointer = null;
+  let rejectedPlacement = null;
+  let towerFeedback = null;
+  let coinFeedbackUntil = 0;
   let hoverPointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
@@ -381,6 +385,10 @@
     selectedTower = "small";
     selectedPlacedTower = null;
     pointer = null;
+    rejectedPlacement = null;
+    towerFeedback = null;
+    coinFeedback.textContent = "";
+    coinFeedbackUntil = 0;
     hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
@@ -483,14 +491,27 @@
   }
 
   function getPlacementPreview() {
-    if (!pointer || !selectedTower || gameEnded() || towerAt(pointer)) return null;
-    const { x, y } = pointer;
+    const point = pointer ?? (rejectedPlacement && performance.now() < rejectedPlacement.until ? rejectedPlacement : null);
+    if (!point || !selectedTower || gameEnded()) return null;
+    const { x, y } = point;
+    const tower = towerAt(point);
+    if (!rejectedPlacement && tower && Math.hypot(tower.x - x, tower.y - y) < 10) return null;
+    const reason = simulation.placementError(x, y, selectedTower);
     return {
       x,
       y,
       towerType: selectedTower,
-      valid: simulation.placementError(x, y, selectedTower) === null,
+      valid: reason === null,
+      reason,
+      rejected: Boolean(rejectedPlacement && performance.now() < rejectedPlacement.until),
     };
+  }
+
+  function showPurchaseFeedback(tower, amount) {
+    const now = performance.now();
+    towerFeedback = { tower, until: now + 190 };
+    coinFeedback.textContent = `−${amount}`;
+    coinFeedbackUntil = now + 1000;
   }
 
   function render(time = performance.now()) {
@@ -501,6 +522,8 @@
       enemies: game.enemies,
       projectiles: game.projectiles,
       placementPreview: getPlacementPreview(),
+      towerFeedback: towerFeedback && time < towerFeedback.until && game.towers.includes(towerFeedback.tower)
+        ? towerFeedback.tower : null,
       selectedTower: selectedPlacedTower,
       hoveredTower,
       enemyPosition: (enemy) => simulation.enemyPosition(enemy),
@@ -704,6 +727,10 @@
         break;
       }
     }
+    if (coinFeedbackUntil && timestamp >= coinFeedbackUntil) {
+      coinFeedback.textContent = "";
+      coinFeedbackUntil = 0;
+    }
     render(timestamp);
     updateInterface();
     requestAnimationFrame(frame);
@@ -875,6 +902,7 @@
   });
   canvas.addEventListener("pointermove", (event) => {
     pointer = canvasPoint(event);
+    rejectedPlacement = null;
     hoverPointer = event.pointerType === "touch" ? null : pointer;
   });
   canvas.addEventListener("pointerleave", () => { pointer = hoverPointer = null; });
@@ -926,15 +954,27 @@
     audio.unlock(event);
     const point = canvasPoint(event);
     const tower = towerAt(point);
-    if (tower) {
+    if (tower && (!selectedTower || Math.hypot(tower.x - point.x, tower.y - point.y) < 10)) {
       setSelectedTower(null);
       selectedPlacedTower = tower;
     }
     else if (selectedTower) {
+      const previousCoins = game.coins;
       const placed = simulation.addTower(point.x, point.y, selectedTower);
       if (placed) {
+        showPurchaseFeedback(placed, previousCoins - game.coins);
+        audio.play("waveEnd");
+        rejectedPlacement = null;
         setSelectedTower(null);
         selectedPlacedTower = placed;
+      } else {
+        const reason = simulation.placementError(point.x, point.y, selectedTower);
+        if (reason) {
+          pointer = event.pointerType === "touch" ? null : point;
+          rejectedPlacement = { ...point, until: performance.now() + 1800 };
+          selectionNote.textContent = reason;
+          gameAnnouncer.textContent = reason;
+        }
       }
     } else selectedPlacedTower = null;
     render();
