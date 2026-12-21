@@ -76,10 +76,15 @@
         kills: 0,
       };
       this.events = [];
+      this.deaths = [];
     }
 
     drainEvents() {
       return this.events.splice(0);
+    }
+
+    drainDeaths() {
+      return this.deaths.splice(0);
     }
 
     startWave() {
@@ -397,6 +402,10 @@
         if (enemy.hp <= 0) {
           game.kills += 1;
           game.coins += killRewardForLevel(enemy.level);
+          this.deaths.push({
+            ...this.enemyPosition(enemy), distance: enemy.distance, level: enemy.level,
+            radius: enemy.radius ?? 11 + Math.min(enemy.level, 3),
+          });
           return false;
         }
         if (enemy.distance >= this.totalPathLength) {

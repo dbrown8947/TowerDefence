@@ -199,6 +199,80 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertTrue(result)
 
+    def test_fallen_goblins_animate_settle_and_clear_without_clearing_blood(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document);
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const corpses = created.find(c => c.dataset.layer === 'corpses');
+            const blood = created.find(c => c.dataset.layer === 'blood');
+            const scene = {towers:[], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
+              enemyPosition: () => ({}), time:0};
+            graphics.render(scene);
+            const before = canvas.toDataURL();
+            graphics.observeDeaths([{x:300, y:92, distance:318, level:2, radius:13}]);
+            graphics.render(scene);
+            const upright = canvas.toDataURL();
+            graphics.advanceAnimations(.15);
+            graphics.render(scene);
+            const falling = canvas.toDataURL();
+            graphics.observeProjectiles([{type:'small', x:200, y:150, targetX:300, targetY:92, damage:1}], 0);
+            graphics.advanceAnimations(1);
+            const marked = blood.toDataURL(), settled = corpses.toDataURL();
+            graphics.render(scene);
+            const after = canvas.toDataURL();
+            graphics.clearCorpses();
+            const cleared = corpses.getContext('2d').getImageData(0, 0, corpses.width, corpses.height)
+              .data.every(value => !value);
+            return {moved: before !== upright && upright !== falling, settled: after !== before,
+              layer: settled !== corpses.toDataURL(), cleared, blood: marked === blood.toDataURL()};
+          } finally {
+            document.createElement = original;
+          }
+        }""")
+        self.assertTrue(all(result.values()), result)
+
+    def test_fallen_goblins_are_bounded_and_reduced_motion_settles_immediately(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document), media = window.matchMedia;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          let reduced = false;
+          window.matchMedia = () => ({get matches() { return reduced; }});
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            const ctx = created.find(c => c.dataset.layer === 'corpses').getContext('2d');
+            const ellipse = ctx.ellipse;
+            let settled = 0;
+            ctx.ellipse = function(...args) { settled++; return ellipse.apply(this, args); };
+            const enemy = {x:300, y:92, distance:318, level:1, radius:12};
+            graphics.observeDeaths(Array.from({length: 101}, () => ({...enemy})));
+            const overflow = settled;
+            graphics.advanceAnimations(1);
+            const all = settled;
+            reduced = true;
+            graphics.observeDeaths([{...enemy}]);
+            return [overflow, all, settled];
+          } finally {
+            document.createElement = original; window.matchMedia = media;
+          }
+        }""")
+        self.assertEqual(result, [1, 101, 102])
+
     def test_details_portraits_include_each_upgrade_without_cropping(self):
         portraits = self.page.evaluate("""() => {
           const result = {};

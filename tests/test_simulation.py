@@ -145,6 +145,35 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual(result, [2, 3, 0, 0])
 
+    def test_death_queue_records_kills_once_but_not_escaped_goblins(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 1000;
+          const tower = sim.addTower(80, 200, "tall");
+          tower.upgrade = "shockwave";
+          sim.state.enemies = [
+            {distance: 80, hp: 2, level: 2, speed: 0, radius: 13},
+            {distance: 60, hp: 1, level: 3, speed: 0, radius: 14},
+            {distance: 10, hp: 1, level: 1, speed: 0, radius: 12},
+            {distance: 200, hp: 1, level: 1, speed: 0, radius: 12},
+          ];
+          sim.fireTower(tower, TowerDefenceDefinitions.towers.tall);
+          sim.applyBurn(sim.state.enemies[2], 1, 2, tower);
+          sim.advanceBurn(sim.state.enemies[2], 1);
+          Object.assign(sim.state, {gameState: "playing", spawnRemaining: 1, spawnTimer: 100});
+          tower.cooldown = 100;
+          sim.update(1 / 60);
+          const deaths = sim.drainDeaths();
+          sim.update(1 / 60);
+          return {deaths, repeated: sim.drainDeaths(), kills: sim.state.kills, lives: sim.state.lives};
+        }""")
+        self.assertEqual(result["deaths"], [
+            {"x": 80, "y": 80, "distance": 80, "level": 2, "radius": 13},
+            {"x": 60, "y": 80, "distance": 60, "level": 3, "radius": 14},
+            {"x": 10, "y": 80, "distance": 10, "level": 1, "radius": 12},
+        ])
+        self.assertEqual((result["repeated"], result["kills"], result["lives"]), ([], 3, 19))
+
     def test_ember_burn_tick_boundaries_refresh_and_expiration(self):
         result = self.page.evaluate("""() => {
           const sim = makeSimulation();

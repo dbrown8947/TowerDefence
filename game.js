@@ -416,7 +416,9 @@
   }
 
   function playSimulationEvents() {
+    graphics.observeDeaths(simulation.drainDeaths());
     simulation.drainEvents().forEach(({ name, delay, towerType }) => {
+      if (name === "waveStart") graphics.clearCorpses();
       if (name === "towerFire") audio.playTower(towerType);
       else audio.play(name, delay);
     });

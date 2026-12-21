@@ -55,22 +55,34 @@
       const height = canvas.height;
       const { drawBackground, setResolution } = createMapGraphics({ ctx, path, roadWidth, roadInnerWidth, width, height, terrain, lavaPools });
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
-      const { drawEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
+      const { drawEnemy, drawFallenEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
       const { drawProjectiles } = createProjectileGraphics(ctx);
       const bloodLayer = document.createElement("canvas");
+      bloodLayer.dataset.layer = "blood";
       bloodLayer.width = width * maxBackingScale;
       bloodLayer.height = height * maxBackingScale;
       const bloodCtx = bloodLayer.getContext("2d");
       if (!bloodCtx) throw new Error("Could not create the blood marks context.");
       bloodCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
+      const corpseLayer = document.createElement("canvas");
+      corpseLayer.dataset.layer = "corpses";
+      corpseLayer.width = width * maxBackingScale;
+      corpseLayer.height = height * maxBackingScale;
+      const corpseCtx = corpseLayer.getContext("2d");
+      if (!corpseCtx) throw new Error("Could not create the fallen goblins context.");
+      corpseCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
+      const { drawFallenEnemy: settleCorpse } = createGoblinGraphics({ ctx: corpseCtx, path, goblinPalette });
       const observedProjectiles = new WeakSet();
       const towerAttacks = new Map();
       const attackDuration = 260;
       const damageDuration = 0.65;
       const damageOffsets = [0, -1, 1, -2, 2];
       const maxBloodParticles = 360;
+      const maxFallingCorpses = 100;
+      const fallDuration = 0.35;
       let damageEffects = [];
       let bloodParticles = [];
+      let fallingCorpses = [];
       let backingScale = 0;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -156,6 +168,16 @@
         shots.forEach((angles, key) => towerAttacks.set(key, { angles, time }));
       };
 
+      this.observeDeaths = (deaths) => {
+        deaths.forEach((enemy) => {
+          if (reduceMotion.matches) settleCorpse(enemy, 1);
+          else {
+            if (fallingCorpses.length >= maxFallingCorpses) settleCorpse(fallingCorpses.shift().enemy, 1);
+            fallingCorpses.push({ enemy, age: 0 });
+          }
+        });
+      };
+
       this.advanceAnimations = (delta) => {
         damageEffects.forEach((effect) => { effect.age += delta; });
         damageEffects = damageEffects.filter((effect) => effect.age < damageDuration);
@@ -165,6 +187,17 @@
           landBlood(particle);
           return false;
         });
+        fallingCorpses.forEach((corpse) => { corpse.age += delta; });
+        fallingCorpses = fallingCorpses.filter((corpse) => {
+          if (corpse.age < fallDuration) return true;
+          settleCorpse(corpse.enemy, 1);
+          return false;
+        });
+      };
+
+      this.clearCorpses = () => {
+        fallingCorpses = [];
+        corpseCtx.clearRect(0, 0, width, height);
       };
 
       this.clearAnimations = () => {
@@ -172,6 +205,7 @@
         damageEffects = [];
         bloodParticles = [];
         bloodCtx.clearRect(0, 0, width, height);
+        this.clearCorpses();
       };
 
       this.forgetTower = (tower) => {
@@ -258,6 +292,8 @@
       this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
+        ctx.drawImage(corpseLayer, 0, 0, width, height);
+        fallingCorpses.forEach(({ enemy, age }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration)));
         placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain").forEach((tower) => {
           ctx.beginPath();
           ctx.arc(tower.x, tower.y, towers[tower.type].range, 0, Math.PI * 2);

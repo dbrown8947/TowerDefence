@@ -21,6 +21,63 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_fallen_goblins_clear_next_wave_reset_and_map_without_clearing_blood(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const create = document.createElement.bind(document);
+                  window.testCanvases = [];
+                  document.createElement = (...args) => {
+                    const element = create(...args);
+                    if (args[0] === 'canvas') testCanvases.push(element);
+                    return element;
+                  };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""() => {
+                  window.layer = name => testCanvases.filter(c => c.dataset.layer === name).at(-1);
+                  window.makeDeath = () => {
+                    const sim = testSimulation;
+                    const enemy = {distance: 320, hp: 1, maxHp: 1, level: 2, speed: 0, radius: 13};
+                    Object.assign(sim.state, {gameState:'playing', wave:1, spawnRemaining:0, enemies:[enemy]});
+                    sim.hitEnemy({type:'small', x:200, y:200}, TowerDefenceDefinitions.towers.small,
+                      enemy, sim.enemyPosition(enemy), 1);
+                    sim.update(1 / 60);
+                  };
+                }""")
+                blank_corpse = page.evaluate("layer('corpses').toDataURL()")
+                blank_blood = page.evaluate("layer('blood').toDataURL()")
+                page.evaluate("makeDeath()")
+                page.wait_for_function("blank => layer('corpses').toDataURL() !== blank", arg=blank_corpse)
+                page.wait_for_function("blank => layer('blood').toDataURL() !== blank", arg=blank_blood)
+                corpse = page.evaluate("layer('corpses').toDataURL()")
+                blood = page.evaluate("layer('blood').toDataURL()")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.evaluate("layer('corpses').toDataURL()"), corpse)
+                page.locator("#wave-button").click()
+                self.assertEqual(page.evaluate("layer('corpses').toDataURL()"), blank_corpse)
+                self.assertEqual(page.evaluate("layer('blood').toDataURL()"), blood)
+                page.evaluate("makeDeath()")
+                page.wait_for_function("blank => layer('corpses').toDataURL() !== blank", arg=blank_corpse)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                self.assertEqual(page.evaluate("layer('corpses').toDataURL()"), blank_corpse)
+                page.evaluate("makeDeath()")
+                page.wait_for_function("blank => layer('corpses').toDataURL() !== blank", arg=blank_corpse)
+                page.evaluate("Object.assign(testSimulation.state, {gameState:'between', wave:20})")
+                page.wait_for_function("!document.querySelector('#move-on-option').hidden")
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                page.locator("#cutscene-next-map").click()
+                self.assertEqual(page.evaluate("layer('corpses').toDataURL()"), blank_corpse)
+            finally:
+                browser.close()
+
     def test_blood_marks_survive_waves_and_clear_on_reset_and_new_map(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -45,7 +102,7 @@ class GameSmokeTest(unittest.TestCase):
                 page.locator("#start-game").click()
                 page.locator("#cutscene-skip").click()
                 page.evaluate("""() => {
-                  window.bloodLayer = () => testCanvases.filter(c => c.width === 1800 && c.height === 1120).at(-1);
+                  window.bloodLayer = () => testCanvases.filter(c => c.dataset.layer === 'blood').at(-1);
                   window.makeMarks = () => {
                     const sim = testSimulation, enemy = {distance: 80, hp:10, level:1};
                     sim.hitEnemy({type:'small', x:100, y:200}, TowerDefenceDefinitions.towers.small,
