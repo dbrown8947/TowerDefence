@@ -203,6 +203,11 @@
       speed: (39 + wave * 4 + level * 2) * 1.15 * (1 + lateWaveCount * balance.enemySpeedIncreasePerLateWave),
     };
   }
+  const isBossWave = (wave) => wave >= 10 && wave <= balance.maxWave && wave % 5 === 0;
+  function bossStatsForWave(wave) {
+    const stats = enemyStatsForWave(wave, 2);
+    return { ...stats, hp: stats.hp * 3, speed: stats.speed * 0.75 };
+  }
   function enemySpawnIntervalForWave(wave) {
     const existingInterval = Math.max(0.46, 0.92 - wave * 0.045);
     const lateWaveCount = Math.max(0, wave - 20);
@@ -212,6 +217,6 @@
   globalThis.TowerDefenceDefinitions = {
     balance, towers, towerUpgrades, map, maps, goblinPalette, lavaPoolOutline,
     enemyCountForWave, enemyHpMultiplierForWave, enemyWaveMilestoneMultiplier,
-    enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
+    enemyStatsForWave, bossStatsForWave, isBossWave, enemySpawnIntervalForWave, killRewardForLevel,
   };
 })();

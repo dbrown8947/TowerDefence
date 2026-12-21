@@ -55,7 +55,7 @@
       const height = canvas.height;
       const { drawBackground, setResolution } = createMapGraphics({ ctx, path, roadWidth, roadInnerWidth, width, height, terrain, lavaPools });
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
-      const { drawEnemy, drawFallenEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
+      const { drawEnemy, drawFallenEnemy, bossPosition } = createGoblinGraphics({ ctx, path, goblinPalette, width, height });
       const { drawProjectiles } = createProjectileGraphics(ctx);
       const bloodLayer = document.createElement("canvas");
       bloodLayer.dataset.layer = "blood";
@@ -78,7 +78,7 @@
       const corpseCtx = corpseLayer.getContext("2d");
       if (!corpseCtx) throw new Error("Could not create the fallen goblins context.");
       corpseCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
-      const { drawFallenEnemy: settleCorpse } = createGoblinGraphics({ ctx: corpseCtx, path, goblinPalette });
+      const { drawFallenEnemy: settleCorpse } = createGoblinGraphics({ ctx: corpseCtx, path, goblinPalette, width, height });
       const observedProjectiles = new WeakSet();
       const towerAttacks = new Map();
       const attackDuration = 260;
@@ -220,10 +220,12 @@
         deaths.forEach((enemy) => {
           const angle = (visualRandom() < 0.5 ? -1 : 1) *
             (Math.PI / 2 + (visualRandom() - 0.5));
+          const position = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y, true) : enemy;
+          const scale = enemy.isBoss ? enemy.visualScale : 1;
           growingPools.push({
-            x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0,
-            offsetX: Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2,
-            offsetY: -Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2,
+            x: position.x, y: position.y, radius: enemy.radius * scale * (enemy.isBoss ? 1.75 : 1), age: 0,
+            offsetX: (Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2) * scale,
+            offsetY: (-Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2) * scale,
             widthScale: 0.82 + visualRandom() * 0.36, heightScale: 0.8 + visualRandom() * 0.4,
             rotation: angle - Math.sign(angle) * Math.PI / 2 + (visualRandom() - 0.5) * 0.3,
             flip: visualRandom() < 0.5 ? -1 : 1,
@@ -496,6 +498,31 @@
           ctx.fill();
         });
         drawProjectiles(projectiles);
+        if (escapeFeedback?.labels) {
+          ctx.save();
+          const fontSize = Math.max(12, Math.min(20, 8 / canvasScale()));
+          const rowHeight = fontSize * 1.5;
+          const labelMargin = fontSize * 4.2;
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#301b1a";
+          ctx.fillStyle = "#ffe1b3";
+          escapeFeedback.labels.forEach((label, index) => {
+            if (time >= label.until) return;
+            const progress = reduceMotion.matches ? 0 : Math.max(0, Math.min(1, (time - label.start) / 1000));
+            const rowCount = Math.max(1, Math.floor((Math.min(height - fontSize, label.position.y) - fontSize) / rowHeight));
+            const row = index % rowCount, column = Math.floor(index / rowCount);
+            const x = Math.max(labelMargin, Math.min(width - labelMargin, label.position.x - column * labelMargin * 2));
+            const y = Math.max(fontSize, Math.min(height - fontSize, label.position.y - rowHeight - row * rowHeight - progress * 10));
+            const text = label.isBoss ? "−5 LIVES" : "−1 LIFE";
+            ctx.globalAlpha = reduceMotion.matches ? 1 : Math.min(1, (1 - progress) * 4);
+            ctx.strokeText(text, x, y);
+            ctx.fillText(text, x, y);
+          });
+          ctx.restore();
+        }
         drawDamageEffects();
         if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition, feedbackObstruction);
       };

@@ -9,6 +9,7 @@ To run locally, open `index.html` in a browser or run `python -m http.server 800
 Use **Music** to toggle music independently; **Sound** controls the volume of both music and effects.
 Use **Pause** to stop or resume the simulation at your chosen speed. Choosing a speed also resumes play.
 Each map ends after wave 100. After clearing wave 20, you can move on to the next map between waves.
+Starting at wave 10, a heavily armored goblin boss leads every fifth wave. It has three times a normal goblin's health, moves at three-quarters of its speed, and costs five lives if it escapes; ordinary goblins cost one life.
 
 ## Historical versions
 

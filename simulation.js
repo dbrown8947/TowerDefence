@@ -2,7 +2,7 @@
 
 (() => {
   const {
-    balance, towers, towerUpgrades, enemyCountForWave, enemyStatsForWave,
+    balance, towers, towerUpgrades, enemyCountForWave, enemyStatsForWave, bossStatsForWave, isBossWave,
     enemySpawnIntervalForWave, killRewardForLevel, lavaPoolOutline,
   } = globalThis.TowerDefenceDefinitions;
   const splashBoundaryTolerance = 1e-9;
@@ -70,6 +70,7 @@
         enemies: [],
         projectiles: [],
         spawnRemaining: 0,
+        bossPending: false,
         spawnTimer: 0,
         gameState: "ready",
         message: "Choose a tower, place your defences, then start the first wave.",
@@ -92,9 +93,12 @@
       if ((game.gameState !== "ready" && game.gameState !== "between") || game.wave >= balance.maxWave) return;
       game.wave += 1;
       game.spawnRemaining = enemyCountForWave(game.wave);
+      game.bossPending = isBossWave(game.wave);
       game.spawnTimer = balance.initialEnemySpawnDelay;
       game.gameState = "playing";
-      game.message = `Wave ${game.wave} incoming — keep the trail clear!`;
+      game.message = game.bossPending
+        ? `Wave ${game.wave} incoming — a goblin boss leads the attack!`
+        : `Wave ${game.wave} incoming — keep the trail clear!`;
       this.events.push({ name: "waveStart" });
     }
 
@@ -273,15 +277,18 @@
       if (enemy.slowEffects) enemy.slowEffects = effects;
     }
 
-    spawnEnemy() {
+    spawnEnemy(boss = false) {
       const game = this.state;
-      const { level, hp, speed } = enemyStatsForWave(game.wave, game.spawnRemaining);
+      const { level, hp, speed } = boss
+        ? bossStatsForWave(game.wave) : enemyStatsForWave(game.wave, game.spawnRemaining);
       game.enemies.push({
         distance: 0, level, hp, maxHp: hp, speed,
         radius: 11 + Math.min(level, 3),
-        id: `${game.wave}-${game.spawnRemaining}`,
+        id: boss ? `${game.wave}-boss` : `${game.wave}-${game.spawnRemaining}`,
+        ...(boss ? { isBoss: true, visualScale: 2.25 } : {}),
       });
-      game.spawnRemaining -= 1;
+      if (boss) game.bossPending = false;
+      else game.spawnRemaining -= 1;
       this.events.push({ name: "goblinSpawn" });
     }
 
@@ -379,10 +386,10 @@
         game.projectiles = game.projectiles.filter((projectile) => (projectile.life -= delta) > 0);
         return;
       }
-      if (game.spawnRemaining > 0) {
+      if (game.bossPending || game.spawnRemaining > 0) {
         game.spawnTimer -= delta;
         if (game.spawnTimer <= 0) {
-          this.spawnEnemy();
+          this.spawnEnemy(game.bossPending);
           game.spawnTimer = enemySpawnIntervalForWave(game.wave);
         }
       }
@@ -400,6 +407,7 @@
       let escapes = 0;
       let lifeLoss = 0;
       let escapePosition = null;
+      const escapeDetails = [];
       game.enemies = game.enemies.filter((enemy) => {
         if (enemy.hp <= 0) {
           game.kills += 1;
@@ -407,28 +415,31 @@
           this.deaths.push({
             ...this.enemyPosition(enemy), distance: enemy.distance, level: enemy.level,
             radius: enemy.radius ?? 11 + Math.min(enemy.level, 3),
+            ...(enemy.isBoss ? { isBoss: true, visualScale: enemy.visualScale } : {}),
           });
           return false;
         }
         if (enemy.distance >= this.totalPathLength) {
-          const loss = Math.min(1, Math.max(0, game.lives));
+          const penalty = enemy.isBoss ? 5 : 1;
+          const loss = Math.min(penalty, Math.max(0, game.lives));
           game.lives -= loss;
           lifeLoss += loss;
           escapes += 1;
           escapePosition = this.enemyPosition(enemy);
+          escapeDetails.push({ position: escapePosition, lifeLoss: penalty, isBoss: !!enemy.isBoss });
           return false;
         }
         return true;
       });
       game.projectiles = game.projectiles.filter((projectile) => (projectile.life -= delta) > 0);
-      if (escapes) this.events.push({ name: "goblinEscape", position: escapePosition, count: escapes, lifeLoss });
+      if (escapes) this.events.push({ name: "goblinEscape", position: escapePosition, count: escapes, lifeLoss, escapes: escapeDetails });
       if (game.lives <= 0) {
         game.lives = 0;
         game.gameState = "over";
         game.message = "The gate has fallen. Reset to build a new defence.";
         this.events.push({ name: "gameOver" });
       } else {
-        if (game.spawnRemaining === 0 && game.enemies.length === 0) {
+        if (!game.bossPending && game.spawnRemaining === 0 && game.enemies.length === 0) {
           game.gameState = game.wave >= balance.maxWave ? "complete" : "between";
           const milestone = game.wave % 5 === 0;
           game.message = game.gameState === "complete"

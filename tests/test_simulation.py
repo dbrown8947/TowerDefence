@@ -76,6 +76,7 @@ class SimulationTest(unittest.TestCase):
           sim.startWave();
           const started = [sim.state.wave, sim.state.gameState, sim.state.spawnRemaining];
           sim.state.spawnRemaining = 0;
+          sim.state.bossPending = false;
           sim.update(1 / 60);
           const completed = [sim.state.wave, sim.state.gameState, sim.state.message];
           sim.startWave();
@@ -89,6 +90,124 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual((result["wave"], result["state"]), (100, "complete"))
         self.assertEqual(result["actions"], [None, False, False, False])
         self.assertEqual(result["events"].count("waveEnd"), 1)
+
+    def test_boss_wave_schedule_and_normal_sequence(self):
+        result = self.page.evaluate("""() => {
+          const rules = TowerDefenceDefinitions;
+          return [9, 10, 11, 15, 100].map(wave => {
+            const sim = makeSimulation();
+            Object.assign(sim.state, {wave: wave - 1, gameState: 'between'});
+            sim.startWave();
+            const pending = sim.state.bossPending, count = sim.state.spawnRemaining;
+            sim.update(rules.balance.initialEnemySpawnDelay);
+            const first = sim.state.enemies[0];
+            const remaining = sim.state.spawnRemaining;
+            const expected = Array.from({length: count}, (_, i) =>
+              rules.enemyStatsForWave(wave, count - i));
+            const actual = [];
+            if (!pending) actual.push({level:first.level, hp:first.hp, speed:first.speed});
+            while (sim.state.spawnRemaining) {
+              sim.spawnEnemy();
+              const e = sim.state.enemies.at(-1);
+              actual.push({level:e.level, hp:e.hp, speed:e.speed});
+            }
+            const base = rules.enemyStatsForWave(wave, 2);
+            return {wave, pending, count, remaining, first,
+              same: JSON.stringify(actual) === JSON.stringify(expected),
+              hp: base.hp, speed: base.speed,
+              unique: new Set(sim.state.enemies.map(e => e.id)).size === sim.state.enemies.length};
+          });
+        }""")
+        for item in result:
+            boss = item["wave"] in (10, 15, 100)
+            self.assertEqual(item["pending"], boss)
+            self.assertEqual(item["remaining"], item["count"] - (not boss))
+            self.assertEqual(bool(item["first"].get("isBoss")), boss)
+            if boss:
+                self.assertEqual(item["first"]["hp"], 3 * item["hp"])
+                self.assertEqual(item["first"]["maxHp"], 3 * item["hp"])
+                self.assertAlmostEqual(item["first"]["speed"], .75 * item["speed"])
+            self.assertTrue(item["same"] and item["unique"])
+        self.assertEqual(self.page.evaluate("""() =>
+          Array.from({length:100}, (_, i) => i + 1).filter(TowerDefenceDefinitions.isBossWave)
+        """), list(range(10, 101, 5)))
+
+    def test_pending_boss_blocks_completion_and_reset_clears_it(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave: 9, gameState: 'between'});
+          sim.startWave();
+          sim.state.spawnRemaining = 0;
+          sim.update(0);
+          const before = [sim.state.gameState, sim.state.bossPending];
+          sim.reset();
+          return [before, sim.state.bossPending, sim.state.spawnRemaining];
+        }""")
+        self.assertEqual(result, [["playing", True], False, 0])
+
+    def test_boss_wave_announces_the_incoming_boss(self):
+        messages = self.page.evaluate("""() => [9, 10, 11, 15].map(wave => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave:wave-1, gameState:'between'});
+          sim.startWave();
+          return sim.state.message;
+        })""")
+        self.assertNotIn("boss", messages[0])
+        self.assertIn("boss", messages[1])
+        self.assertNotIn("boss", messages[2])
+        self.assertIn("boss", messages[3])
+
+    def test_boss_death_snapshot_and_reward_are_recorded_once(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          Object.assign(sim.state, {wave: 9, gameState: 'between'});
+          sim.startWave();
+          sim.spawnEnemy(true);
+          const boss = sim.state.enemies[0], coins = sim.state.coins;
+          const tower = {kills:0, damageDealt:0}, hp = boss.hp;
+          sim.damageEnemy(tower, boss, hp);
+          sim.update(0);
+          const deaths = sim.drainDeaths(), reward = sim.state.coins - coins;
+          sim.update(0);
+          return {deaths, reward, expected:TowerDefenceDefinitions.killRewardForLevel(boss.level),
+            kills:sim.state.kills, tower, hp, repeated:sim.drainDeaths()};
+        }""")
+        self.assertEqual(result["reward"], result["expected"])
+        self.assertEqual(result["kills"], 1)
+        self.assertEqual(result["tower"], {"kills": 1, "damageDealt": result["hp"]})
+        self.assertEqual(result["repeated"], [])
+        self.assertTrue(result["deaths"][0]["isBoss"])
+        self.assertEqual(result["deaths"][0]["visualScale"], 2.25)
+
+    def test_boss_spawns_on_schedule_can_be_overtaken_and_takes_status_effects(self):
+        result = self.page.evaluate("""() => {
+          const sim = new TowerDefenceSimulation({width:20000,height:300,roadWidth:63,
+            path:[{x:0,y:80},{x:20000,y:80}]});
+          Object.assign(sim.state, {wave:9, gameState:'between'});
+          sim.startWave();
+          const delay = TowerDefenceDefinitions.balance.initialEnemySpawnDelay;
+          const interval = TowerDefenceDefinitions.enemySpawnIntervalForWave(10);
+          sim.update(delay - .001);
+          const before = sim.state.enemies.length;
+          sim.update(.002);
+          const boss = sim.state.enemies[0], afterBoss = sim.state.enemies.length;
+          sim.update(interval - .001);
+          const beforeNext = sim.state.enemies.length;
+          sim.update(.002);
+          const normal = sim.state.enemies[1], afterNext = sim.state.enemies.length;
+          sim.moveEnemy(boss, 10); sim.moveEnemy(normal, 10);
+          const overtook = normal.distance > boss.distance;
+          const distance = boss.distance, hp = boss.hp;
+          sim.applySlow(boss, .5, 1);
+          sim.applyBurn(boss, 2, 1);
+          sim.moveEnemy(boss, 1); sim.advanceBurn(boss, 1);
+          return {before,afterBoss,beforeNext,afterNext,overtook,
+            moved:boss.distance-distance, speed:boss.speed, damage:hp-boss.hp};
+        }""")
+        self.assertEqual([result[k] for k in ("before", "afterBoss", "beforeNext", "afterNext")], [0, 1, 1, 2])
+        self.assertTrue(result["overtook"])
+        self.assertAlmostEqual(result["moved"], result["speed"] * .5)
+        self.assertEqual(result["damage"], 2)
 
     def test_tower_totals_count_actual_direct_splash_and_lethal_damage(self):
         result = self.page.evaluate("""() => {
@@ -1118,7 +1237,8 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual((result["over"]["lives"], result["over"]["gameState"], result["over"]["wave"]), (0, "over", 3))
         self.assertEqual(result["over"]["towers"], [])
         self.assertEqual(result["events"], [
-            {"name": "goblinEscape", "position": {"x": 200, "y": 80}, "count": 1, "lifeLoss": 1},
+            {"name": "goblinEscape", "position": {"x": 200, "y": 80}, "count": 1, "lifeLoss": 1,
+             "escapes": [{"position": {"x": 200, "y": 80}, "lifeLoss": 1, "isBoss": False}]},
             {"name": "gameOver"},
         ])
         reset = result["reset"]
@@ -1142,8 +1262,35 @@ class SimulationTest(unittest.TestCase):
             self.assertEqual((state["lives"], state["kills"], state["deaths"]), (remaining, 0, []))
             self.assertEqual(state["events"][0],
                              {"name": "goblinEscape", "position": {"x": 200, "y": 80},
-                              "count": 3, "lifeLoss": loss})
+                              "count": 3, "lifeLoss": loss,
+                              "escapes": [{"position": {"x": 200, "y": 80}, "lifeLoss": 1,
+                                           "isBoss": False}] * 3})
         self.assertEqual(result[1]["events"][1], {"name": "gameOver"})
+
+    def test_boss_and_mixed_escapes_have_individual_penalties_even_when_fatal(self):
+        result = self.page.evaluate("""() => {
+          function run(lives, bosses) {
+            const sim = makeSimulation(), coins = sim.state.coins;
+            Object.assign(sim.state, {gameState:'playing', wave:10, lives,
+              spawnRemaining:1, spawnTimer:100, enemies:bosses.map(isBoss =>
+                ({isBoss, level:5, hp:20, speed:0, distance:200}))});
+            sim.update(0);
+            return {lives:sim.state.lives, kills:sim.state.kills, coins:sim.state.coins-coins,
+              deaths:sim.drainDeaths(), events:sim.drainEvents()};
+          }
+          return [run(20, [false]), run(20, [true]), run(20, [true,false,true]),
+            run(2, [true,false])];
+        }""")
+        for item, lives, loss, penalties in zip(result, (19, 15, 9, 0), (1, 5, 11, 2),
+                                                ([1], [5], [5, 1, 5], [5, 1])):
+            self.assertEqual((item["lives"], item["kills"], item["coins"], item["deaths"]),
+                             (lives, 0, 0, []))
+            event = item["events"][0]
+            self.assertEqual(event["lifeLoss"], loss)
+            self.assertEqual([escape["lifeLoss"] for escape in event["escapes"]], penalties)
+            self.assertEqual([escape["isBoss"] for escape in event["escapes"]],
+                             [penalty == 5 for penalty in penalties])
+        self.assertEqual(result[-1]["events"][1]["name"], "gameOver")
 
 
 if __name__ == "__main__":

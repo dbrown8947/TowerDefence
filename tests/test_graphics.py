@@ -59,6 +59,168 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_boss_art_is_large_in_each_direction_and_framed_at_entrances(self):
+        result = self.page.evaluate("""() => {
+          const directions = [[1,0], [-1,0], [0,1], [0,-1]];
+          function measure(dx, dy, boss, entrance = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 500;
+            const ctx = canvas.getContext('2d');
+            const path = [{x: 0, y: 0}, {x: dx * 100, y: dy * 100}];
+            const art = createGoblinGraphics({ctx, path, width: 500, height: 500,
+              goblinPalette: TowerDefenceDefinitions.goblinPalette, showHealthBars: false});
+            const enemy = {level: 5, radius: 14, distance: 0, hp: 100, maxHp: 100,
+              ...(boss ? {isBoss:true, visualScale:2.25} : {})};
+            art.drawEnemy(enemy, () => entrance ? {x:-18, y:92} : {x:250, y:250});
+            const pixels = ctx.getImageData(0, 0, 500, 500).data;
+            let minX=500, minY=500, maxX=-1, maxY=-1;
+            for (let y=0; y<500; y++) for (let x=0; x<500; x++)
+              if (pixels[(y*500+x)*4+3] > 16) {
+                minX=Math.min(minX,x); minY=Math.min(minY,y);
+                maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
+              }
+            const size = 14 * .31 / 12 * (boss ? 2.25 : 1);
+            const anchor = boss ? art.bossPosition(enemy, 250, 250).y : 250;
+            let shoulderWidth=0;
+            if (!entrance) for (let y=Math.round(anchor-20*size); y<=Math.round(anchor-12*size); y++) {
+              let left=500, right=-1;
+              for (let x=0;x<500;x++) if (pixels[(y*500+x)*4+3]>16) {
+                left=Math.min(left,x); right=Math.max(right,x);
+              }
+              shoulderWidth=Math.max(shoulderWidth,right-left+1);
+            }
+            return {width:maxX-minX+1, height:maxY-minY+1, shoulderWidth,minX,minY,maxX,maxY};
+          }
+          return directions.map(([dx,dy]) => ({normal:measure(dx,dy,false),
+            boss:measure(dx,dy,true), entrance:measure(dx,dy,true,true)}));
+        }""")
+        for item in result:
+            self.assertGreaterEqual(item["boss"]["width"], 2 * item["normal"]["width"])
+            self.assertGreaterEqual(item["boss"]["height"], 2 * item["normal"]["height"])
+            self.assertGreaterEqual(item["boss"]["shoulderWidth"], 2 * item["normal"]["shoulderWidth"])
+            self.assertGreater(item["entrance"]["minX"], 0)
+            self.assertGreater(item["entrance"]["minY"], 0)
+
+    def test_boss_corpse_and_pool_scale_settle_and_clear(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document);
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          try {
+            function make(boss) {
+              const start = created.length, canvas = original('canvas');
+              canvas.width=900; canvas.height=560;
+              const d = TowerDefenceDefinitions;
+              const g = new TowerDefenceGraphics({canvas, ...d.map, towers:d.towers,
+                goblinPalette:d.goblinPalette, towerCards:[]});
+              const layers = created.slice(start);
+              const pool = layers.find(c => c.dataset.layer === 'pools');
+              const corpse = layers.find(c => c.dataset.layer === 'corpses');
+              const enemy = {x:400,y:250,distance:250,level:5,radius:14,
+                ...(boss ? {isBoss:true,visualScale:2.25} : {})};
+              const art = createGoblinGraphics({ctx:canvas.getContext('2d'), path:d.map.path,
+                width:900, height:560, goblinPalette:d.goblinPalette});
+              const anchor = boss ? art.bossPosition(enemy, 400, 250, true) : enemy;
+              const poolContext = pool.getContext('2d'), translate = poolContext.translate, offsets = [];
+              poolContext.translate = function(x,y) {offsets.push([x-anchor.x,y-anchor.y]); return translate.apply(this, arguments);};
+              g.observeDeaths([enemy]);
+              g.advanceAnimations(1.24);
+              const before = pool.toDataURL();
+              g.advanceAnimations(.01);
+              const data = pool.getContext('2d').getImageData(0,0,pool.width,pool.height).data;
+              let minX=pool.width,minY=pool.height,maxX=-1,maxY=-1;
+              for (let y=0;y<pool.height;y++) for (let x=0;x<pool.width;x++)
+                if (data[(y*pool.width+x)*4+3]>16) {
+                  minX=Math.min(minX,x); maxX=Math.max(maxX,x);
+                  minY=Math.min(minY,y); maxY=Math.max(maxY,y);
+                }
+              const corpseVisible = corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height)
+                .data.some(v => v);
+              const changed = before !== pool.toDataURL();
+              g.clearCorpses();
+              const cleared = pool.getContext('2d').getImageData(0,0,pool.width,pool.height).data.every(v => !v)
+                && corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height).data.every(v => !v);
+              return {width:maxX-minX+1,height:maxY-minY+1,corpseVisible,changed,cleared,offset:offsets[0]};
+            }
+            return [make(false),make(true)];
+          } finally { document.createElement = original; }
+        }""")
+        normal, boss = result
+        self.assertGreaterEqual(boss["width"], 2 * normal["width"])
+        self.assertGreaterEqual(boss["height"], 2 * normal["height"])
+        for normal_offset, boss_offset in zip(normal["offset"], boss["offset"]):
+            self.assertAlmostEqual(boss_offset, 2.25 * normal_offset)
+        self.assertTrue(all(boss[key] for key in ("corpseVisible", "changed", "cleared")))
+
+    def test_boss_and_fallen_art_stay_inside_all_board_corners(self):
+        bounds = self.page.evaluate("""() => {
+          const result = [];
+          for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+            for (const [x,y] of [[0,0],[500,0],[0,500],[500,500]]) {
+              for (const angle of [null, -1.8, 1.8]) {
+                const canvas=document.createElement('canvas'); canvas.width=canvas.height=500;
+                const ctx=canvas.getContext('2d');
+                const art=createGoblinGraphics({ctx,width:500,height:500,
+                  path:[{x:0,y:0},{x:dx*500,y:dy*500}],
+                  goblinPalette:TowerDefenceDefinitions.goblinPalette});
+                const boss={x,y,distance:0,level:5,radius:14,hp:30,maxHp:30,isBoss:true,visualScale:2.25};
+                if (angle === null) art.drawEnemy(boss,()=>({x,y}));
+                else art.drawFallenEnemy(boss,1,angle);
+                const data=ctx.getImageData(0,0,500,500).data;
+                let edge=false, visible=false;
+                for (let i=0;i<500;i++) for (const [px,py] of [[i,0],[i,499],[0,i],[499,i]])
+                  if (data[(py*500+px)*4+3]) edge=true;
+                for (let i=3;i<data.length;i+=4) if (data[i]) {visible=true;break;}
+                result.push({dx,dy,x,y,angle,edge,visible});
+              }
+            }
+          }
+          return result;
+        }""")
+        self.assertTrue(all(item["visible"] and not item["edge"] for item in bounds),
+                        [item for item in bounds if not item["visible"] or item["edge"]])
+
+    def test_boss_corpse_settles_immediately_with_reduced_motion(self):
+        result = self.page.evaluate("""() => {
+          const created=[], create=document.createElement.bind(document), media=window.matchMedia;
+          document.createElement=(...args) => {const e=create(...args); if(args[0]==='canvas') created.push(e); return e;};
+          window.matchMedia=()=>({matches:true});
+          try {
+            const canvas=create('canvas');canvas.width=900;canvas.height=560;
+            const d=TowerDefenceDefinitions;
+            const g=new TowerDefenceGraphics({canvas,...d.map,towers:d.towers,goblinPalette:d.goblinPalette,towerCards:[]});
+            const corpse=created.find(c=>c.dataset.layer==='corpses');
+            g.observeDeaths([{x:400,y:250,distance:250,level:5,radius:14,isBoss:true,visualScale:2.25}]);
+            const immediate=corpse.toDataURL();
+            const visible=corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height).data.some(v=>v);
+            g.advanceAnimations(.5);
+            return {visible, stable:immediate===corpse.toDataURL()};
+          } finally {document.createElement=create;window.matchMedia=media;}
+        }""")
+        self.assertTrue(result["visible"] and result["stable"])
+
+    def test_escape_labels_are_individual_readable_and_inside_board(self):
+        labels = self.page.evaluate("""() => {
+          const text = [], fillText = graphicsContext.fillText;
+          graphicsContext.fillText = function(value, x, y) {
+            text.push({value,x,y}); return fillText.apply(this, arguments);
+          };
+          try {
+            testGraphics.render({towers:[], enemies:[], projectiles:[], placementPreview:null,
+              enemyPosition:() => ({}), time:100,
+              escapeFeedback:{position:{x:920,y:500},until:1100,
+                labels:[false,true,false].map(isBoss => ({position:{x:920,y:500},
+                  isBoss,start:100,until:1100}))}});
+            return text.filter(item => item.value.includes('LIFE') || item.value.includes('LIVES'));
+          } finally { graphicsContext.fillText = fillText; }
+        }""")
+        self.assertEqual([item["value"] for item in labels], ["−1 LIFE", "−5 LIVES", "−1 LIFE"])
+        self.assertEqual(len({(item["x"], item["y"]) for item in labels}), 3)
+        self.assertTrue(all(50 <= item["x"] <= 850 and 12 <= item["y"] <= 548 for item in labels))
+
     def test_blood_particles_cover_real_hits_land_accumulate_and_reset(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document), random = Math.random;

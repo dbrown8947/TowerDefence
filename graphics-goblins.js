@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  globalThis.createGoblinGraphics = ({ ctx, path, goblinPalette, showHealthBars = true }) => {
+  globalThis.createGoblinGraphics = ({ ctx, path, goblinPalette, showHealthBars = true, width = Infinity, height = Infinity }) => {
     const pathSegments = path.slice(1).map((point, index) => {
       const dx = point.x - path[index].x;
       const dy = point.y - path[index].y;
@@ -240,8 +240,114 @@
       ctx.restore();
     }
 
+    function bossFontSize() {
+      const displayScale = Number.isFinite(width) && width > 0
+        ? ctx.canvas.getBoundingClientRect().width / width || 1 : 1;
+      return Math.max(10, Math.min(20, 8 / displayScale));
+    }
+
+    function bossPosition(enemy, x, y, fallen = false) {
+      const base = enemy.radius * 0.31 / 12;
+      const size = base * enemy.visualScale;
+      const horizontalMargin = (fallen ? 115 : 88) * size;
+      return {
+        x: Math.max(horizontalMargin, Math.min(width - horizontalMargin, x)),
+        y: Math.max(112 * size + bossFontSize(),
+          Math.min(height - (fallen ? 115 : 85) * size, y - 48 * (size - base))),
+      };
+    }
+
+    function drawBoss(enemy, x, y, direction, size) {
+      const side = direction === "left" || direction === "right";
+      const rear = direction === "up";
+      const phase = enemy.distance * 13 / 95;
+      const swing = Math.sin(phase);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(direction === "left" ? -size : size, size);
+      ctx.fillStyle = "rgba(17, 24, 16, .38)";
+      ctx.beginPath();
+      ctx.ellipse(0, 47, 42, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(0, -Math.abs(Math.cos(phase)) * 2);
+      if (side) {
+        leg(-10, phase, true);
+        leg(5, phase + Math.PI, false);
+      } else {
+        axialLeg(-15, phase, false);
+        axialLeg(15, phase + Math.PI, true);
+      }
+      // The weapon remains visible from behind as well as from the front and sides.
+      ctx.save();
+      ctx.translate(side ? 27 : 36, 4 + swing * 4);
+      ctx.rotate(-.16 + swing * .12);
+      stroke([[0, 12], [7, 45]], "#51372a", 7);
+      shape([[3, 34], [9, 32], [34, 39], [40, 60], [16, 64], [10, 52]], "#737d7c", "#202527", 3);
+      stroke([[14, 53], [32, 57]], "#c2c8bc", 2);
+      ctx.restore();
+      shape(side ? [[-30, -20], [-20, -28], [20, -28], [34, -18], [30, 20], [15, 30],
+        [-24, 28], [-34, 16]] : [[-32, -20], [-22, -28], [24, -28], [35, -18], [31, 19],
+        [19, 30], [-22, 30], [-34, 18]], "#313b3d", "#171d1e", 3);
+      shape(side ? [[-23, -18], [19, -18], [27, -10], [22, 6], [-2, 15], [-25, 5]]
+        : [[-24, -18], [23, -18], [24, 6], [0, 17], [-24, 6]], "#536062", "#1a2223", 3);
+      if (side) {
+        stroke([[-19, -12], [9, -6], [22, -11]], "#899493", 2);
+        stroke([[-8, -15], [-4, 10]], "#303a3b", 3);
+      } else {
+        stroke([[-19, -12], [0, -3], [19, -12]], "#899493", 2);
+        stroke([[0, -4], [0, 12]], "#303a3b", 3);
+      }
+      shape([[-28, 12], [28, 12], [27, 21], [-28, 21]], "#46352b");
+      shape([[-6, 12], [6, 12], [6, 21], [-6, 21]], "#bc9a67");
+      for (const sign of [-1, 1]) {
+        ctx.save();
+        ctx.scale(sign, side && sign < 0 ? .85 : 1);
+        shape([[26, -19], [36, -22], [45, -10], [44, 13], [36, 19], [27, 12]], "#788d5a");
+        shape([[25, -25], [35, -33], [48, -28], [54, -16], [47, -8], [28, -10]],
+          "#303b3d", "#161c1d", 3);
+        shape([[30, -30], [33, -44], [39, -30]], "#c5b794");
+        shape([[42, -29], [48, -42], [49, -24]], "#c5b794");
+        stroke([[31, -20], [46, -19]], "#8a9896", 2);
+        ctx.restore();
+      }
+      shape(side ? [[-21, -48], [-46, -61], [-33, -35], [-19, -35]]
+        : [[-21, -48], [-48, -61], [-35, -34], [-20, -35]], "#728b52");
+      if (!side) shape([[21, -48], [48, -61], [35, -34], [20, -35]], "#728b52");
+      shape(side ? [[-21, -61], [-10, -70], [17, -66], [24, -55], [25, -45],
+        [39, -39], [25, -32], [17, -23], [-16, -24], [-23, -37]]
+        : [[-23, -61], [-13, -70], [13, -70], [23, -61], [24, -39],
+          [16, -23], [-16, -23], [-24, -39]], "#829d5b", "#222a20", 3);
+      if (!rear) {
+        if (side) {
+          shape([[12, -50], [24, -52], [23, -46], [12, -45]], "#e8d494", null);
+          shape([[19, -50], [23, -50], [23, -46], [19, -46]], "#222a20", null);
+          stroke([[12, -54], [25, -56]], "#263024", 4);
+          shape([[24, -34], [31, -34], [26, -24]], "#e4d7b4");
+          stroke([[-8, -56], [0, -42], [-5, -37]], "#60453a", 2);
+        } else {
+          shape([[-17, -51], [-6, -49], [-7, -44], [-17, -46]], "#e8d494", null);
+          shape([[6, -49], [17, -51], [17, -46], [7, -44]], "#e8d494", null);
+          shape([[-10, -49], [-7, -49], [-7, -45], [-10, -45]], "#222a20", null);
+          shape([[7, -49], [10, -49], [10, -45], [7, -45]], "#222a20", null);
+          stroke([[-18, -55], [-5, -52]], "#263024", 4);
+          stroke([[5, -52], [18, -55]], "#263024", 4);
+          shape([[-15, -33], [-8, -33], [-11, -23]], "#e4d7b4");
+          shape([[15, -33], [8, -33], [11, -23]], "#e4d7b4");
+          stroke([[7, -60], [12, -43], [7, -39]], "#66483c", 2);
+        }
+      }
+      shape([[-25, -60], [-21, -75], [0, -83], [21, -75], [25, -60], [18, -57], [-19, -57]],
+        "#313b3d", "#171d1e", 3);
+      shape([[-20, -72], [-37, -91], [-33, -66]], "#c5b794");
+      shape([[20, -72], [37, -91], [33, -66]], "#c5b794");
+      stroke([[-21, -61], [21, -61]], "#9ba6a2", 3);
+      stroke([[0, -79], [0, -62]], "#7e8d89", 3);
+      ctx.restore();
+    }
+
     function drawEnemy(enemy, enemyPosition) {
-      const { x, y } = enemyPosition(enemy);
+      let { x, y } = enemyPosition(enemy);
+      if (enemy.isBoss) ({ x, y } = bossPosition(enemy, x, y));
       ctx.save();
       if (enemy.slowEffects?.length) {
         ctx.beginPath();
@@ -268,11 +374,19 @@
       }
       const appearance = goblinAppearanceForLevel(enemy.level);
       const size = enemy.radius * 0.31 / 12;
-      drawGoblin(enemy, x, y, appearance, goblinFacing(enemy.distance), size);
+      if (enemy.isBoss) drawBoss(enemy, x, y, goblinFacing(enemy.distance), size * enemy.visualScale);
+      else drawGoblin(enemy, x, y, appearance, goblinFacing(enemy.distance), size);
 
       if (showHealthBars) {
-        const barWidth = 26;
-        const barY = y - Math.max(enemy.radius + 9, 72 * size + 5);
+        const fontSize = enemy.isBoss ? bossFontSize() : 0;
+        const barWidth = enemy.isBoss ? Math.max(52, fontSize * 5) : 26;
+        const barY = y - (enemy.isBoss ? 99 * size * enemy.visualScale : Math.max(enemy.radius + 9, 72 * size + 5));
+        if (enemy.isBoss) {
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#fff0c7";
+          ctx.fillText("BOSS", x, barY - 3);
+        }
         ctx.fillStyle = "rgba(18, 27, 26, .8)";
         ctx.fillRect(x - barWidth / 2, barY, barWidth, 4);
         ctx.fillStyle = enemy.hp > 1 ? "#d9eee0" : "#f4f4d0";
@@ -282,16 +396,18 @@
     }
 
     function drawFallenEnemy(enemy, progress, angle = Math.PI / 2) {
-      const { x, y } = enemy;
+      const { x, y } = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y, true) : enemy;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(progress * angle);
       ctx.translate(-x, -y);
-      drawGoblin(enemy, x, y, goblinAppearanceForLevel(enemy.level),
-        goblinFacing(enemy.distance), enemy.radius * 0.31 / 12);
+      const size = enemy.radius * 0.31 / 12;
+      if (enemy.isBoss) drawBoss(enemy, x, y, goblinFacing(enemy.distance), size * enemy.visualScale);
+      else drawGoblin(enemy, x, y, goblinAppearanceForLevel(enemy.level),
+        goblinFacing(enemy.distance), size);
       ctx.restore();
     }
 
-    return { drawEnemy, drawFallenEnemy };
+    return { drawEnemy, drawFallenEnemy, bossPosition };
   };
 })();

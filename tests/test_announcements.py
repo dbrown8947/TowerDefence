@@ -95,6 +95,24 @@ class AnnouncementTest(unittest.TestCase):
         self.addCleanup(page.close)
         return page
 
+    def test_boss_wave_announcement_and_pending_enemy_count(self):
+        page = self.open_game(manual_frames=True)
+        page.evaluate("""() => {
+          Object.assign(testSimulation.state, {wave:9, gameState:'between'});
+          testSimulation.startWave();
+          nextFrame(performance.now());
+        }""")
+        self.assertEqual(page.locator("#announcement-title").text_content(), "Wave 10")
+        self.assertEqual(page.locator("#announcement-subtitle").text_content(), "Goblin boss incoming!")
+        self.assertIn("26 enemies", page.locator("#wave-copy").text_content())
+        page.evaluate("""() => {
+          Object.assign(testSimulation.state, {wave:10, gameState:'between', enemies:[]});
+          testSimulation.startWave();
+          nextFrame(performance.now());
+        }""")
+        self.assertEqual(page.locator("#announcement-title").text_content(), "Wave 11")
+        self.assertTrue(page.locator("#announcement-subtitle").is_hidden())
+
     def clear_wave(self, page, wave):
         page.evaluate("""wave => {
           const sim = window.testSimulation;

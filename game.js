@@ -82,7 +82,7 @@
       simulationStep, maxWave,
     },
     towers, towerUpgrades, maps, goblinPalette, enemyCountForWave, enemyHpMultiplierForWave,
-    enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel,
+    enemyWaveMilestoneMultiplier, enemyStatsForWave, enemySpawnIntervalForWave, killRewardForLevel, isBossWave,
   } = window.TowerDefenceDefinitions;
   // Temporary Map 2 review shortcut; normal play starts on Map 1.
   let mapIndex = new URLSearchParams(window.location.search).get("map") === "2" ? 1 : 0;
@@ -146,6 +146,7 @@
   let chosenSpeed = 1;
   let speedFeedbackUntil = 0;
   let escapeFeedback = null;
+  let fatalEscapeFeedback = null;
   let pendingEscapes = null;
   let lastEscapeSound = -Infinity;
   let hoverPointer = null;
@@ -196,9 +197,10 @@
     if (activeScene) return;
     activeScene = window.TowerDefenceCutscenes[name];
     updateSpeedIndicator();
-    cutsceneEscapeFeedback.hidden = name !== "defeat" || !escapeFeedback;
-    cutsceneEscapeFeedback.textContent = name === "defeat" && escapeFeedback
-      ? `Gate breached: −${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"}.` : "";
+    const defeatEscape = escapeFeedback ?? fatalEscapeFeedback;
+    cutsceneEscapeFeedback.hidden = name !== "defeat" || !defeatEscape;
+    cutsceneEscapeFeedback.textContent = name === "defeat" && defeatEscape
+      ? `Gate breached: −${defeatEscape.lifeLoss} ${defeatEscape.lifeLoss === 1 ? "life" : "lives"}.` : "";
     syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
@@ -423,6 +425,7 @@
     chosenSpeed = 1;
     speedFeedbackUntil = 0;
     escapeFeedback = null;
+    fatalEscapeFeedback = null;
     pendingEscapes = null;
     lastEscapeSound = -Infinity;
     livesFeedback.textContent = "";
@@ -487,12 +490,13 @@
     const deaths = simulation.drainDeaths();
     graphics.observeDeaths(deaths);
     deaths.forEach(() => audio.playGoblinDeath());
-    simulation.drainEvents().forEach(({ name, delay, tower, position, count, lifeLoss }) => {
+    simulation.drainEvents().forEach(({ name, delay, tower, position, count, lifeLoss, escapes }) => {
       if (name === "goblinEscape") {
-        if (!pendingEscapes) pendingEscapes = { position, count: 0, lifeLoss: 0 };
+        if (!pendingEscapes) pendingEscapes = { position, count: 0, lifeLoss: 0, escapes: [] };
         pendingEscapes.position = position;
         pendingEscapes.count += count;
         pendingEscapes.lifeLoss += lifeLoss;
+        pendingEscapes.escapes.push(...escapes);
         return;
       }
       if (name === "waveStart") {
@@ -507,7 +511,10 @@
   function showEscapeFeedback(now) {
     if (!pendingEscapes) return;
     const previousLoss = escapeFeedback && now < escapeFeedback.until ? escapeFeedback.lifeLoss : 0;
-    escapeFeedback = { ...pendingEscapes, lifeLoss: previousLoss + pendingEscapes.lifeLoss, until: now + 1000 };
+    const labels = (escapeFeedback?.labels ?? []).filter(label => now < label.until);
+    labels.push(...pendingEscapes.escapes.map(escape => ({ ...escape, start: now, until: now + 1000 })));
+    escapeFeedback = { ...pendingEscapes, labels, lifeLoss: previousLoss + pendingEscapes.lifeLoss, until: now + 1000 };
+    if (game.gameState === "over") fatalEscapeFeedback = escapeFeedback;
     pendingEscapes = null;
     livesFeedback.textContent = `−${escapeFeedback.lifeLoss}`;
     livesAnnouncer.textContent = `${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"} lost.`;
@@ -671,7 +678,7 @@
             showScene("opening");
           } : null);
       } else if (game.gameState === "playing") {
-        showAnnouncement(`Wave ${game.wave}`);
+        showAnnouncement(`Wave ${game.wave}`, isBossWave(game.wave) ? "Goblin boss incoming!" : "");
       } else if (game.gameState === "between") {
         if (game.wave === 20) {
           showAnnouncement("Level Cleared!", "Continue or move on!");
@@ -789,7 +796,7 @@
       waveButton.disabled = false;
     } else if (game.gameState === "playing") {
       waveTitle.textContent = `Wave ${game.wave} underway`;
-      waveCopy.textContent = `${game.enemies.length + game.spawnRemaining} enemies left in this wave.`;
+      waveCopy.textContent = `${game.enemies.length + game.spawnRemaining + (game.bossPending ? 1 : 0)} enemies left in this wave.`;
       waveButton.textContent = "Wave in progress";
       waveButton.disabled = true;
     } else if (game.gameState === "between") {
@@ -813,7 +820,8 @@
       waveButton.disabled = true;
     }
 
-    if (!activeScene && !openingPending && game.gameState === "over" && !defeatSeen) {
+    if (!activeScene && !openingPending && game.gameState === "over" && !defeatSeen &&
+        (!escapeFeedback || performance.now() >= escapeFeedback.until - 150)) {
       defeatSeen = true;
       playSimulationEvents();
       showScene("defeat");
