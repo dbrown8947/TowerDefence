@@ -17,6 +17,7 @@ Each map ends after wave 100. After clearing wave 20, you can move on to the nex
 
 Voices were generated with Piper using Bryce Beattie's public-domain [Norman, John and ManyVoice models](https://brycebeattie.com/files/tts/).
 The cutscene horn is the unmodified low-quality preview of [Hunting Horn.wav](https://freesound.org/people/Benboncan/sounds/72753/) by Benboncan, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Goblin calls are from [Tiny Creatures Sounds](https://opengameart.org/content/tiny-creatures-sounds) by fvcalderan, released under CC0.
 
 Unmodified music by Kevin MacLeod (incompetech.com), each licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Celtic Impulse](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100297), [Angevin](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200110), and [The Descent](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200094).
 

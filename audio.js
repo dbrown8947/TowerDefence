@@ -64,6 +64,11 @@
   };
   const groupIntervals = { tower: 140, goblin: 4000 };
   const masterGain = 32;
+  const waveCries = [
+    "audio/creatures/battlecry0.ogg",
+    "audio/creatures/battlecry1.ogg",
+    "audio/creatures/battlecry2.ogg",
+  ];
 
   class TowerDefenceAudio {
     constructor() {
@@ -78,6 +83,9 @@
       this.generation = 0;
       this.spinGeneration = 0;
       this.lastPlayed = new Map();
+      this.creatureClips = new Map();
+      this.creatureGeneration = 0;
+      this.creatureSeed = Math.floor(performance.now() * 1000) >>> 0;
     }
 
     _getContext() {
@@ -123,10 +131,17 @@
       this._stopSources(this.spinSources);
     }
 
+    stopCreatureClips() {
+      this.creatureGeneration += 1;
+      this.creatureClips.forEach((volume, clip) => clip.pause());
+      this.creatureClips.clear();
+    }
+
     setLevel(level) {
       if (![0, 0.5, 1].includes(level)) throw new RangeError("Invalid sound level");
       if (this.level === level) return;
       this.level = level;
+      this.creatureClips.forEach((volume, clip) => { clip.volume = volume * level; });
       if (this.volumeOutput) {
         try {
           this.volumeOutput.gain.setValueAtTime(level, this.context.currentTime);
@@ -135,6 +150,7 @@
         }
       }
       if (level === 0) {
+        this.stopCreatureClips();
         this.generation += 1;
         this._cancelSpin();
         this._stopSources(this.sources);
@@ -181,6 +197,37 @@
       const cue = towerCues[type];
       if (!cue) throw new Error(`Missing sound for tower type: ${type}`);
       this.play(cue);
+    }
+
+    _playCreatureClip(url, volume) {
+      if (this.level === 0 || !this.context) return;
+      const clip = new Audio(url);
+      const generation = this.creatureGeneration;
+      this.creatureClips.set(clip, volume);
+      clip.volume = volume * this.level;
+      let reported = false;
+      const reportFailure = (error) => {
+        if (reported || generation !== this.creatureGeneration) return;
+        reported = true;
+        this.creatureClips.delete(clip);
+        console.warn(`Creature sound unavailable (${url}):`, error);
+      };
+      clip.addEventListener("ended", () => this.creatureClips.delete(clip), { once: true });
+      clip.addEventListener("error", () => reportFailure(clip.error), { once: true });
+      try {
+        Promise.resolve(clip.play()).then(() => {
+          if (generation !== this.creatureGeneration) clip.pause();
+        }, reportFailure);
+      } catch (error) {
+        reportFailure(error);
+      }
+    }
+
+    playWaveCry() {
+      if (this.level === 0 || !this.context) return;
+      this.creatureSeed = (this.creatureSeed * 1664525 + 1013904223) >>> 0;
+      const index = Math.floor(this.creatureSeed / 4294967296 * waveCries.length);
+      this._playCreatureClip(waveCries[index], 1);
     }
 
     play(name, delay = 0) {

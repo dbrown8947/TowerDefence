@@ -370,6 +370,7 @@
   });
 
   function resetGame({ showOpening = false } = {}) {
+    audio.stopCreatureClips();
     graphics.clearAnimations();
     simulation.reset();
     game = simulation.state;
@@ -418,7 +419,10 @@
   function playSimulationEvents() {
     graphics.observeDeaths(simulation.drainDeaths());
     simulation.drainEvents().forEach(({ name, delay, towerType }) => {
-      if (name === "waveStart") graphics.clearCorpses();
+      if (name === "waveStart") {
+        graphics.clearCorpses();
+        audio.playWaveCry();
+      }
       if (name === "towerFire") audio.playTower(towerType);
       else audio.play(name, delay);
     });

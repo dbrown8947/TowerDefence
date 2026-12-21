@@ -62,6 +62,53 @@ class AudioTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_wave_creature_calls_respect_unlock_volume_mute_and_reset(self):
+        result = self.page.evaluate("""async () => {
+          const NativeAudio = window.Audio, warnings = console.warn, clips = [], errors = [];
+          window.Audio = class {
+            constructor(url) { this.url = url; this.listeners = {}; this.pauses = 0; clips.push(this); }
+            addEventListener(name, callback) { this.listeners[name] = callback; }
+            play() { return new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject; }); }
+            pause() { this.pauses++; }
+          };
+          console.warn = (...args) => errors.push(args[0]);
+          try {
+            const audio = new TowerDefenceAudio();
+            audio.playWaveCry();
+            const beforeUnlock = clips.length;
+            audio.context = makeContext();
+            audio.creatureSeed = 42;
+            for (let i = 0; i < 12; i++) audio.playWaveCry();
+            const urls = clips.map(clip => clip.url);
+            audio.setLevel(.5);
+            const half = clips.every(clip => clip.volume === .5);
+            clips[0].reject(new Error('missing'));
+            await Promise.resolve();
+            const reported = errors.length === 1 && errors[0].includes(clips[0].url);
+            audio.setLevel(0);
+            clips[1].resolve();
+            await Promise.resolve();
+            const stopped = clips.slice(1).every(clip => clip.pauses > 0) && audio.creatureClips.size === 0;
+            const muted = clips.length;
+            audio.playWaveCry();
+            audio.setLevel(1);
+            audio.playWaveCry();
+            const current = clips.at(-1);
+            audio.stopCreatureClips();
+            current.resolve();
+            await Promise.resolve();
+            return {beforeUnlock, urls, half, reported, stopped, muted,
+              afterMuted: clips.length - 1, reset:current.pauses > 0 && audio.creatureClips.size === 0};
+          } finally { window.Audio = NativeAudio; console.warn = warnings; }
+        }""")
+        self.assertEqual(result["beforeUnlock"], 0)
+        self.assertEqual(set(result["urls"]), {
+            "audio/creatures/battlecry0.ogg", "audio/creatures/battlecry1.ogg",
+            "audio/creatures/battlecry2.ogg",
+        })
+        self.assertEqual(result["muted"], result["afterMuted"])
+        self.assertTrue(all(result[key] for key in ("half", "reported", "stopped", "reset")))
+
     def test_map_music_switching_mute_and_pending_playback(self):
         result = self.page.evaluate("""async () => {
           const nativeCreate = document.createElement.bind(document);
