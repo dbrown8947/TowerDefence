@@ -987,6 +987,9 @@
   canvas.addEventListener("pointermove", (event) => {
     pointer = canvasPoint(event);
     rejectedPlacement = null;
+    if (selectedTower) {
+      selectionNote.textContent = `${towers[selectedTower].name} tower selected. Click the field to place it.`;
+    }
     hoverPointer = event.pointerType === "touch" ? null : pointer;
   });
   canvas.addEventListener("pointerleave", () => { pointer = hoverPointer = null; });
