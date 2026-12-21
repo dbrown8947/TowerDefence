@@ -271,7 +271,7 @@
       this.generation = 0;
     }
 
-    update(mapIndex, level, enabled) {
+    update(mapIndex, level, enabled, inCutscene = false) {
       const source = musicTracks[mapIndex];
       if (!source) throw new RangeError("Missing map music");
       if (this.mapIndex !== mapIndex) {
@@ -282,7 +282,7 @@
         this.clip.src = source;
         this.onStatus("");
       }
-      this.clip.volume = level * 0.18;
+      this.clip.volume = level * (inCutscene ? 0.15 : 0.5);
       if (!enabled || level === 0) {
         if (level === 0) this.onStatus("");
         if (this.requested) {

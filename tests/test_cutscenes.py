@@ -1,6 +1,7 @@
 import functools
 import http.server
 import os
+import re
 import tempfile
 import threading
 import unittest
@@ -87,6 +88,24 @@ class CutsceneTest(unittest.TestCase):
         transform = element.evaluate("node => getComputedStyle(node).transform")
         page.wait_for_timeout(300)
         self.assertNotEqual(transform, element.evaluate("node => getComputedStyle(node).transform"))
+
+    def test_startup_bypasses_stale_unversioned_audio_and_game_scripts(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        stale = []
+        def serve_stale(route):
+            stale.append(route.request.url)
+            route.fulfill(status=200, content_type="application/javascript",
+                          body="throw new Error('stale cached script');")
+        page.route(re.compile(r"/(?:audio|game)\.js$"), serve_stale)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"http://127.0.0.1:{self.server.server_port}/index.html")
+        self.assertTrue(page.locator("#start-gate").evaluate("element => element.open"))
+        page.locator("#start-game").click()
+        self.scene(page, "opening")
+        self.assertEqual(stale, [])
+        self.assertEqual(errors, [])
 
     def test_start_gate_unlocks_sound_before_welcome_and_scene(self):
         browser = self.playwright.chromium.launch(args=["--autoplay-policy=user-gesture-required"])
@@ -183,11 +202,13 @@ class CutsceneTest(unittest.TestCase):
         self.assertTrue(page.evaluate("window.musicEvents.at(-1).loop"))
         self.assertTrue(page.evaluate("window.musicClip.src.endsWith('celtic-impulse.mp3')"))
         self.scene(page, "opening")
-        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.15)
         page.locator("#cutscene-skip").click()
         self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.5)
         page.locator("#sound-toggle").click()
-        self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.09)
+        self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.25)
         page.locator("#sound-toggle").click()
         self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
         page.locator("#sound-toggle").click()
@@ -200,13 +221,15 @@ class CutsceneTest(unittest.TestCase):
             self.clear_wave(page)
             page.locator(".move-on-button").click()
             self.scene(page, scene)
-            self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+            self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+            self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.15)
             page.locator("#cutscene-skip").click()
             self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
             self.assertTrue(page.evaluate("(name) => window.musicClip.src.endsWith(name)", filename))
         page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
         self.scene(page, "defeat")
-        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
+        self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.15)
         page.locator("#cutscene-skip").click()
         self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
 
@@ -254,30 +277,32 @@ class CutsceneTest(unittest.TestCase):
         self.assertEqual(page.locator("#cutscene .music-choice").get_attribute("aria-pressed"), "false")
         page.locator("#cutscene .music-choice").click()
         self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "true")
-        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.musicPlays"), 1)
+        self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
         page.locator("#cutscene .music-choice").click()
-        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.musicPlays"), 1)
+        self.assertFalse(page.evaluate("window.musicClip.testPlaying"))
         self.assertEqual(page.evaluate("window.testAudio.level"), 1)
         page.locator("#cutscene-skip").click()
         page.locator("#wave-button").click()
         page.wait_for_function("window.effectCues.includes('waveStart')")
-        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.musicPlays"), 1)
         self.clear_wave(page)
         page.locator(".move-on-button").click()
         self.scene(page, "stonehold")
         page.locator("#cutscene-skip").click()
-        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.musicPlays"), 1)
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#reset-button").click()
         self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "false")
-        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.musicPlays"), 1)
 
         page.locator("#sound-toggle").click()
         page.locator("#sound-toggle").click()
         self.assertEqual(page.evaluate("window.testAudio.level"), 0)
         page.locator("#music-toggle").click()
         self.assertEqual(page.locator("#music-toggle").get_attribute("aria-pressed"), "true")
-        self.assertEqual(page.evaluate("window.musicPlays"), 0)
+        self.assertEqual(page.evaluate("window.musicPlays"), 1)
         page.locator("#sound-toggle").click()
         self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
         self.assertTrue(page.evaluate("window.musicClip.src.endsWith('angevin.mp3')"))
@@ -312,7 +337,8 @@ class CutsceneTest(unittest.TestCase):
                 page.locator("#start-game").click()
                 page.wait_for_function("window.musicClip && window.musicClip.currentTime > 0")
                 self.scene(page, "opening")
-                self.assertTrue(page.evaluate("window.musicClip.paused"))
+                self.assertFalse(page.evaluate("window.musicClip.paused"))
+                self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.15, places=2)
                 page.locator("#cutscene-skip").click()
                 for index, filename in enumerate(("celtic-impulse.mp3", "angevin.mp3", "the-descent.mp3")):
                     page.wait_for_function(

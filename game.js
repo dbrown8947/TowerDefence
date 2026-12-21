@@ -14,6 +14,7 @@
   const musicToggle = document.querySelector("#music-toggle");
   const musicChoices = [...document.querySelectorAll(".music-choice")];
   const musicStatus = document.querySelector("#music-status");
+  const sceneMusicStatus = document.querySelector("#scene-music-status");
   const announcement = document.querySelector("#board-announcement");
   const announcementPlaque = announcement.querySelector(".announcement-plaque");
   const announcementTitle = document.querySelector("#announcement-title");
@@ -123,7 +124,10 @@
   let openingPending = false;
   let musicEnabled = true;
   const audio = new window.TowerDefenceAudio();
-  const music = new window.TowerDefenceMusic((message) => { musicStatus.textContent = message; });
+  const music = new window.TowerDefenceMusic((message) => {
+    musicStatus.textContent = message;
+    sceneMusicStatus.textContent = message;
+  });
   let activeScene = null;
   let sceneIndex = 0;
   let sceneComplete = null;
@@ -145,7 +149,7 @@
   }
 
   function syncMusic() {
-    music.update(mapIndex, audio.level, musicEnabled && !awaitingStart && !activeScene);
+    music.update(mapIndex, audio.level, musicEnabled && !awaitingStart, Boolean(activeScene));
   }
 
   function showScene(name, onComplete = null) {
@@ -749,7 +753,10 @@
       button.setAttribute("aria-pressed", String(musicEnabled));
       button.textContent = `Music ${state}`;
     });
-    if (!musicEnabled) musicStatus.textContent = "";
+    if (!musicEnabled) {
+      musicStatus.textContent = "";
+      sceneMusicStatus.textContent = "";
+    }
     syncMusic();
   }
   musicToggle.addEventListener("click", changeMusic);

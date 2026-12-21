@@ -104,9 +104,9 @@ class AudioTest(unittest.TestCase):
                   staleDidNotRestartMutedTrack, blocked, retry};
         }""")
         self.assertEqual(result["beforeStart"], 0)
-        self.assertEqual(result["first"], {"src": "audio/music/celtic-impulse.mp3", "volume": 0.09, "plays": 1, "loop": True})
+        self.assertEqual(result["first"], {"src": "audio/music/celtic-impulse.mp3", "volume": 0.25, "plays": 1, "loop": True})
         self.assertTrue(result["paused"])
-        self.assertEqual(result["second"], {"src": "audio/music/angevin.mp3", "volume": 0.09, "plays": 2})
+        self.assertEqual(result["second"], {"src": "audio/music/angevin.mp3", "volume": 0.25, "plays": 2})
         self.assertTrue(result["staleDidNotStopNewTrack"])
         self.assertTrue(result["muted"])
         self.assertTrue(result["staleDidNotRestartMutedTrack"])

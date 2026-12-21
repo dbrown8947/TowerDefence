@@ -18,11 +18,11 @@
     <script src="graphics-goblins.js" defer></script>
     <script src="graphics-projectiles.js" defer></script>
     <script src="graphics.js" defer></script>
-    <script src="audio.js" defer></script>
+    <script src="audio.js?v=music-controls-2" defer></script>
     <script src="cutscenes.js" defer></script>
     <script src="cutscene-art.js" defer></script>
     <script src="cutscene-voices.js" defer></script>
-    <script src="game.js" defer></script>
+    <script src="game.js?v=music-controls-2" defer></script>
   </head>
   <body>
     <main class="game-shell">
@@ -176,6 +176,7 @@
         <div class="cutscene-audio-controls">
           <button type="button" class="cutscene-sound" id="cutscene-sound" aria-label="Sound: 100%">Sound 100%</button>
           <button type="button" class="cutscene-sound music-choice" aria-label="Music" aria-pressed="true">Music On</button>
+          <p class="cutscene-audio-status" id="scene-music-status" aria-live="polite"></p>
           <label class="cutscene-voice-toggle"><input type="checkbox" id="cutscene-voice-enabled" autocomplete="off"> Enable voice acting</label>
           <p class="cutscene-audio-status" id="cutscene-audio-status" aria-live="polite"></p>
           <button type="button" class="cutscene-audio-retry" id="cutscene-audio-retry" hidden>Enable scene audio</button>
