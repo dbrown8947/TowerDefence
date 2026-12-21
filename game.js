@@ -34,6 +34,13 @@
   const selectedFlavor = document.querySelector("#selected-flavor");
   const selectedInstruction = document.querySelector("#selected-instruction");
   const selectedStatsBase = document.querySelector("#selected-stats-base");
+  const statFields = ["Damage", "Targets", "Speed", "Range"].map((label, index) => {
+    if (index) selectedStatsBase.append(document.createTextNode(" · "));
+    const field = document.createElement("span");
+    field.dataset.stat = label.toLowerCase();
+    selectedStatsBase.append(field);
+    return field;
+  });
   const selectedTotals = document.querySelector("#selected-totals");
   const selectedEffect = document.querySelector("#selected-effect");
   const upgradeOptions = document.querySelector("#upgrade-options");
@@ -126,6 +133,8 @@
   let rejectedPlacement = null;
   let towerFeedback = null;
   let coinFeedbackUntil = 0;
+  let upgradeFeedback = null;
+  let upgradeRejection = null;
   let hoverPointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
@@ -389,6 +398,8 @@
     towerFeedback = null;
     coinFeedback.textContent = "";
     coinFeedbackUntil = 0;
+    upgradeFeedback = null;
+    upgradeRejection = null;
     hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
@@ -514,6 +525,16 @@
     coinFeedbackUntil = now + 1000;
   }
 
+  function towerStats(tower) {
+    const definition = towers[tower.type];
+    return {
+      damage: simulation.towerDamage(tower),
+      targets: simulation.targetCount(tower),
+      speed: Number((definition.speed * simulation.attackSpeedMultiplier(tower)).toFixed(2)),
+      range: definition.range,
+    };
+  }
+
   function render(time = performance.now()) {
     const hoveredTower = !activeScene && !openingPending && hoverPointer ? towerAt(hoverPointer) : null;
     canvas.style.cursor = hoveredTower ? "pointer" : selectedTower ? "crosshair" : "default";
@@ -613,7 +634,8 @@
       selectedModeHint.textContent = preview ? "Before placement" : "On the field";
       selectedTitle.textContent = upgrade ? upgrade.name : definition.name;
       selectedFlavor.textContent = definition.flavor;
-      selectedInstruction.textContent = preview
+      selectedInstruction.textContent = upgradeRejection && upgradeRejection.tower === selectedPlacedTower &&
+        performance.now() < upgradeRejection.until ? upgradeRejection.reason : preview
         ? game.gameState === "over" ? "The game is over; reset to place defences."
           : game.gameState === "complete" ? "All waves are cleared; reset to place defences."
           : game.coins < definition.price
@@ -630,7 +652,14 @@
       const speed = Number((definition.speed * speedMultiplier).toFixed(2));
       const damage = preview ? definition.damage : simulation.towerDamage(selectedPlacedTower);
       const targets = preview ? definition.targets : simulation.targetCount(selectedPlacedTower);
-      selectedStatsBase.textContent = `Damage ${damage} · Targets ${targets} · Speed ${speed} · Range ${definition.range}`;
+      const values = { damage, targets, speed, range: definition.range };
+      statFields.forEach((field) => {
+        const key = field.dataset.stat;
+        field.textContent = `${key[0].toUpperCase() + key.slice(1)} ${values[key]}`;
+        field.classList.toggle("feedback-highlight", Boolean(upgradeFeedback &&
+          upgradeFeedback.tower === selectedPlacedTower && performance.now() < upgradeFeedback.until &&
+          upgradeFeedback.changed.includes(key)));
+      });
       selectedTotals.hidden = preview;
       selectedTotals.textContent = preview ? "" :
         `Kills ${selectedPlacedTower.kills} · Damage dealt ${selectedPlacedTower.damageDealt}`;
@@ -641,6 +670,8 @@
         bonus ? `Attack speed bonus: +${bonus}%.` : null,
         Object.keys(options).length === 0 ? "No upgrades available yet." : null,
       ].filter(Boolean).join(" ");
+      selectedEffect.classList.toggle("feedback-highlight", Boolean(upgradeFeedback &&
+        upgradeFeedback.tower === selectedPlacedTower && performance.now() < upgradeFeedback.until));
       updateUpgradeOptions(type, options);
       upgradeOptions.hidden = Object.keys(options).length === 0;
       upgradeOptions.dataset.upgraded = String(hasUpgrade);
@@ -652,8 +683,8 @@
         const price = options[button.dataset.upgrade].price;
         button.setAttribute("aria-pressed", String(chosen));
         button.disabled = preview || hasUpgrade || gameEnded() || game.coins < price;
-        button.querySelector(".upgrade-action").textContent = preview ? "Preview" : chosen ? "Selected"
-          : hasUpgrade || gameEnded() ? "Unavailable"
+        button.querySelector(".upgrade-action").textContent = chosen ? "Selected" : gameEnded() ? "Game ended"
+          : preview ? "Preview" : hasUpgrade ? "Other path chosen"
             : game.coins < price ? `Need ${price - game.coins} coins` : "Upgrade";
       });
       targetControl.hidden = preview;
@@ -823,7 +854,28 @@
     const button = event.target.closest("[data-upgrade]");
     if (!button || !upgradeOptions.contains(button)) return;
     audio.unlock(event);
-    if (selectedPlacedTower) simulation.upgradeTower(selectedPlacedTower, button.dataset.upgrade);
+    if (selectedPlacedTower) {
+      const tower = selectedPlacedTower;
+      const before = towerStats(tower);
+      const coins = game.coins;
+      const hadFocus = document.activeElement === button;
+      if (simulation.upgradeTower(tower, button.dataset.upgrade)) {
+        const after = towerStats(tower);
+        upgradeFeedback = { tower, changed: Object.keys(before).filter((key) => before[key] !== after[key]),
+          until: performance.now() + 700 };
+        upgradeRejection = null;
+        showPurchaseFeedback(tower, coins - game.coins);
+        audio.play("waveEnd");
+        if (hadFocus) selectedTitle.focus({ preventScroll: true });
+      } else {
+        const option = towerUpgrades[tower.type]?.[button.dataset.upgrade];
+        const reason = option && !tower.upgrade && !gameEnded() && game.coins < option.price
+          ? `Need ${option.price - game.coins} more coins.` : game.message;
+        upgradeRejection = { tower, reason, until: performance.now() + 1800 };
+        game.message = reason;
+        gameAnnouncer.textContent = reason;
+      }
+    }
     render();
     updateInterface();
   });
