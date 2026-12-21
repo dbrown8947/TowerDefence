@@ -246,12 +246,14 @@
       return Math.max(10, Math.min(20, 8 / displayScale));
     }
 
-    function bossPosition(enemy, x, y) {
+    function bossPosition(enemy, x, y, fallen = false) {
       const base = enemy.radius * 0.31 / 12;
       const size = base * enemy.visualScale;
+      const horizontalMargin = (fallen ? 115 : 88) * size;
       return {
-        x: Math.max(88 * size, Math.min(width - 88 * size, x)),
-        y: Math.max(112 * size + bossFontSize(), Math.min(height - 52 * size, y - 48 * (size - base))),
+        x: Math.max(horizontalMargin, Math.min(width - horizontalMargin, x)),
+        y: Math.max(112 * size + bossFontSize(),
+          Math.min(height - (fallen ? 115 : 85) * size, y - 48 * (size - base))),
       };
     }
 
@@ -394,7 +396,7 @@
     }
 
     function drawFallenEnemy(enemy, progress, angle = Math.PI / 2) {
-      const { x, y } = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y) : enemy;
+      const { x, y } = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y, true) : enemy;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(progress * angle);

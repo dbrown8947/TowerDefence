@@ -220,7 +220,7 @@
         deaths.forEach((enemy) => {
           const angle = (visualRandom() < 0.5 ? -1 : 1) *
             (Math.PI / 2 + (visualRandom() - 0.5));
-          const position = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y) : enemy;
+          const position = enemy.isBoss ? bossPosition(enemy, enemy.x, enemy.y, true) : enemy;
           const scale = enemy.isBoss ? enemy.visualScale : 1;
           growingPools.push({
             x: position.x, y: position.y, radius: enemy.radius * scale * (enemy.isBoss ? 1.75 : 1), age: 0,

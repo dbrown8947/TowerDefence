@@ -79,7 +79,17 @@ class GraphicsTest(unittest.TestCase):
                 minX=Math.min(minX,x); minY=Math.min(minY,y);
                 maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
               }
-            return {width:maxX-minX+1, height:maxY-minY+1, minX, minY, maxX, maxY};
+            const size = 14 * .31 / 12 * (boss ? 2.25 : 1);
+            const anchor = boss ? art.bossPosition(enemy, 250, 250).y : 250;
+            let shoulderWidth=0;
+            if (!entrance) for (let y=Math.round(anchor-20*size); y<=Math.round(anchor-12*size); y++) {
+              let left=500, right=-1;
+              for (let x=0;x<500;x++) if (pixels[(y*500+x)*4+3]>16) {
+                left=Math.min(left,x); right=Math.max(right,x);
+              }
+              shoulderWidth=Math.max(shoulderWidth,right-left+1);
+            }
+            return {width:maxX-minX+1, height:maxY-minY+1, shoulderWidth,minX,minY,maxX,maxY};
           }
           return directions.map(([dx,dy]) => ({normal:measure(dx,dy,false),
             boss:measure(dx,dy,true), entrance:measure(dx,dy,true,true)}));
@@ -87,6 +97,7 @@ class GraphicsTest(unittest.TestCase):
         for item in result:
             self.assertGreaterEqual(item["boss"]["width"], 2 * item["normal"]["width"])
             self.assertGreaterEqual(item["boss"]["height"], 2 * item["normal"]["height"])
+            self.assertGreaterEqual(item["boss"]["shoulderWidth"], 2 * item["normal"]["shoulderWidth"])
             self.assertGreater(item["entrance"]["minX"], 0)
             self.assertGreater(item["entrance"]["minY"], 0)
 
@@ -135,6 +146,53 @@ class GraphicsTest(unittest.TestCase):
         self.assertGreaterEqual(boss["width"], 2 * normal["width"])
         self.assertGreaterEqual(boss["height"], 2 * normal["height"])
         self.assertTrue(all(boss[key] for key in ("corpseVisible", "changed", "cleared")))
+
+    def test_boss_and_fallen_art_stay_inside_all_board_corners(self):
+        bounds = self.page.evaluate("""() => {
+          const result = [];
+          for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+            for (const [x,y] of [[0,0],[500,0],[0,500],[500,500]]) {
+              for (const angle of [null, -1.8, 1.8]) {
+                const canvas=document.createElement('canvas'); canvas.width=canvas.height=500;
+                const ctx=canvas.getContext('2d');
+                const art=createGoblinGraphics({ctx,width:500,height:500,
+                  path:[{x:0,y:0},{x:dx*500,y:dy*500}],
+                  goblinPalette:TowerDefenceDefinitions.goblinPalette});
+                const boss={x,y,distance:0,level:5,radius:14,hp:30,maxHp:30,isBoss:true,visualScale:2.25};
+                if (angle === null) art.drawEnemy(boss,()=>({x,y}));
+                else art.drawFallenEnemy(boss,1,angle);
+                const data=ctx.getImageData(0,0,500,500).data;
+                let edge=false, visible=false;
+                for (let i=0;i<500;i++) for (const [px,py] of [[i,0],[i,499],[0,i],[499,i]])
+                  if (data[(py*500+px)*4+3]) edge=true;
+                for (let i=3;i<data.length;i+=4) if (data[i]) {visible=true;break;}
+                result.push({dx,dy,x,y,angle,edge,visible});
+              }
+            }
+          }
+          return result;
+        }""")
+        self.assertTrue(all(item["visible"] and not item["edge"] for item in bounds),
+                        [item for item in bounds if not item["visible"] or item["edge"]])
+
+    def test_boss_corpse_settles_immediately_with_reduced_motion(self):
+        result = self.page.evaluate("""() => {
+          const created=[], create=document.createElement.bind(document), media=window.matchMedia;
+          document.createElement=(...args) => {const e=create(...args); if(args[0]==='canvas') created.push(e); return e;};
+          window.matchMedia=()=>({matches:true});
+          try {
+            const canvas=create('canvas');canvas.width=900;canvas.height=560;
+            const d=TowerDefenceDefinitions;
+            const g=new TowerDefenceGraphics({canvas,...d.map,towers:d.towers,goblinPalette:d.goblinPalette,towerCards:[]});
+            const corpse=created.find(c=>c.dataset.layer==='corpses');
+            g.observeDeaths([{x:400,y:250,distance:250,level:5,radius:14,isBoss:true,visualScale:2.25}]);
+            const immediate=corpse.toDataURL();
+            const visible=corpse.getContext('2d').getImageData(0,0,corpse.width,corpse.height).data.some(v=>v);
+            g.advanceAnimations(.5);
+            return {visible, stable:immediate===corpse.toDataURL()};
+          } finally {document.createElement=create;window.matchMedia=media;}
+        }""")
+        self.assertTrue(result["visible"] and result["stable"])
 
     def test_escape_labels_are_individual_readable_and_inside_board(self):
         labels = self.page.evaluate("""() => {

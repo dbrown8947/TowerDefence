@@ -128,6 +128,9 @@ class SimulationTest(unittest.TestCase):
                 self.assertEqual(item["first"]["maxHp"], 3 * item["hp"])
                 self.assertAlmostEqual(item["first"]["speed"], .75 * item["speed"])
             self.assertTrue(item["same"] and item["unique"])
+        self.assertEqual(self.page.evaluate("""() =>
+          Array.from({length:100}, (_, i) => i + 1).filter(TowerDefenceDefinitions.isBossWave)
+        """), list(range(10, 101, 5)))
 
     def test_pending_boss_blocks_completion_and_reset_clears_it(self):
         result = self.page.evaluate("""() => {
@@ -161,15 +164,17 @@ class SimulationTest(unittest.TestCase):
           sim.startWave();
           sim.spawnEnemy(true);
           const boss = sim.state.enemies[0], coins = sim.state.coins;
-          boss.hp = 0;
+          const tower = {kills:0, damageDealt:0}, hp = boss.hp;
+          sim.damageEnemy(tower, boss, hp);
           sim.update(0);
           const deaths = sim.drainDeaths(), reward = sim.state.coins - coins;
           sim.update(0);
           return {deaths, reward, expected:TowerDefenceDefinitions.killRewardForLevel(boss.level),
-            kills:sim.state.kills, repeated:sim.drainDeaths()};
+            kills:sim.state.kills, tower, hp, repeated:sim.drainDeaths()};
         }""")
         self.assertEqual(result["reward"], result["expected"])
         self.assertEqual(result["kills"], 1)
+        self.assertEqual(result["tower"], {"kills": 1, "damageDealt": result["hp"]})
         self.assertEqual(result["repeated"], [])
         self.assertTrue(result["deaths"][0]["isBoss"])
         self.assertEqual(result["deaths"][0]["visualScale"], 2.25)
