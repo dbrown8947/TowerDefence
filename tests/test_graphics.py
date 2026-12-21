@@ -158,8 +158,8 @@ class GraphicsTest(unittest.TestCase):
             const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
               goblinPalette: definitions.goblinPalette, towerCards: []});
             const layer = created.find(c => c.width === 1800 && c.height === 1120);
-            const ctx = layer.getContext('2d'), arc = ctx.arc, marks = [];
-            ctx.arc = function(...args) { marks.push(args.slice(0, 3)); return arc.apply(this, args); };
+            const ctx = layer.getContext('2d'), ellipse = ctx.ellipse, marks = [];
+            ctx.ellipse = function(...args) { marks.push(args.slice(0, 5)); return ellipse.apply(this, args); };
             const values = [.25, .99, .5, .5];
             let index = 0;
             Math.random = () => values[index++ % values.length];
@@ -171,10 +171,13 @@ class GraphicsTest(unittest.TestCase):
           }
         }""")
         self.assertEqual(len(result["marks"]), 3)
-        for x, y, radius in result["marks"]:
+        for x, y, radius, radius_y, rotation in result["marks"]:
             self.assertAlmostEqual(x, 400)
             self.assertGreater(y - 92, result["roadHalfWidth"])
             self.assertAlmostEqual(radius, 0.675)
+            self.assertGreaterEqual(radius_y, 0.675 * 0.55)
+            self.assertLessEqual(radius_y, radius)
+        self.assertEqual(len({tuple(mark[3:5]) for mark in result["marks"]}), 3)
 
     def test_reduced_motion_lands_blood_immediately(self):
         result = self.page.evaluate("""() => {
@@ -375,6 +378,52 @@ class GraphicsTest(unittest.TestCase):
         }""")
         self.assertTrue(result["before"])
         self.assertTrue(result["complete"])
+
+    def test_blood_variation_is_stable_and_does_not_consume_game_randomness(self):
+        result = self.page.evaluate("""() => {
+          const created = [], original = document.createElement.bind(document), random = Math.random;
+          document.createElement = (...args) => {
+            const element = original(...args);
+            if (args[0] === 'canvas') created.push(element);
+            return element;
+          };
+          try {
+            const canvas = original('canvas'); canvas.width = 900; canvas.height = 560;
+            const definitions = TowerDefenceDefinitions;
+            const graphics = new TowerDefenceGraphics({canvas, ...definitions.map, towers: definitions.towers,
+              goblinPalette: definitions.goblinPalette, towerCards: []});
+            let calls = 0;
+            Math.random = () => { calls++; return .5; };
+            const positions = [120, 320, 520, 720];
+            graphics.observeDeaths(positions.map(x => ({x, y:250, distance:318, level:2, radius:12})));
+            const deathCalls = calls;
+            graphics.observeProjectiles([{type:'small', x:200, y:150, targetX:450, targetY:100, damage:1}], 0);
+            const shotCalls = calls - deathCalls;
+            const scene = {towers:[], enemies:[], projectiles:[], placementPreview:null, selectedTower:null,
+              enemyPosition: () => ({}), time:0};
+            graphics.advanceAnimations(.5);
+            graphics.render(scene);
+            const first = canvas.toDataURL();
+            scene.time = 100000;
+            graphics.render(scene);
+            const stable = first === canvas.toDataURL();
+            graphics.advanceAnimations(.75);
+            const layer = created.find(c => c.dataset.layer === 'pools');
+            const ctx = layer.getContext('2d');
+            const masks = positions.map(x => {
+              const pixels = ctx.getImageData((x - 55) * 2, 210 * 2, 110 * 2, 80 * 2).data;
+              let mask = '';
+              for (let i = 3; i < pixels.length; i += 4) mask += pixels[i] > 128 ? '1' : '0';
+              return mask;
+            });
+            return {deathCalls, shotCalls, afterRenderCalls:calls, stable, unique:new Set(masks).size};
+          } finally {
+            document.createElement = original; Math.random = random;
+          }
+        }""")
+        self.assertEqual((result["deathCalls"], result["shotCalls"], result["afterRenderCalls"]), (0, 12, 12))
+        self.assertTrue(result["stable"])
+        self.assertEqual(result["unique"], 4)
 
     def test_details_portraits_include_each_upgrade_without_cropping(self):
         portraits = self.page.evaluate("""() => {

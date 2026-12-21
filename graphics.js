@@ -94,7 +94,13 @@
       let growingPools = [];
       let backingScale = 0;
       let auraTime = 0;
+      let visualSeed = 2005;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      function visualRandom() {
+        visualSeed = (visualSeed * 1664525 + 1013904223) >>> 0;
+        return visualSeed / 4294967296;
+      }
 
       this.resize = () => {
         const displayWidth = canvas.getBoundingClientRect().width || width;
@@ -118,7 +124,8 @@
 
       function landBlood(particle) {
         bloodCtx.beginPath();
-        bloodCtx.arc(particle.x + particle.dx, particle.y + particle.dy, particle.radius, 0, Math.PI * 2);
+        bloodCtx.ellipse(particle.x + particle.dx, particle.y + particle.dy, particle.radius,
+          particle.radius * particle.aspect, particle.rotation, 0, Math.PI * 2);
         bloodCtx.fillStyle = particle.color;
         bloodCtx.fill();
       }
@@ -126,16 +133,17 @@
       function drawBloodPool(context, pool, progress) {
         const scale = (0.12 + 0.88 * progress) * pool.radius / 12;
         context.save();
-        context.translate(pool.x + 7, pool.y);
-        context.scale(scale, scale);
+        context.translate(pool.x + pool.offsetX, pool.y + pool.offsetY);
+        context.rotate(pool.rotation);
+        context.scale(scale * pool.widthScale * pool.flip, scale * pool.heightScale);
         context.beginPath();
         context.moveTo(-26, -3);
         context.bezierCurveTo(-31, -10, -20, -14, -11, -13);
-        context.bezierCurveTo(-3, -19, 8, -15, 13, -13);
-        context.bezierCurveTo(23, -15, 34, -9, 32, -4);
-        context.bezierCurveTo(42, 0, 35, 7, 27, 8);
-        context.bezierCurveTo(23, 15, 12, 14, 6, 12);
-        context.bezierCurveTo(-4, 17, -15, 13, -17, 10);
+        context.bezierCurveTo(-3, -19 - pool.topLobe, 8, -15, 13, -13);
+        context.bezierCurveTo(23, -15, 34 + pool.sideLobe, -9, 32, -4);
+        context.bezierCurveTo(42 + pool.sideLobe, 0, 35, 7, 27, 8);
+        context.bezierCurveTo(23, 15 + pool.bottomLobe, 12, 14, 6, 12);
+        context.bezierCurveTo(-4, 17 + pool.bottomLobe, -15, 13, -17, 10);
         context.bezierCurveTo(-29, 11, -34, 5, -26, -3);
         context.closePath();
         context.fillStyle = "rgba(91, 13, 17, .9)";
@@ -158,6 +166,8 @@
           const particle = {
             x, y, dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance,
             radius: 0.5 + Math.random() * 0.35,
+            aspect: 0.55 + visualRandom() * 0.45,
+            rotation: angle + (visualRandom() - 0.5) * 1.2,
             color: i === 0 ? "rgba(151, 34, 30, .8)" : "rgba(108, 19, 20, .72)",
             age: 0, duration: 0.3 + Math.random() * 0.25,
           };
@@ -208,7 +218,14 @@
 
       this.observeDeaths = (deaths) => {
         deaths.forEach((enemy) => {
-          growingPools.push({ x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0 });
+          growingPools.push({
+            x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0,
+            offsetX: 4 + visualRandom() * 6, offsetY: (visualRandom() - 0.5) * 4,
+            widthScale: 0.82 + visualRandom() * 0.36, heightScale: 0.8 + visualRandom() * 0.4,
+            rotation: (visualRandom() - 0.5) * 0.5, flip: visualRandom() < 0.5 ? -1 : 1,
+            topLobe: (visualRandom() - 0.5) * 9, sideLobe: (visualRandom() - 0.5) * 12,
+            bottomLobe: (visualRandom() - 0.5) * 9,
+          });
           if (reduceMotion.matches) settleCorpse(enemy, 1);
           else {
             if (fallingCorpses.length >= maxFallingCorpses) settleCorpse(fallingCorpses.shift().enemy, 1);
@@ -250,6 +267,7 @@
 
       this.clearAnimations = () => {
         auraTime = 0;
+        visualSeed = 2005;
         towerAttacks.clear();
         damageEffects = [];
         bloodParticles = [];
@@ -392,9 +410,9 @@
         bloodParticles.forEach((particle) => {
           const progress = particle.age / particle.duration;
           ctx.beginPath();
-          ctx.arc(particle.x + particle.dx * progress,
+          ctx.ellipse(particle.x + particle.dx * progress,
             particle.y + particle.dy * progress - Math.sin(Math.PI * progress) * 5,
-            particle.radius, 0, Math.PI * 2);
+            particle.radius, particle.radius * particle.aspect, particle.rotation, 0, Math.PI * 2);
           ctx.fillStyle = particle.color;
           ctx.fill();
         });
