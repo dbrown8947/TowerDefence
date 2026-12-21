@@ -55,7 +55,7 @@
       const height = canvas.height;
       const { drawBackground, setResolution } = createMapGraphics({ ctx, path, roadWidth, roadInnerWidth, width, height, terrain, lavaPools });
       const { drawTowerShadow, drawTowerArt } = createTowerGraphics(ctx);
-      const { drawEnemy, drawFallenEnemy } = createGoblinGraphics({ ctx, path, goblinPalette });
+      const { drawEnemy, drawFallenEnemy } = createGoblinGraphics({ ctx, path, goblinPalette, width, height });
       const { drawProjectiles } = createProjectileGraphics(ctx);
       const bloodLayer = document.createElement("canvas");
       bloodLayer.dataset.layer = "blood";
@@ -71,7 +71,7 @@
       const corpseCtx = corpseLayer.getContext("2d");
       if (!corpseCtx) throw new Error("Could not create the fallen goblins context.");
       corpseCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
-      const { drawFallenEnemy: settleCorpse } = createGoblinGraphics({ ctx: corpseCtx, path, goblinPalette });
+      const { drawFallenEnemy: settleCorpse } = createGoblinGraphics({ ctx: corpseCtx, path, goblinPalette, width, height });
       const observedProjectiles = new WeakSet();
       const towerAttacks = new Map();
       const attackDuration = 260;

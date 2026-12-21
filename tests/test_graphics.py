@@ -59,6 +59,37 @@ class GraphicsTest(unittest.TestCase):
     def tearDown(self):
         self.page.close()
 
+    def test_boss_art_is_large_in_each_direction_and_framed_at_entrances(self):
+        result = self.page.evaluate("""() => {
+          const directions = [[1,0], [-1,0], [0,1], [0,-1]];
+          function measure(dx, dy, boss, entrance = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 500;
+            const ctx = canvas.getContext('2d');
+            const path = [{x: 0, y: 0}, {x: dx * 100, y: dy * 100}];
+            const art = createGoblinGraphics({ctx, path, width: 500, height: 500,
+              goblinPalette: TowerDefenceDefinitions.goblinPalette, showHealthBars: false});
+            const enemy = {level: 5, radius: 14, distance: 0, hp: 100, maxHp: 100,
+              ...(boss ? {isBoss:true, visualScale:2.25} : {})};
+            art.drawEnemy(enemy, () => entrance ? {x:-18, y:92} : {x:250, y:250});
+            const pixels = ctx.getImageData(0, 0, 500, 500).data;
+            let minX=500, minY=500, maxX=-1, maxY=-1;
+            for (let y=0; y<500; y++) for (let x=0; x<500; x++)
+              if (pixels[(y*500+x)*4+3] > 16) {
+                minX=Math.min(minX,x); minY=Math.min(minY,y);
+                maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
+              }
+            return {width:maxX-minX+1, height:maxY-minY+1, minX, minY, maxX, maxY};
+          }
+          return directions.map(([dx,dy]) => ({normal:measure(dx,dy,false),
+            boss:measure(dx,dy,true), entrance:measure(dx,dy,true,true)}));
+        }""")
+        for item in result:
+            self.assertGreaterEqual(item["boss"]["width"], 2 * item["normal"]["width"])
+            self.assertGreaterEqual(item["boss"]["height"], 2 * item["normal"]["height"])
+            self.assertGreater(item["entrance"]["minX"], 0)
+            self.assertGreater(item["entrance"]["minY"], 0)
+
     def test_blood_particles_cover_real_hits_land_accumulate_and_reset(self):
         result = self.page.evaluate("""() => {
           const created = [], original = document.createElement.bind(document), random = Math.random;
