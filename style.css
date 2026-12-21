@@ -164,6 +164,13 @@ button:focus-visible, a:focus-visible {
 .cutscene-skip { padding: 10px 12px; border: 1px solid #8a6743; border-radius: 4px; background: #35261c; color: #f2dfc1; cursor: pointer; }
 .cutscene-progress { flex: 1; color: #c1ae95; text-align: center; font-size: 12px; }
 .cutscene .cutscene-next { width: auto; min-width: 120px; margin: 0; }
+.cutscene-choices { display: flex; justify-content: flex-end; gap: 8px; }
+.cutscene-choices[hidden] { display: none; }
+@media (max-width: 500px) {
+  .cutscene-actions { flex-wrap: wrap; }
+  .cutscene-choices { flex: 1 1 100%; }
+  .cutscene-choices button { flex: 1; }
+}
 @media (max-height: 540px) {
   .cutscene-art { height: 80px; margin: 8px 0; }
   .cutscene-dialogue { min-height: 0; }

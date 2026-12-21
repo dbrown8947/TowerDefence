@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101a22">
     <title>Tower Defence</title>
-    <link rel="stylesheet" href="style.css?v=defence-details">
-    <link rel="stylesheet" href="ironroot.css?v=defence-details">
+    <link rel="stylesheet" href="style.css?v=map-choice">
+    <link rel="stylesheet" href="ironroot.css?v=map-choice">
     <script src="definitions.js?v=defence-details" defer></script>
     <script src="simulation.js?v=uniform-spacing" defer></script>
     <script src="graphics-cinderforge.js" defer></script>
@@ -19,10 +19,10 @@
     <script src="graphics-projectiles.js" defer></script>
     <script src="graphics.js?v=hit-particles" defer></script>
     <script src="audio.js?v=music-controls-2" defer></script>
-    <script src="cutscenes.js" defer></script>
+    <script src="cutscenes.js?v=map-choice" defer></script>
     <script src="cutscene-art.js" defer></script>
     <script src="cutscene-voices.js" defer></script>
-    <script src="game.js?v=defence-details" defer></script>
+    <script src="game.js?v=map-choice" defer></script>
   </head>
   <body>
     <main class="game-shell">
@@ -197,6 +197,10 @@
           <button type="button" class="cutscene-skip" id="cutscene-skip">Skip scene</button>
           <span class="cutscene-progress" id="cutscene-progress" aria-hidden="true"></span>
           <button type="button" class="primary-button cutscene-next" id="cutscene-next">Next</button>
+          <div class="cutscene-choices" id="cutscene-choices" role="group" aria-label="Choose what happens next" hidden>
+            <button type="button" class="cutscene-skip" id="cutscene-stay">Continue on this map</button>
+            <button type="button" class="primary-button cutscene-next" id="cutscene-next-map">Next map</button>
+          </div>
         </div>
       </div>
     </dialog>

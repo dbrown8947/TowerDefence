@@ -21,7 +21,7 @@ window.TowerDefenceCutscenes = Object.freeze({
       ["Scout", "More of them! They've taken the road through Stonehold.", "stonehold.scout-road"],
       ["Smith", "That road leads straight to Cinderforge.", "stonehold.smith-forge"],
       ["Captain", "Then we'd best get there first. Pack the tools, bring the hammers, and leave the grass to the sheep!", "stonehold.captain-march"],
-      [null, "The dwarves march toward the stone gates."],
+      [null, "The dwarves prepare to march toward the stone gates."],
     ],
   },
   forge: {
@@ -32,7 +32,7 @@ window.TowerDefenceCutscenes = Object.freeze({
       ["Scout", "Cinderforge is just ahead. The goblins are already at its gates.", "forge.scout-gates"],
       ["Smith", "Those fires are burning far too high.", "forge.smith-fires"],
       ["Captain", "Then let's cool their enthusiasm. To the forge!", "forge.captain-forge"],
-      [null, "The dwarves enter the smoke-filled pass."],
+      [null, "The dwarves prepare to enter the smoke-filled pass."],
     ],
   },
   victory: {

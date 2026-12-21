@@ -453,6 +453,7 @@ class MapsTest(unittest.TestCase):
                 page.wait_for_function("!document.querySelector('#move-on-option').hidden")
                 page.locator(".move-on-button").click()
                 page.locator("#cutscene-skip").click()
+                page.locator("#cutscene-next-map").click()
                 self.assertIn("CINDERFORGE", page.locator("#map-name").inner_text())
                 board = page.locator("#board")
                 box = board.bounding_box()
@@ -522,6 +523,7 @@ class MapsTest(unittest.TestCase):
                     })""")
                     page.locator(".move-on-button").click()
                     page.locator("#cutscene-skip").click()
+                    page.locator("#cutscene-next-map").click()
                     self.assertEqual(page.locator("#map-name").inner_text(), "MAP 2 · STONEHOLD")
                     self.assertEqual((page.locator("#lives").inner_text(), page.locator("#coins").inner_text(),
                                       page.locator("#wave").inner_text()), ("20", "100", "0"))
@@ -621,6 +623,7 @@ class MapsTest(unittest.TestCase):
                     })""")
                     page.locator(".move-on-button").click()
                     page.locator("#cutscene-skip").click()
+                    page.locator("#cutscene-next-map").click()
                     self.assertEqual(page.locator("#map-name").inner_text(), "MAP 3 · CINDERFORGE")
                     self.assertEqual(page.evaluate("""() => {
                       const state = window.testSimulation.state;

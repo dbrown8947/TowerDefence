@@ -75,8 +75,107 @@ class CutsceneTest(unittest.TestCase):
         while page.locator("#cutscene").evaluate("element => element.open"):
             actual.append((page.locator("#cutscene-speaker").inner_text(),
                            page.locator("#cutscene-text").inner_text()))
-            page.locator("#cutscene-next").click()
+            if page.locator("#cutscene-choices").is_visible():
+                page.locator("#cutscene-next-map").click()
+            else:
+                page.locator("#cutscene-next").click()
         self.assertEqual(actual, expected)
+
+    def skip_progression(self, page):
+        page.locator("#cutscene-skip").click()
+        page.locator("#cutscene-next-map").click()
+
+    def test_move_on_glows_only_during_eligible_intermissions(self):
+        page = self.open_game((ROOT / "index.html").as_uri(), reduced_motion="reduce")
+        page.locator("#cutscene-skip").click()
+        button = page.locator(".move-on-button")
+
+        def set_state(wave, state, glow):
+            page.evaluate("""([wave, gameState]) => Object.assign(window.testSimulation.state,
+              {wave, gameState, spawnRemaining: 100, enemies: []})""", [wave, state])
+            page.wait_for_function("""expected => document.querySelector('.move-on-button')
+              .classList.contains('ready-to-advance') === expected""", arg=glow)
+            self.assertEqual(button.evaluate("el => getComputedStyle(el).animationName"), "none")
+
+        set_state(19, "between", False)
+        set_state(20, "playing", False)
+        self.clear_wave(page)
+        page.wait_for_function("document.querySelector('.move-on-button').classList.contains('ready-to-advance')")
+        self.assertNotEqual(button.evaluate("el => getComputedStyle(el).boxShadow"), "none")
+        set_state(24, "between", True)
+        set_state(25, "playing", False)
+        set_state(21, "over", False)
+        self.scene(page, "defeat")
+        page.locator("#cutscene-skip").click()
+        self.assertTrue(button.is_enabled())
+        self.assertFalse(button.evaluate("el => el.classList.contains('ready-to-advance')"))
+
+        final = self.open_game((ROOT / "index.html").as_uri() + "?map=2", reduced_motion="reduce")
+        self.clear_wave(final)
+        final.locator(".move-on-button").click()
+        self.skip_progression(final)
+        self.clear_wave(final)
+        self.scene(final, "victory")
+        final.locator("#cutscene-skip").click()
+        final_button = final.locator(".move-on-button")
+        self.assertTrue(final_button.is_disabled())
+        self.assertFalse(final_button.evaluate("el => el.classList.contains('ready-to-advance')"))
+
+    def test_progression_choices_preserve_or_reset_run(self):
+        for map_query, scene, width, height in (
+            ("", "stonehold", 1366, 768),
+            ("?map=2", "forge", 390, 844),
+        ):
+            with self.subTest(scene=scene):
+                page = self.open_game((ROOT / "index.html").as_uri() + map_query, width, height)
+                if scene == "stonehold":
+                    page.locator("#cutscene-skip").click()
+                self.clear_wave(page)
+                page.evaluate("Object.assign(window.testSimulation.state, {coins: 345, lives: 7})")
+                original = page.evaluate("""() => {
+                  const s = window.testSimulation.state;
+                  return [s.wave, s.coins, s.lives, s.gameState, s.towers.length];
+                }""")
+                initial_map = page.locator("body").get_attribute("data-map")
+                page.locator(".move-on-button").click()
+                self.scene(page, scene)
+                page.locator("#cutscene-skip").click()
+                self.assertTrue(page.locator("#cutscene").evaluate("el => el.open"))
+                self.assertTrue(page.locator("#cutscene-next").is_hidden())
+                self.assertTrue(page.locator("#cutscene-skip").is_hidden())
+                self.assertEqual(page.evaluate("document.activeElement.id"), "cutscene-next-map")
+                self.screenshot(page, f"cutscene-choices-{width}.png")
+                for selector in ("#cutscene-stay", "#cutscene-next-map"):
+                    bounds = page.locator(selector).bounding_box()
+                    self.assertGreater(bounds["width"], 0)
+                    self.assertGreaterEqual(bounds["x"], 0)
+                    self.assertLessEqual(bounds["x"] + bounds["width"], width)
+                    self.assertLessEqual(bounds["y"] + bounds["height"], height)
+                page.keyboard.press("Shift+Tab")
+                self.assertEqual(page.evaluate("document.activeElement.id"), "cutscene-stay")
+                page.keyboard.press("Enter")
+                self.assertFalse(page.locator("#cutscene").evaluate("el => el.open"))
+                self.assertEqual(page.locator("body").get_attribute("data-map"), initial_map)
+                self.assertEqual(page.evaluate("""() => {
+                  const s = window.testSimulation.state;
+                  return [s.wave, s.coins, s.lives, s.gameState, s.towers.length];
+                }"""), original)
+                self.assertTrue(page.locator(".move-on-button").is_enabled())
+                page.locator(".move-on-button").click()
+                page.keyboard.press("Escape")
+                self.assertFalse(page.locator("#cutscene").evaluate("el => el.open"))
+                self.assertEqual(page.locator("body").get_attribute("data-map"), initial_map)
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                page.keyboard.press("Enter")
+                self.assertNotEqual(page.locator("body").get_attribute("data-map"), initial_map)
+                self.assertEqual(page.evaluate("""() => {
+                  const s = window.testSimulation.state;
+                  return [s.wave, s.coins, s.lives, s.gameState, s.towers.length];
+                }"""), [0, 100, 20, "ready", 0])
+                page.evaluate("document.querySelector('#cutscene-next-map').click()")
+                self.assertEqual(page.locator("body").get_attribute("data-map"), str(int(initial_map) + 1))
+                page.close()
 
     def screenshot(self, page, name):
         directory = os.environ.get("CUTSCENE_SCREENSHOTS")
@@ -223,7 +322,7 @@ class CutsceneTest(unittest.TestCase):
             self.scene(page, scene)
             self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
             self.assertAlmostEqual(page.evaluate("window.musicClip.volume"), 0.15)
-            page.locator("#cutscene-skip").click()
+            self.skip_progression(page)
             self.assertTrue(page.evaluate("window.musicClip.testPlaying"))
             self.assertTrue(page.evaluate("(name) => window.musicClip.src.endsWith(name)", filename))
         page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
@@ -290,7 +389,7 @@ class CutsceneTest(unittest.TestCase):
         self.clear_wave(page)
         page.locator(".move-on-button").click()
         self.scene(page, "stonehold")
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.assertEqual(page.evaluate("window.musicPlays"), 1)
         page.once("dialog", lambda dialog: dialog.accept())
         page.locator("#reset-button").click()
@@ -352,7 +451,7 @@ class CutsceneTest(unittest.TestCase):
                     if index < 2:
                         self.clear_wave(page)
                         page.locator(".move-on-button").click()
-                        page.locator("#cutscene-skip").click()
+                        self.skip_progression(page)
                 self.assertEqual(page.locator("#music-status").inner_text(), "")
                 page.close()
 
@@ -424,14 +523,14 @@ class CutsceneTest(unittest.TestCase):
         self.assertEqual(page.evaluate("window.horns[1].volume"), 0.5)
         page.locator("#cutscene-sound").click()
         self.assertTrue(page.evaluate("window.horns[1].testPaused"))
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.clear_wave(page)
         page.locator(".move-on-button").click()
         self.scene(page, "forge")
         self.assertEqual(page.evaluate("window.horns.length"), 2)
         page.locator("#cutscene-sound").click()
         self.assertEqual(page.evaluate("window.horns.length"), 2)
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.clear_wave(page)
         self.scene(page, "victory")
         self.assertEqual(page.evaluate("window.horns.length"), 3)
@@ -521,7 +620,7 @@ class CutsceneTest(unittest.TestCase):
                 if eligible:
                     page.locator(".move-on-button").click()
                     self.scene(page, "stonehold")
-                    page.locator("#cutscene-skip").click()
+                    self.skip_progression(page)
                     self.assertIn("MAP 2", page.locator("#map-name").inner_text())
                 else:
                     page.evaluate("document.querySelector('.move-on-button').click()")
@@ -536,7 +635,7 @@ class CutsceneTest(unittest.TestCase):
         page.locator("#cutscene-skip").click()
         page.locator(".move-on-button").click()
         self.scene(page, "forge")
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.assertIn("MAP 3", page.locator("#map-name").inner_text())
         page.evaluate("Object.assign(window.testSimulation.state, {wave: 21, gameState: 'over', lives: 0})")
         self.scene(page, "defeat")
@@ -611,7 +710,7 @@ class CutsceneTest(unittest.TestCase):
             self.clear_wave(page)
             page.locator(".move-on-button").click()
             self.scene(page, scene_name)
-            page.locator("#cutscene-skip").click()
+            self.skip_progression(page)
         self.clear_wave(page)
         self.scene(page, "victory")
         page.locator("#cutscene-next").click()
@@ -661,7 +760,7 @@ class CutsceneTest(unittest.TestCase):
             ("SCOUT", "More of them! They've taken the road through Stonehold."),
             ("SMITH", "That road leads straight to Cinderforge."),
             ("CAPTAIN", "Then we'd best get there first. Pack the tools, bring the hammers, and leave the grass to the sheep!"),
-            ("THE ROAD", "The dwarves march toward the stone gates."),
+            ("THE ROAD", "The dwarves prepare to march toward the stone gates."),
         ])
         self.assertIn("MAP 2", page.locator("#map-name").inner_text())
         self.assertEqual(page.evaluate("""() => {
@@ -678,7 +777,7 @@ class CutsceneTest(unittest.TestCase):
             ("SCOUT", "Cinderforge is just ahead. The goblins are already at its gates."),
             ("SMITH", "Those fires are burning far too high."),
             ("CAPTAIN", "Then let's cool their enthusiasm. To the forge!"),
-            ("THE ROAD", "The dwarves enter the smoke-filled pass."),
+            ("THE ROAD", "The dwarves prepare to enter the smoke-filled pass."),
         ])
         self.assertIn("MAP 3", page.locator("#map-name").inner_text())
         self.clear_wave(page)
@@ -760,7 +859,7 @@ class CutsceneTest(unittest.TestCase):
         self.clear_wave(page)
         page.locator(".move-on-button").click()
         self.scene(page, "forge")
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.assertIn("MAP 3", page.locator("#map-name").inner_text())
         self.clear_wave(page)
         self.scene(page, "victory")
@@ -794,14 +893,14 @@ class CutsceneTest(unittest.TestCase):
         self.scene(page, "stonehold")
         self.assert_motion(page, ".scene-party")
         self.screenshot(page, "cutscene-stonehold-mobile.png")
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.assertIn("MAP 2", page.locator("#map-name").inner_text())
         self.clear_wave(page)
         page.locator(".move-on-button").click()
         self.scene(page, "forge")
         self.assert_motion(page, ".scene-fire")
         self.screenshot(page, "cutscene-forge-mobile.png")
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.assertIn("MAP 3", page.locator("#map-name").inner_text())
         self.clear_wave(page)
         self.scene(page, "victory")
@@ -862,7 +961,7 @@ class CutsceneTest(unittest.TestCase):
         page.locator("#cutscene-next").click()
         self.assertEqual(page.evaluate("window.testClips.at(-2).paused"), True)
         self.assertEqual(page.evaluate("window.testClips.at(-1).url"), "smith.ogg")
-        page.locator("#cutscene-skip").click()
+        self.skip_progression(page)
         self.assertEqual(page.evaluate("window.testClips.at(-1).paused"), True)
         page.locator("#sound-toggle").click()
         self.clear_wave(page)
@@ -1062,7 +1161,7 @@ class CutsceneTest(unittest.TestCase):
                     self.assertTrue(checkbox.is_checked())
                     self.assertEqual(page.evaluate("window.testClips.at(-1).url"),
                                      "audio/cutscenes/stonehold-goblins.ogg")
-                    page.locator("#cutscene-skip").click()
+                    self.skip_progression(page)
                     page.once("dialog", lambda dialog: dialog.accept())
                     page.locator("#reset-button").click()
                     page.evaluate("Object.assign(window.testSimulation.state, {gameState: 'over', lives: 0})")
@@ -1156,13 +1255,15 @@ class CutsceneTest(unittest.TestCase):
         def finish_scene(name):
             self.scene(page, name)
             while page.locator("#cutscene").evaluate("element => element.open"):
-                for selector in ("#cutscene-text", "#cutscene-skip", "#cutscene-next", "#cutscene-sound", "#cutscene-voice-enabled"):
+                choosing = page.locator("#cutscene-choices").is_visible()
+                actions = ("#cutscene-stay", "#cutscene-next-map") if choosing else ("#cutscene-skip", "#cutscene-next")
+                for selector in ("#cutscene-text", "#cutscene-sound", "#cutscene-voice-enabled", *actions):
                     bounds = page.locator(selector).bounding_box()
                     self.assertGreaterEqual(bounds["x"], 0, (name, selector))
                     self.assertGreaterEqual(bounds["y"], 0, (name, selector))
                     self.assertLessEqual(bounds["x"] + bounds["width"], 320, (name, selector))
                     self.assertLessEqual(bounds["y"] + bounds["height"], 480, (name, selector))
-                page.locator("#cutscene-next").click()
+                page.locator("#cutscene-next-map" if choosing else "#cutscene-next").click()
 
         finish_scene("opening")
         for scene in ("stonehold", "forge"):

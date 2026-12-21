@@ -66,6 +66,7 @@ class LayoutTest(unittest.TestCase):
                         page.wait_for_function("!document.querySelector('#move-on-option').hidden")
                         page.locator(".move-on-button").click()
                         page.locator("#cutscene-skip").click()
+                        page.locator("#cutscene-next-map").click()
                 self.assertEqual(len(set(colours)), 3)
                 page.once("dialog", lambda dialog: dialog.accept())
                 page.locator("#reset-button").click()

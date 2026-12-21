@@ -54,6 +54,9 @@
   cutsceneVoiceEnabled.checked = false;
   const cutsceneNext = document.querySelector("#cutscene-next");
   const cutsceneSkip = document.querySelector("#cutscene-skip");
+  const cutsceneChoices = document.querySelector("#cutscene-choices");
+  const cutsceneStay = document.querySelector("#cutscene-stay");
+  const cutsceneNextMap = document.querySelector("#cutscene-next-map");
   const startGate = document.querySelector("#start-gate");
   const startButton = document.querySelector("#start-game");
   const startSound = document.querySelector("#start-sound");
@@ -138,6 +141,7 @@
   let activeScene = null;
   let sceneIndex = 0;
   let sceneComplete = null;
+  let sceneRequiresChoice = false;
   let voiceClip = null;
   let voiceGeneration = 0;
   let hornClip = null;
@@ -165,6 +169,7 @@
     syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
+    sceneRequiresChoice = (name === "stonehold" || name === "forge") && Boolean(onComplete);
     simulationAccumulator = 0;
     cutscene.dataset.scene = name;
     cutsceneTitle.textContent = activeScene.title;
@@ -241,8 +246,13 @@
     cutscene.dataset.speaker = speaker || "";
     updateCutsceneArtwork(speaker);
     cutsceneProgress.textContent = `${sceneIndex + 1} / ${activeScene.beats.length}`;
+    const choosing = sceneRequiresChoice && sceneIndex === activeScene.beats.length - 1;
+    cutsceneNext.hidden = choosing;
+    cutsceneSkip.hidden = choosing;
+    cutsceneChoices.hidden = !choosing;
     cutsceneNext.textContent = sceneIndex === activeScene.beats.length - 1 ? "Continue" : "Next";
     playSceneVoice(voiceId, Boolean(speaker));
+    if (choosing && cutscene.open) cutsceneNextMap.focus();
   }
 
   function stopSceneVoice() {
@@ -292,12 +302,13 @@
     }).catch(reportFailure);
   }
 
-  function finishScene(event) {
+  function finishScene(event, advance = true) {
     if (!activeScene) return;
     if (event) audio.unlock(event);
-    const onComplete = sceneComplete;
+    const onComplete = advance ? sceneComplete : null;
     activeScene = null;
     sceneComplete = null;
+    sceneRequiresChoice = false;
     stopSceneHorn();
     stopSceneVoice();
     cutscene.close();
@@ -321,7 +332,18 @@
       updateScene();
     }
   });
-  cutsceneSkip.addEventListener("click", finishScene);
+  cutsceneSkip.addEventListener("click", (event) => {
+    if (!sceneRequiresChoice) {
+      finishScene(event);
+      return;
+    }
+    audio.unlock(event);
+    stopSceneHorn();
+    sceneIndex = activeScene.beats.length - 1;
+    updateScene();
+  });
+  cutsceneNextMap.addEventListener("click", (event) => finishScene(event));
+  cutsceneStay.addEventListener("click", (event) => finishScene(event, false));
   cutsceneVoiceEnabled.addEventListener("change", (event) => {
     if (cutsceneVoiceEnabled.checked) {
       audio.unlock(event);
@@ -343,7 +365,7 @@
   });
   cutscene.addEventListener("cancel", (event) => {
     event.preventDefault();
-    finishScene(event);
+    finishScene(event, !sceneRequiresChoice);
   });
 
   function resetGame({ showOpening = false } = {}) {
@@ -526,6 +548,8 @@
     waveDisplay.textContent = String(game.wave);
     moveOnOption.hidden = !canMoveOn();
     moveOnButton.disabled = mapIndex + 1 >= maps.length;
+    moveOnButton.classList.toggle("ready-to-advance",
+      game.gameState === "between" && game.wave >= 20 && mapIndex + 1 < maps.length);
     moveOnNote.textContent = moveOnButton.disabled
       ? "The next map is not available yet."
       : `Start Map ${mapIndex + 2} with fresh defences and resources.`;

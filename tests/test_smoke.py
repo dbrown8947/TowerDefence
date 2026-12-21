@@ -68,6 +68,7 @@ class GameSmokeTest(unittest.TestCase):
                 page.wait_for_function("!document.querySelector('#move-on-option').hidden")
                 page.locator(".move-on-button").click()
                 page.locator("#cutscene-skip").click()
+                page.locator("#cutscene-next-map").click()
                 self.assertEqual(page.locator("body").get_attribute("data-map"), "1")
                 self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
             finally:
@@ -943,11 +944,14 @@ class GameSmokeTest(unittest.TestCase):
                           const gradient = CanvasRenderingContext2D.prototype.createLinearGradient;
                           window.terrainGenerations = 0;
                           CanvasRenderingContext2D.prototype.createLinearGradient = function(...args) {
-                            if (!this.canvas.id && args[2] === 900 && args[3] === 560) window.terrainGenerations++;
+                            if (!this.canvas.id && args[2] === 900 && args[3] === 560) {
+                              window.terrainGenerations++;
+                              window.terrainCanvas = this.canvas;
+                            }
                             return gradient.apply(this, args);
                           };
                           CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-                            if (this.canvas.id === "board") {
+                            if (this.canvas.id === "board" && image === window.terrainCanvas) {
                               window.terrainDraw = {width: image.width, height: image.height,
                                 boardWidth: this.canvas.width, boardHeight: this.canvas.height,
                                 transform: this.getTransform().a, args};
