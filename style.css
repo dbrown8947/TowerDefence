@@ -371,11 +371,14 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .tower-price span { font-size: 9px; }
 .selection-note { min-height: 29px; margin: 11px 1px 0; color: #d1b894; font-size: 10px; line-height: 1.45; }
 
+.selected-slot > .panel { min-height: 610px; }
 .selected-panel[hidden], .selected-empty[hidden] { display: none; }
 .selected-empty p:last-child { margin: 12px 0 0; color: #d1bea2; font-size: 11px; line-height: 1.5; }
 .selected-panel:not([hidden]) {
   display: grid;
-  grid-template-areas: "heading" "identity" "instruction" "stats" "effect" "upgrades" "target" "sell";
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas: "heading heading" "identity identity" "instruction instruction" "stats stats"
+    "effect effect" "upgrades upgrades" "target sell";
   align-content: start;
   gap: 8px;
 }
@@ -393,16 +396,16 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .target-control { grid-area: target; }
 .upgrade-options { grid-area: upgrades; }
 .upgrade-button { align-content: start; }
-.sell-button { grid-area: sell; }
+.sell-button { grid-area: sell; align-self: end; }
 .selected-stats, .selected-effect { color: #d1bea2; font-size: 11px; line-height: 1.5; }
 .selected-effect:empty { display: none; }
-.target-control { margin: 0; }
+.target-control { display: flex; align-items: center; gap: 5px; margin: 0; }
 .target-control[hidden], .sell-button[hidden] { display: none; }
-.target-label { display: block; margin-bottom: 6px; color: #f0dfc7; font-size: 10px; font-weight: 600; }
-.target-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.target-label { display: block; color: #f0dfc7; font-size: 10px; font-weight: 600; }
+.target-options { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .target-button {
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 8px 4px;
   border: 1px solid #644a30;
   border-radius: 4px;
   background: #302319;
@@ -514,6 +517,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 .reset-button:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%); }
 
 @media (min-width: 1100px) {
+  .selected-slot > .panel { min-height: 455px; }
   .game-shell {
     width: min(100%, calc((100vh - 260px) * 1.60714 + 590px));
     padding: 8px 24px;
@@ -529,6 +533,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
   .sidebar { grid-area: sidebar; gap: 10px; }
   .wave-panel { grid-area: wave; }
   .sidebar .panel { padding: 10px; }
+  .selected-panel:not([hidden]) { gap: 6px; }
   .tower-panel .panel-heading { margin-bottom: 6px; padding-bottom: 4px; }
   .tower-panel .eyebrow { margin-bottom: 2px; }
   .tower-card { padding: 5px; gap: 5px; }
@@ -580,6 +585,7 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
 @media (max-width: 900px) {
   .game-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }
   .panel { padding: 14px; }
+  .selected-slot > .panel { min-height: 660px; }
 }
 
 @media (max-width: 700px) {
@@ -590,6 +596,11 @@ canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
   .stat { flex: 1; min-width: 0; }
   .game-layout { grid-template-columns: 1fr; }
   .sidebar { grid-template-columns: 1fr; }
+  .selected-slot > .panel { min-height: 580px; }
+}
+
+@media (max-width: 350px) {
+  .selected-slot > .panel { min-height: 630px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

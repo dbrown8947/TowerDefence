@@ -117,7 +117,7 @@ class LayoutTest(unittest.TestCase):
                                 current = page.evaluate(layout)
                                 self.assertEqual(current[0], baseline[0])
                                 self.assertEqual(current[2], baseline[2])
-                                self.assertGreater(current[1][3], 0)
+                                self.assertEqual(current[1][3], baseline[1][3])
                                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
                                 overflow = page.evaluate("""() => [...document.querySelectorAll(
                                   '.panel, .panel button, .selected-stats, .selected-effect, .wave-copy'
@@ -134,6 +134,13 @@ class LayoutTest(unittest.TestCase):
                             page.evaluate("window.testSimulation.state.coins = 10000")
                             page.locator(f'[data-tower="{tower_type}"]').click()
                             page.wait_for_function("document.querySelector('#selected-mode').dataset.mode === 'preview'")
+                        page.evaluate("window.testSimulation.state.towers = []")
+                        box = board.bounding_box()
+                        board.click(position={"x": box["width"] * 160 / 900,
+                                              "y": box["height"] * 200 / 560})
+                        board.click(position={"x": 5, "y": 5})
+                        self.assertTrue(page.locator("#selected-empty").is_visible())
+                        self.assertEqual(page.evaluate(layout)[1][3], baseline[1][3])
                         if width >= 1100:
                             page.evaluate("""() => Object.assign(window.testSimulation.state,
                               {gameState: 'between', wave: 20})""")
