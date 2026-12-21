@@ -25,7 +25,7 @@
       flavor: "A tireless contraption that keeps the bolts flying." },
     tall: { name: "Anvil Spire", price: 90, damage: 3, targets: 1, speed: 1.25, range: 159, color: "#efb788",
       flavor: "A heavy hammer for foes that refuse to fall." },
-    wide: { name: "Twin-Furnace", price: 135, damage: 1, targets: 2, speed: 2, range: 137, color: "#84d9d2",
+    wide: { name: "Twin-Furnace", price: 120, damage: 1, targets: 2, speed: 2, range: 137, color: "#84d9d2",
       flavor: "Twin furnaces share their heat with more than one foe." },
     ember: { name: "Ember Brewer", price: 110, damage: 1, targets: 1, speed: 1, range: 129, color: "#f5a45f",
       burnDamage: 1, burnDuration: 2, description: "Hits burn for 1 damage per game second for 2 game seconds.",
@@ -66,11 +66,11 @@
     },
     wide: {
       fourfold: {
-        name: "Fourfold Forge", price: upgradePrice("wide"), targets: 4, color: "#81d8cb",
+        name: "Fourfold Forge", price: 203, targets: 4, color: "#81d8cb",
         description: "Hits up to 4 goblins in range for 1 damage each per volley.",
       },
       explosive: {
-        name: "Explosive Furnace", price: upgradePrice("wide"),
+        name: "Explosive Furnace", price: 203,
         splashRadius: 50, color: "#f08c62",
         description: "Fires at up to 2 goblins; each blast deals 1 damage within 50 board units. Each goblin is hit once per volley.",
       },

@@ -1291,9 +1291,9 @@ class GameSmokeTest(unittest.TestCase):
                                       page.locator("#selected-stats").inner_text())
                         self.assertIn("Speed 2", page.locator("#selected-stats").inner_text())
                         self.assert_upgrade_locked(page, branch)
-                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 253 coins")
+                        self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 242 coins")
                         page.locator("#sell-button").click()
-                        self.assertEqual(page.locator("#coins").inner_text(), "253")
+                        self.assertEqual(page.locator("#coins").inner_text(), "242")
                         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),
                                          page.evaluate("document.documentElement.clientWidth"))
                         page.close()
@@ -1674,9 +1674,9 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertEqual(page.locator("#selected-title").inner_text(), "Twin-Furnace")
                 self.assertTrue(page.locator("#upgrade-options").is_hidden())
                 self.assertIn("No upgrades", page.locator("#selected-effect").inner_text())
-                self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 101 coins")
+                self.assertEqual(page.locator("#sell-button").inner_text(), "Sell for 90 coins")
                 page.locator("#sell-button").click()
-                self.assertEqual(page.locator("#coins").inner_text(), "166")
+                self.assertEqual(page.locator("#coins").inner_text(), "170")
             finally:
                 browser.close()
 
@@ -1861,7 +1861,7 @@ class GameSmokeTest(unittest.TestCase):
             "small": ("Trail Warden", "30", "Damage 1, Targets 1, Speed 1, Range 129"),
             "fast": ("Gearshot", "75", "Damage 1, Targets 1, Speed 3, Range 129"),
             "tall": ("Anvil Spire", "90", "Damage 3, Targets 1, Speed 1.25, Range 159"),
-            "wide": ("Twin-Furnace", "135", "Damage 1, Targets 2, Speed 2, Range 137"),
+            "wide": ("Twin-Furnace", "120", "Damage 1, Targets 2, Speed 2, Range 137"),
             "ember": ("Ember Brewer", "110", "Damage 1, Targets 1, Speed 1, Range 129"),
         }
         with sync_playwright() as playwright:

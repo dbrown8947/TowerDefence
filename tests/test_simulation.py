@@ -526,7 +526,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(result["road"], "Keep the tower base off the road.")
         self.assertEqual((result["built"]["x"], result["built"]["y"]), (158, 198))
         self.assertEqual(result["overlap"], "Towers need to be further apart.")
-        self.assertIn("135 coins", result["price"])
+        self.assertIn("120 coins", result["price"])
         self.assertEqual((result["coins"], result["count"]), (70, 1))
 
     def test_free_placement_obeys_precise_footprints_and_close_spacing(self):
@@ -927,6 +927,19 @@ class SimulationTest(unittest.TestCase):
                 self.assertAlmostEqual(result["multiplier"], 1.2)
                 self.assertAlmostEqual(result["cooldown"], 1.24 / 1.25 - 0.12)
 
+    def test_twin_furnace_base_affordability_and_refund(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation();
+          sim.state.coins = 119;
+          const poor = sim.addTower(160, 200, "wide");
+          sim.state.coins = 120;
+          const tower = sim.addTower(160, 200, "wide");
+          const spent = tower.spent;
+          sim.sellTower(tower);
+          return {poor, spent, refund: sim.state.coins};
+        }""")
+        self.assertEqual(result, {"poor": None, "spent": 120, "refund": 90})
+
     def test_twin_furnace_upgrade_cost_exclusivity_and_refund(self):
         results = self.page.evaluate("""() => ["fourfold", "explosive"].map(branch => {
           const sim = makeSimulation();
@@ -948,7 +961,7 @@ class SimulationTest(unittest.TestCase):
                 self.assertIn("203 coins", result["message"])
                 self.assertTrue(result["bought"])
                 self.assertFalse(result["other"])
-                self.assertEqual((result["spent"], result["refund"]), (338, 253))
+                self.assertEqual((result["spent"], result["refund"]), (323, 242))
 
     def test_fourfold_targets_four_living_in_range_in_priority_order(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {

@@ -16,6 +16,8 @@ At the cap, a stronger new burn replaces a weakest one; equal or weaker burns do
 Burns already applied continue after their tower is sold.
 Shockwave, Explosive Furnace and Wildfire affect goblins within 50 board units;
 Explosive Furnace hits each goblin at most once per volley.
+Twin-Furnace costs 120 coins; selling a tower refunds 75% of its total purchase
+and upgrade costs, rounded down.
 
 ## Historical versions
 
