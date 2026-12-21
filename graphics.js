@@ -64,6 +64,13 @@
       const bloodCtx = bloodLayer.getContext("2d");
       if (!bloodCtx) throw new Error("Could not create the blood marks context.");
       bloodCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
+      const poolLayer = document.createElement("canvas");
+      poolLayer.dataset.layer = "pools";
+      poolLayer.width = width * maxBackingScale;
+      poolLayer.height = height * maxBackingScale;
+      const poolCtx = poolLayer.getContext("2d");
+      if (!poolCtx) throw new Error("Could not create the blood pools context.");
+      poolCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
       const corpseLayer = document.createElement("canvas");
       corpseLayer.dataset.layer = "corpses";
       corpseLayer.width = width * maxBackingScale;
@@ -135,7 +142,7 @@
         context.fill();
         context.beginPath();
         context.ellipse(1, 0, 21, 8, -.08, 0, Math.PI * 2);
-        context.fillStyle = "rgba(142, 25, 27, .7)";
+        context.fillStyle = "rgba(70, 10, 14, .3)";
         context.fill();
         context.beginPath();
         context.ellipse(14, -5, 7, 1.3, -.12, 0, Math.PI * 2);
@@ -215,7 +222,7 @@
         growingPools.forEach((pool) => { pool.age += delta; });
         growingPools = growingPools.filter((pool) => {
           if (pool.age < poolDuration - 1e-9) return true;
-          drawBloodPool(bloodCtx, pool, 1);
+          drawBloodPool(poolCtx, pool, 1);
           return false;
         });
         damageEffects.forEach((effect) => { effect.age += delta; });
@@ -236,7 +243,9 @@
 
       this.clearCorpses = () => {
         fallingCorpses = [];
+        growingPools = [];
         corpseCtx.clearRect(0, 0, width, height);
+        poolCtx.clearRect(0, 0, width, height);
       };
 
       this.clearAnimations = () => {
@@ -244,7 +253,6 @@
         towerAttacks.clear();
         damageEffects = [];
         bloodParticles = [];
-        growingPools = [];
         bloodCtx.clearRect(0, 0, width, height);
         this.clearCorpses();
       };
@@ -333,6 +341,7 @@
       this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
+        ctx.drawImage(poolLayer, 0, 0, width, height);
         growingPools.forEach((pool) => drawBloodPool(ctx, pool, Math.min(1, pool.age / poolDuration)));
         ctx.drawImage(corpseLayer, 0, 0, width, height);
         fallingCorpses.forEach(({ enemy, age }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration)));
