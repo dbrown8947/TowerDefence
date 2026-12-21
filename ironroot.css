@@ -184,6 +184,12 @@ h1, .panel h2, .cutscene-heading h2 {
 }
 .tower-card.unaffordable { opacity: .72; }
 
+@media (hover: hover) {
+  button:not(:disabled):not([aria-disabled="true"]):hover,
+  a[href]:not([aria-disabled="true"]):hover,
+  .cutscene-voice-toggle input:not(:disabled):hover { filter: brightness(1.12); }
+}
+
 .primary-button, .move-on-button:not(:disabled) {
   border: 1px solid #e4ab63;
   border-radius: 0;

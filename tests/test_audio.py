@@ -1,3 +1,6 @@
+import functools
+import http.server
+import threading
 import unittest
 from pathlib import Path
 
@@ -61,6 +64,88 @@ class AudioTest(unittest.TestCase):
 
     def tearDown(self):
         self.page.close()
+
+    def test_wave_creature_calls_respect_unlock_volume_mute_and_reset(self):
+        result = self.page.evaluate("""async () => {
+          const NativeAudio = window.Audio, warnings = console.warn, clips = [], errors = [];
+          window.Audio = class {
+            constructor(url) { this.url = url; this.listeners = {}; this.pauses = 0; clips.push(this); }
+            addEventListener(name, callback) { this.listeners[name] = callback; }
+            play() { return new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject; }); }
+            pause() { this.pauses++; }
+          };
+          console.warn = (...args) => errors.push(args[0]);
+          try {
+            const audio = new TowerDefenceAudio();
+            audio.playWaveCry();
+            const beforeUnlock = clips.length;
+            audio.context = makeContext();
+            audio.creatureSeed = 42;
+            for (let i = 0; i < 12; i++) audio.playWaveCry();
+            const urls = clips.map(clip => clip.url);
+            audio.setLevel(.5);
+            const half = clips.every(clip => clip.volume === .5);
+            clips[0].reject(new Error('missing'));
+            await Promise.resolve();
+            const reported = errors.length === 1 && errors[0].includes(clips[0].url);
+            audio.setLevel(0);
+            clips[1].resolve();
+            await Promise.resolve();
+            const stopped = clips.slice(1).every(clip => clip.pauses > 0) && audio.creatureClips.size === 0;
+            const muted = clips.length;
+            audio.playWaveCry();
+            audio.setLevel(1);
+            audio.playWaveCry();
+            const current = clips.at(-1);
+            audio.stopCreatureClips();
+            current.resolve();
+            await Promise.resolve();
+            return {beforeUnlock, urls, half, reported, stopped, muted,
+              afterMuted: clips.length - 1, reset:current.pauses > 0 && audio.creatureClips.size === 0};
+          } finally { window.Audio = NativeAudio; console.warn = warnings; }
+        }""")
+        self.assertEqual(result["beforeUnlock"], 0)
+        self.assertEqual(set(result["urls"]), {
+            "audio/creatures/battlecry0.ogg", "audio/creatures/battlecry1.ogg",
+            "audio/creatures/battlecry2.ogg",
+        })
+        self.assertEqual(result["muted"], result["afterMuted"])
+        self.assertTrue(all(result[key] for key in ("half", "reported", "stopped", "reset")))
+
+    def test_death_voices_use_all_clips_without_game_randomness_and_obey_sound_controls(self):
+        result = self.page.evaluate("""() => {
+          const NativeAudio = window.Audio, random = Math.random, clips = [];
+          let randomCalls = 0;
+          Math.random = () => { randomCalls++; return .5; };
+          window.Audio = class {
+            constructor(url) { this.url = url; this.listeners = {}; this.paused = false; clips.push(this); }
+            addEventListener(name, callback) { this.listeners[name] = callback; }
+            play() { return Promise.resolve(); }
+            pause() { this.paused = true; }
+          };
+          try {
+            const audio = new TowerDefenceAudio();
+            audio.playGoblinDeath();
+            const beforeUnlock = clips.length;
+            audio.context = makeContext();
+            audio.creatureSeed = 42;
+            for (let i = 0; i < 300; i++) audio.playGoblinDeath();
+            const urls = [...new Set(clips.map(clip => clip.url))];
+            const full = clips.every(clip => clip.volume === .2);
+            audio.setLevel(.5);
+            const half = clips.every(clip => clip.volume === .1);
+            audio.setLevel(0);
+            audio.playGoblinDeath();
+            return {beforeUnlock, urls, full, half, muted:clips.length === 300,
+              stopped:clips.every(clip => clip.paused), randomCalls};
+          } finally { window.Audio = NativeAudio; Math.random = random; }
+        }""")
+        self.assertEqual(result["beforeUnlock"], 0)
+        self.assertEqual(set(result["urls"]), {
+            f"audio/goblin-pain/slightscream-{number:02d}.flac" for number in range(1, 16)
+        })
+        self.assertEqual(result["randomCalls"], 0)
+        self.assertTrue(all(result[key] for key in ("full", "half", "muted", "stopped")))
 
     def test_map_music_switching_mute_and_pending_playback(self):
         result = self.page.evaluate("""async () => {
@@ -140,35 +225,113 @@ class AudioTest(unittest.TestCase):
         self.assertEqual(result["currentStatus"], "Background music unavailable.")
         self.assertEqual(result["mutedStatus"], "")
 
-    def test_tower_mapping_and_group_rate_limits(self):
-        result = self.page.evaluate("""() => {
-          const mapped = [];
-          const mappingAudio = new TowerDefenceAudio();
-          mappingAudio.play = name => mapped.push(name);
-          ["small", "fast", "tall", "wide", "ember"].forEach(type => mappingAudio.playTower(type));
-          const audio = new TowerDefenceAudio();
-          const context = makeContext();
-          audio.context = context;
-          audio.playTower("small");
-          audio.playTower("fast");
-          const afterImmediateTowers = context.sources.length;
-          audio.lastPlayed.set("tower", performance.now() - 150);
-          audio.playTower("fast");
-          const afterLaterTower = context.sources.length;
-          audio.play("goblinSpawn");
-          audio.play("goblinEscape");
-          const afterImmediateGoblins = context.sources.length;
-          audio.lastPlayed.set("goblin", performance.now() - 4100);
-          audio.play("goblinEscape");
-          return {mapped, afterImmediateTowers, afterLaterTower, afterImmediateGoblins,
-                  afterLaterGoblin: context.sources.length};
+    def test_tower_clips_alternate_per_tower_and_obey_lifecycle(self):
+        result = self.page.evaluate("""async () => {
+          const NativeAudio = window.Audio, clips = [], warnings = [], warn = console.warn;
+          console.warn = (...args) => warnings.push(args[0]);
+          window.Audio = class {
+            constructor(url) { this.url = url; this.paused = false; this.listeners = {}; clips.push(this); }
+            addEventListener(name, callback) { this.listeners[name] = callback; }
+            play() { return new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject; }); }
+            pause() { this.paused = true; }
+          };
+          try {
+            const audio = new TowerDefenceAudio();
+            audio.context = makeContext();
+            const first = {type:'small'}, second = {type:'small'}, fast = {type:'fast', upgrade:'ricochet'};
+            audio.playTower(first); audio.playTower(second); audio.playTower(first); audio.playTower(first);
+            audio.playTower(fast); audio.playTower(fast);
+            const sequence = clips.map(clip => clip.url);
+            const replaced = clips[0].paused && clips[2].paused && clips[4].paused;
+            audio.setLevel(.5);
+            const half = [...audio.towerClips.keys()].every(clip =>
+              clip.volume === (clip.url.includes('gearshot-b') ? .025 : .06));
+            audio.setLevel(0);
+            const muted = audio.towerClips.size === 0 && clips.every(clip => clip.paused);
+            const count = clips.length;
+            audio.playTower(first);
+            audio.setLevel(1);
+            audio.playTower(first);
+            const afterMute = clips.at(-1).url;
+            clips[0].resolve();
+            await Promise.resolve();
+            const staleStopped = clips[0].paused && clips.length === count + 1;
+            audio.forgetTower(first);
+            const soldStopped = clips.at(-1).paused;
+            audio.playTower(first);
+            const afterSale = clips.at(-1).url;
+            audio.resetTowerSounds();
+            const resetStopped = clips.at(-1).paused && audio.towerClips.size === 0;
+            audio.playTower(first);
+            const afterReset = clips.at(-1).url;
+            clips.at(-1).reject(new Error('missing'));
+            await Promise.resolve();
+            return {sequence, replaced, half, muted, afterMute, staleStopped, soldStopped,
+              afterSale, resetStopped, afterReset, warned: warnings.length === 1,
+              failedRemoved: audio.towerClips.size === 0};
+          } finally { window.Audio = NativeAudio; console.warn = warn; }
         }""")
-        self.assertEqual(result["mapped"], ["crossbow", "rivet", "hammer", "furnace", "flask"])
-        self.assertEqual(
-            (result["afterImmediateTowers"], result["afterLaterTower"],
-             result["afterImmediateGoblins"], result["afterLaterGoblin"]),
-            (2, 4, 6, 8),
-        )
+        self.assertEqual(result["sequence"], [
+            "audio/towers/warden-a.ogg", "audio/towers/warden-a.ogg",
+            "audio/towers/warden-b.ogg", "audio/towers/warden-a.ogg",
+            "audio/towers/gearshot-a.ogg", "audio/towers/gearshot-b.ogg",
+        ])
+        self.assertEqual(result["afterMute"], "audio/towers/warden-a.ogg")
+        self.assertEqual(result["afterSale"], "audio/towers/warden-a.ogg")
+        self.assertEqual(result["afterReset"], "audio/towers/warden-a.ogg")
+        self.assertTrue(all(result[key] for key in ("replaced", "half", "muted", "staleStopped",
+                                                    "soldStopped", "resetStopped", "warned", "failedRemoved")))
+
+    def test_tower_audio_polyphony_is_bounded_and_goblin_cues_remain_rate_limited(self):
+        result = self.page.evaluate("""() => {
+          const NativeAudio = window.Audio, clips = [];
+          window.Audio = class {
+            constructor(url) { this.url = url; this.paused = false; clips.push(this); }
+            addEventListener() {}
+            play() { return Promise.resolve(); }
+            pause() { this.paused = true; }
+          };
+          try {
+            const audio = new TowerDefenceAudio(), context = makeContext();
+            audio.context = context;
+            for (let i = 0; i < 10; i++) audio.playTower({type:'fast'});
+            const active = audio.towerClips.size, stopped = clips.filter(clip => clip.paused).length;
+            audio.play("goblinSpawn");
+            audio.play("goblinEscape");
+            const immediate = context.sources.length;
+            audio.lastPlayed.set("goblin", performance.now() - 4100);
+            audio.play("goblinEscape");
+            return {active, stopped, immediate, later:context.sources.length};
+          } finally { window.Audio = NativeAudio; }
+        }""")
+        self.assertEqual(result, {"active": 6, "stopped": 4, "immediate": 2, "later": 4})
+
+    def test_all_tower_types_and_upgrades_use_their_own_pair(self):
+        result = self.page.evaluate("""() => {
+          const NativeAudio = window.Audio, clips = [];
+          window.Audio = class {
+            constructor(url) { this.url = url; clips.push(url); }
+            addEventListener() {}
+            play() { return Promise.resolve(); }
+            pause() {}
+          };
+          try {
+            const audio = new TowerDefenceAudio();
+            audio.context = makeContext();
+            for (const [type, upgrade] of [['small', 'captain'], ['fast', 'overclock'],
+                ['tall', 'shockwave'], ['wide', 'explosive'], ['ember', 'wildfire']]) {
+              const tower = {type, upgrade};
+              audio.playTower(tower);
+              audio.playTower(tower);
+            }
+            return clips;
+          } finally { window.Audio = NativeAudio; }
+        }""")
+        self.assertEqual(result, [
+            f"audio/towers/{name}-{variant}.ogg"
+            for name in ("warden", "gearshot", "anvil", "furnace", "brewer")
+            for variant in ("a", "b")
+        ])
 
     def test_spin_replacement_does_not_cancel_other_cues(self):
         result = self.page.evaluate("""() => {
@@ -285,41 +448,61 @@ class AudioTest(unittest.TestCase):
         self.assertTrue(result["unavailable"])
         self.assertEqual(result["blockedSources"], 0)
 
-    def test_tower_cues_render_distinct_audible_signals(self):
-        result = self.page.evaluate("""async () => {
-          const rendered = [];
-          for (const type of ["small", "fast", "tall", "wide", "ember"]) {
-            const context = new OfflineAudioContext(1, 24000, 48000);
-            Object.defineProperty(context, "state", {get: () => "running"});
-            const audio = new TowerDefenceAudio();
-            audio.context = context;
-            audio.playTower(type);
-            const buffer = await context.startRendering();
-            const data = buffer.getChannelData(0);
-            let peak = 0, energy = 0;
-            for (const sample of data) {
-              peak = Math.max(peak, Math.abs(sample));
-              energy += sample * sample;
-            }
-            rendered.push({peak, energy, data: Array.from(data)});
-          }
-          const differences = [];
-          for (let i = 0; i < rendered.length; i++) {
-            for (let j = i + 1; j < rendered.length; j++) {
-              let sum = 0;
-              for (let k = 0; k < rendered[i].data.length; k++) {
-                sum += Math.abs(rendered[i].data[k] - rendered[j].data[k]);
-              }
-              differences.push(sum);
-            }
-          }
-          return {stats: rendered.map(({peak, energy}) => ({peak, energy})), differences};
-        }""")
-        for sound in result["stats"]:
-            self.assertGreater(sound["peak"], 0.001)
-            self.assertLessEqual(sound["peak"], 0.951)
-            self.assertGreater(sound["energy"], 0.0001)
-        self.assertTrue(all(difference > 1 for difference in result["differences"]))
+    def test_tower_recordings_load_and_decode_over_file_and_http(self):
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(ROOT)))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            urls = [(ROOT / "index.html").as_uri(), f"http://127.0.0.1:{server.server_port}/index.html"]
+            names = [f"audio/towers/{tower}-{variant}.ogg"
+                     for tower in ("warden", "gearshot", "anvil", "furnace", "brewer")
+                     for variant in ("a", "b")]
+            for url in urls:
+                with self.subTest(url=url):
+                    page = self.browser.new_page()
+                    try:
+                        page.goto(url)
+                        loaded = page.evaluate("""names => Promise.all(names.map(url => new Promise((resolve, reject) => {
+                          const clip = new Audio(url);
+                          clip.addEventListener('loadeddata', () => resolve(clip.duration), {once:true});
+                          clip.addEventListener('error', () => reject(new Error(`Unable to load ${url}`)), {once:true});
+                          clip.load();
+                        })))""", names)
+                        self.assertTrue(all(0 < duration <= 1 for duration in loaded), loaded)
+                        page.locator("#start-game").click()
+                        self.assertEqual(page.evaluate("""async names => {
+                          const clips = names.map(name => new Audio(name));
+                          await Promise.all(clips.map(clip => clip.play()));
+                          clips.forEach(clip => clip.pause());
+                          return clips.length;
+                        }""", names), len(names))
+                        if url.startswith("http:"):
+                            stats = page.evaluate("""async names => {
+                              const context = new AudioContext();
+                              const decoded = await Promise.all(names.map(async name => {
+                                const response = await fetch(name);
+                                if (!response.ok) throw new Error(`Unable to fetch ${name}`);
+                                const buffer = await context.decodeAudioData(await response.arrayBuffer());
+                                const data = buffer.getChannelData(0);
+                                let energy = 0;
+                                for (const sample of data) energy += sample * sample;
+                                return {duration:buffer.duration, energy};
+                              }));
+                              await context.close();
+                              return decoded;
+                            }""", names)
+                            self.assertTrue(all(item["energy"] > 0.001 for item in stats), stats)
+                    finally:
+                        page.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
     def test_event_cues_render_with_bounded_levels(self):
         result = self.page.evaluate("""async () => {
@@ -370,7 +553,7 @@ class AudioTest(unittest.TestCase):
             return (await context.startRendering()).getChannelData(0);
           }
           const results = [];
-          for (const cues of [["crossbow"], Array(12).fill("waveEnd")]) {
+          for (const cues of [["goblinSpawn"], Array(12).fill("waveEnd")]) {
             const full = await render(cues, 1);
             const half = await render(cues, 0.5);
             let peak = 0, maxError = 0;
@@ -413,7 +596,6 @@ class AudioTest(unittest.TestCase):
           audio.play("milestone", 0.24);
           audio.play("gameOver");
           audio.play("announcementSpin");
-          audio.playTower("tall");
           audio.play("goblinSpawn");
           const voices = audio.sources.size;
           const samples = (await context.startRendering()).getChannelData(0);
@@ -428,12 +610,11 @@ class AudioTest(unittest.TestCase):
     def test_master_gain_boosts_output_and_limits_overlaps(self):
         result = self.page.evaluate("""async () => {
           const scenarios = {
-            crossbow: ["crossbow"], rivet: ["rivet"], hammer: ["hammer"],
-            furnace: ["furnace"], goblinSpawn: ["goblinSpawn"],
+            goblinSpawn: ["goblinSpawn"],
             goblinEscape: ["goblinEscape"], announcementSpin: ["announcementSpin"],
             waveStart: ["waveStart"], waveEnd: ["waveEnd"],
             gameOver: ["gameOver"], milestone: ["milestone"],
-            overlap: ["waveStart", "milestone", "gameOver", "announcementSpin", "hammer", "goblinSpawn"],
+            overlap: ["waveStart", "milestone", "gameOver", "announcementSpin", "goblinSpawn"],
             denseHorn: Array(8).fill("waveStart"),
             denseDefeat: Array(12).fill("gameOver"),
             denseClear: Array(12).fill("waveEnd"),

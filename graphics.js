@@ -64,6 +64,13 @@
       const bloodCtx = bloodLayer.getContext("2d");
       if (!bloodCtx) throw new Error("Could not create the blood marks context.");
       bloodCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
+      const poolLayer = document.createElement("canvas");
+      poolLayer.dataset.layer = "pools";
+      poolLayer.width = width * maxBackingScale;
+      poolLayer.height = height * maxBackingScale;
+      const poolCtx = poolLayer.getContext("2d");
+      if (!poolCtx) throw new Error("Could not create the blood pools context.");
+      poolCtx.setTransform(maxBackingScale, 0, 0, maxBackingScale, 0, 0);
       const corpseLayer = document.createElement("canvas");
       corpseLayer.dataset.layer = "corpses";
       corpseLayer.width = width * maxBackingScale;
@@ -80,14 +87,20 @@
       const maxBloodParticles = 360;
       const maxFallingCorpses = 100;
       const fallDuration = 0.35;
-      const poolDuration = 2.5;
+      const poolDuration = 1.25;
       let damageEffects = [];
       let bloodParticles = [];
       let fallingCorpses = [];
       let growingPools = [];
       let backingScale = 0;
       let auraTime = 0;
+      let visualSeed = 2005;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      function visualRandom() {
+        visualSeed = (visualSeed * 1664525 + 1013904223) >>> 0;
+        return visualSeed / 4294967296;
+      }
 
       this.resize = () => {
         const displayWidth = canvas.getBoundingClientRect().width || width;
@@ -111,31 +124,33 @@
 
       function landBlood(particle) {
         bloodCtx.beginPath();
-        bloodCtx.arc(particle.x + particle.dx, particle.y + particle.dy, particle.radius, 0, Math.PI * 2);
+        bloodCtx.ellipse(particle.x + particle.dx, particle.y + particle.dy, particle.radius,
+          particle.radius * particle.aspect, particle.rotation, 0, Math.PI * 2);
         bloodCtx.fillStyle = particle.color;
         bloodCtx.fill();
       }
 
       function drawBloodPool(context, pool, progress) {
-        const scale = (0.12 + 0.88 * progress) * pool.radius / 12;
+        const scale = (0.12 + 0.88 * progress) * pool.radius / 24;
         context.save();
-        context.translate(pool.x + 7, pool.y);
-        context.scale(scale, scale);
+        context.translate(pool.x + pool.offsetX, pool.y + pool.offsetY);
+        context.rotate(pool.rotation);
+        context.scale(scale * pool.widthScale * pool.flip, scale * pool.heightScale);
         context.beginPath();
         context.moveTo(-26, -3);
         context.bezierCurveTo(-31, -10, -20, -14, -11, -13);
-        context.bezierCurveTo(-3, -19, 8, -15, 13, -13);
-        context.bezierCurveTo(23, -15, 34, -9, 32, -4);
-        context.bezierCurveTo(42, 0, 35, 7, 27, 8);
-        context.bezierCurveTo(23, 15, 12, 14, 6, 12);
-        context.bezierCurveTo(-4, 17, -15, 13, -17, 10);
+        context.bezierCurveTo(-3, -19 - pool.topLobe, 8, -15, 13, -13);
+        context.bezierCurveTo(23, -15, 34 + pool.sideLobe, -9, 32, -4);
+        context.bezierCurveTo(42 + pool.sideLobe, 0, 35, 7, 27, 8);
+        context.bezierCurveTo(23, 15 + pool.bottomLobe, 12, 14, 6, 12);
+        context.bezierCurveTo(-4, 17 + pool.bottomLobe, -15, 13, -17, 10);
         context.bezierCurveTo(-29, 11, -34, 5, -26, -3);
         context.closePath();
         context.fillStyle = "rgba(91, 13, 17, .9)";
         context.fill();
         context.beginPath();
         context.ellipse(1, 0, 21, 8, -.08, 0, Math.PI * 2);
-        context.fillStyle = "rgba(142, 25, 27, .7)";
+        context.fillStyle = "rgba(70, 10, 14, .3)";
         context.fill();
         context.beginPath();
         context.ellipse(14, -5, 7, 1.3, -.12, 0, Math.PI * 2);
@@ -150,7 +165,9 @@
           const distance = 8 + Math.random() * 40;
           const particle = {
             x, y, dx: Math.cos(angle) * distance, dy: Math.sin(angle) * distance,
-            radius: 1 + Math.random() * 0.7,
+            radius: (0.5 + Math.random() * 0.35) * 1.2,
+            aspect: 0.55 + visualRandom() * 0.45,
+            rotation: angle + (visualRandom() - 0.5) * 1.2,
             color: i === 0 ? "rgba(151, 34, 30, .8)" : "rgba(108, 19, 20, .72)",
             age: 0, duration: 0.3 + Math.random() * 0.25,
           };
@@ -201,11 +218,25 @@
 
       this.observeDeaths = (deaths) => {
         deaths.forEach((enemy) => {
-          growingPools.push({ x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0 });
-          if (reduceMotion.matches) settleCorpse(enemy, 1);
+          const angle = (visualRandom() < 0.5 ? -1 : 1) *
+            (Math.PI / 2 + (visualRandom() - 0.5));
+          growingPools.push({
+            x: enemy.x, y: enemy.y, radius: enemy.radius, age: 0,
+            offsetX: Math.sin(angle) * 5 + (visualRandom() - 0.5) * 2,
+            offsetY: -Math.cos(angle) * 5 + (visualRandom() - 0.5) * 2,
+            widthScale: 0.82 + visualRandom() * 0.36, heightScale: 0.8 + visualRandom() * 0.4,
+            rotation: angle - Math.sign(angle) * Math.PI / 2 + (visualRandom() - 0.5) * 0.3,
+            flip: visualRandom() < 0.5 ? -1 : 1,
+            topLobe: (visualRandom() - 0.5) * 9, sideLobe: (visualRandom() - 0.5) * 12,
+            bottomLobe: (visualRandom() - 0.5) * 9,
+          });
+          if (reduceMotion.matches) settleCorpse(enemy, 1, angle);
           else {
-            if (fallingCorpses.length >= maxFallingCorpses) settleCorpse(fallingCorpses.shift().enemy, 1);
-            fallingCorpses.push({ enemy, age: 0 });
+            if (fallingCorpses.length >= maxFallingCorpses) {
+              const overflow = fallingCorpses.shift();
+              settleCorpse(overflow.enemy, 1, overflow.angle);
+            }
+            fallingCorpses.push({ enemy, age: 0, angle });
           }
         });
       };
@@ -215,7 +246,7 @@
         growingPools.forEach((pool) => { pool.age += delta; });
         growingPools = growingPools.filter((pool) => {
           if (pool.age < poolDuration - 1e-9) return true;
-          drawBloodPool(bloodCtx, pool, 1);
+          drawBloodPool(poolCtx, pool, 1);
           return false;
         });
         damageEffects.forEach((effect) => { effect.age += delta; });
@@ -229,22 +260,24 @@
         fallingCorpses.forEach((corpse) => { corpse.age += delta; });
         fallingCorpses = fallingCorpses.filter((corpse) => {
           if (corpse.age < fallDuration) return true;
-          settleCorpse(corpse.enemy, 1);
+          settleCorpse(corpse.enemy, 1, corpse.angle);
           return false;
         });
       };
 
       this.clearCorpses = () => {
         fallingCorpses = [];
+        growingPools = [];
         corpseCtx.clearRect(0, 0, width, height);
+        poolCtx.clearRect(0, 0, width, height);
       };
 
       this.clearAnimations = () => {
         auraTime = 0;
+        visualSeed = 2005;
         towerAttacks.clear();
         damageEffects = [];
         bloodParticles = [];
-        growingPools = [];
         bloodCtx.clearRect(0, 0, width, height);
         this.clearCorpses();
       };
@@ -314,7 +347,7 @@
         ctx.restore();
       }
 
-      function drawPlacementPreview(preview) {
+      function drawPlacementPreview(preview, enemies, enemyPosition, obstruction) {
         const definition = towers[preview.towerType];
         ctx.beginPath();
         ctx.arc(preview.x, preview.y, definition.range, 0, Math.PI * 2);
@@ -328,14 +361,42 @@
         ctx.arc(preview.x, preview.y, 11, 0, Math.PI * 2);
         ctx.fillStyle = preview.valid ? `${definition.color}b0` : "rgba(240, 125, 114, .65)";
         ctx.fill();
+        if (preview.reason) {
+          const fontSize = Math.max(13, 12 / canvasScale());
+          ctx.save();
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          const textWidth = Math.min(width - 16, ctx.measureText(preview.reason).width + 16);
+          const labelHeight = fontSize + 12;
+          const positions = enemies.map((enemy) => enemyPosition(enemy));
+          const candidates = [18, -labelHeight - 22, 55, -labelHeight - 65, 100, -labelHeight - 110]
+            .flatMap((offsetY) => [0, -80, 80].map((offsetX) => ({
+              x: Math.max(8, Math.min(width - textWidth - 8, preview.x - textWidth / 2 + offsetX)),
+              y: Math.max(8, Math.min(height - labelHeight - 8, preview.y + offsetY)),
+            })));
+          const { x, y } = candidates.find((candidate) =>
+            (!obstruction || candidate.x + textWidth < obstruction.x || candidate.x > obstruction.x + obstruction.width ||
+              candidate.y + labelHeight < obstruction.y || candidate.y > obstruction.y + obstruction.height) &&
+            positions.every((position) =>
+              candidate.x + textWidth < position.x - 16 || candidate.x > position.x + 16 ||
+              candidate.y + labelHeight < position.y - 30 || candidate.y > position.y + 20)
+          ) ?? candidates[0];
+          ctx.fillStyle = preview.rejected ? "#6e1515" : "#361d1b";
+          ctx.fillRect(x, y, textWidth, labelHeight);
+          ctx.fillStyle = "#fff4df";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(preview.reason, x + textWidth / 2, y + labelHeight / 2, textWidth - 12);
+          ctx.restore();
+        }
       }
 
-      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, selectedTower, enemyPosition, time }) => {
+      this.render = ({ towers: placedTowers, enemies, projectiles, placementPreview, feedbackObstruction, towerFeedback, targetFeedback, selectedTower, hoveredTower, enemyPosition, escapeFeedback, time }) => {
         drawBackground(reduceMotion.matches ? 0 : time);
         ctx.drawImage(bloodLayer, 0, 0, width, height);
+        ctx.drawImage(poolLayer, 0, 0, width, height);
         growingPools.forEach((pool) => drawBloodPool(ctx, pool, Math.min(1, pool.age / poolDuration)));
         ctx.drawImage(corpseLayer, 0, 0, width, height);
-        fallingCorpses.forEach(({ enemy, age }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration)));
+        fallingCorpses.forEach(({ enemy, age, angle }) => drawFallenEnemy(enemy, Math.min(1, age / fallDuration), angle));
         const captains = placedTowers.filter(tower => tower.type === "small" && tower.upgrade === "captain");
         if (captains.length) {
           ctx.beginPath();
@@ -356,15 +417,37 @@
             ctx.lineWidth = perimeterWidth;
             ctx.stroke();
             if (!reduceMotion.matches) {
-              ctx.beginPath();
-              ctx.arc(tower.x, tower.y, radius - 15 + phase * 12, 0, Math.PI * 2);
-              ctx.strokeStyle = `rgba(187, 120, 255, ${0.3 * (1 - phase)})`;
-              ctx.lineWidth = Math.max(2, perimeterWidth);
-              ctx.stroke();
+              [0, 0.5].forEach((offset) => {
+                const pulse = (phase + offset) % 1;
+                ctx.beginPath();
+                ctx.arc(tower.x, tower.y, radius * (0.2 + pulse * 0.76), 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(187, 120, 255, ${0.5 * Math.sin(Math.PI * pulse)})`;
+                ctx.lineWidth = Math.max(2.5, 2 / canvasScale());
+                ctx.stroke();
+              });
             }
           });
         }
+        if (hoveredTower && hoveredTower !== selectedTower) {
+          ctx.beginPath();
+          ctx.arc(hoveredTower.x, hoveredTower.y, 20, 0, Math.PI * 2);
+          ctx.setLineDash([3, 4]);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(18, 30, 21, .85)";
+          ctx.stroke();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#d5d9a2";
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
         placedTowers.forEach((tower) => drawTower(tower, time));
+        if (towerFeedback) {
+          ctx.beginPath();
+          ctx.arc(towerFeedback.x, towerFeedback.y, 24, 0, Math.PI * 2);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "#fff0a5";
+          ctx.stroke();
+        }
         if (selectedTower) {
           ctx.beginPath();
           ctx.arc(selectedTower.x, selectedTower.y, towers[selectedTower.type].range, 0, Math.PI * 2);
@@ -379,19 +462,42 @@
           ctx.lineWidth = 2;
           ctx.stroke();
         }
+        if (escapeFeedback) {
+          const x = Math.max(12, Math.min(width - 12, escapeFeedback.position.x));
+          const y = Math.max(12, Math.min(height - 12, escapeFeedback.position.y));
+          const progress = reduceMotion.matches ? 0 : Math.max(0, Math.min(1, 1 - (escapeFeedback.until - time) / 1000));
+          ctx.save();
+          ctx.globalAlpha = reduceMotion.matches ? 0.8 : 0.8 * (1 - progress);
+          ctx.beginPath();
+          ctx.arc(x, y, 22 + progress * 24, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 76, 49, .45)";
+          ctx.fill();
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "#ffb19b";
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (targetFeedback) {
+          const position = enemyPosition(targetFeedback);
+          ctx.beginPath();
+          ctx.ellipse(position.x, position.y + (targetFeedback.radius ?? 12) + 5, 10, 4, 0, 0, Math.PI * 2);
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#fff1a7";
+          ctx.stroke();
+        }
         enemies.forEach((enemy) => drawEnemy(enemy, enemyPosition));
         bloodParticles.forEach((particle) => {
           const progress = particle.age / particle.duration;
           ctx.beginPath();
-          ctx.arc(particle.x + particle.dx * progress,
+          ctx.ellipse(particle.x + particle.dx * progress,
             particle.y + particle.dy * progress - Math.sin(Math.PI * progress) * 5,
-            particle.radius, 0, Math.PI * 2);
+            particle.radius, particle.radius * particle.aspect, particle.rotation, 0, Math.PI * 2);
           ctx.fillStyle = particle.color;
           ctx.fill();
         });
         drawProjectiles(projectiles);
         drawDamageEffects();
-        if (placementPreview) drawPlacementPreview(placementPreview);
+        if (placementPreview) drawPlacementPreview(placementPreview, enemies, enemyPosition, feedbackObstruction);
       };
 
       this.resize();

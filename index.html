@@ -5,24 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101a22">
     <title>Tower Defence</title>
-    <link rel="stylesheet" href="style.css?v=stable-details">
-    <link rel="stylesheet" href="ironroot.css?v=map-choice">
+    <link rel="stylesheet" href="style.css?v=pause-escape-feedback">
+    <link rel="stylesheet" href="ironroot.css?v=hover-feedback">
     <script src="definitions.js?v=wave-curve" defer></script>
-    <script src="simulation.js?v=fallen-goblins" defer></script>
+    <script src="simulation.js?v=feedback-and-audio" defer></script>
     <script src="graphics-cinderforge.js" defer></script>
     <script src="graphics-map.js" defer></script>
     <script src="graphics-anvil-art.js" defer></script>
     <script src="graphics-ember-art.js" defer></script>
     <script src="graphics-furnace-art.js" defer></script>
     <script src="graphics-towers.js" defer></script>
-    <script src="graphics-goblins.js?v=fallen-goblins" defer></script>
+    <script src="graphics-goblins.js?v=varied-falls" defer></script>
     <script src="graphics-projectiles.js" defer></script>
-    <script src="graphics.js?v=blood-pools" defer></script>
-    <script src="audio.js?v=music-controls-2" defer></script>
+    <script src="graphics.js?v=feedback-and-aura" defer></script>
+    <script src="audio.js?v=tower-fire-audio" defer></script>
     <script src="cutscenes.js?v=map-choice" defer></script>
     <script src="cutscene-art.js" defer></script>
-    <script src="cutscene-voices.js" defer></script>
-    <script src="game.js?v=fallen-goblins" defer></script>
+    <script src="cutscene-voices.js?v=creature-calls" defer></script>
+    <script src="game.js?v=feedback-and-audio" defer></script>
   </head>
   <body>
     <main class="game-shell">
@@ -33,10 +33,11 @@
         </div>
         <div class="topbar-tools">
           <div class="status-strip" aria-label="Game status">
-            <div class="stat"><span class="stat-label">Lives</span><strong id="lives">20</strong></div>
-            <div class="stat"><span class="stat-label">Coins</span><strong id="coins">100</strong></div>
+            <div class="stat" id="lives-stat"><span class="stat-label">Lives</span><strong id="lives">20</strong><span class="stat-feedback" id="lives-feedback" aria-hidden="true"></span></div>
+            <div class="stat"><span class="stat-label">Coins</span><strong id="coins">100</strong><span class="stat-feedback" id="coin-feedback" aria-hidden="true"></span></div>
             <div class="stat"><span class="stat-label">Wave</span><strong id="wave">0</strong></div>
           </div>
+          <span class="screen-reader-only" id="lives-announcer" aria-live="polite" aria-atomic="true"></span>
           <button class="sound-toggle" id="sound-toggle" type="button" aria-label="Sound: 100%" data-level="1"><span>Sound</span><span class="sound-level">100%</span></button>
           <button class="sound-toggle" id="music-toggle" type="button" aria-label="Music" aria-pressed="true"><span>Music</span><span class="sound-level">On</span></button>
           <a class="gallery-link" href="tower-gallery.html">Tower gallery</a>
@@ -49,6 +50,7 @@
           <canvas id="board" width="900" height="560" aria-label="Game board. Click a placed tower to inspect it, or click empty ground to build the selected tower or clear the current selection.">
             Your browser does not support canvas.
           </canvas>
+          <div class="speed-indicator" id="speed-indicator" aria-live="polite" aria-atomic="true">Speed: 1×</div>
           <div class="board-announcement" id="board-announcement" aria-hidden="true" hidden>
             <div class="announcement-plaque">
               <span class="announcement-title" id="announcement-title"></span>
@@ -104,12 +106,12 @@
                 <canvas class="selected-portrait" id="selected-portrait" width="192" height="192" aria-hidden="true"></canvas>
                 <div>
                   <span class="selected-mode" id="selected-mode"></span>
-                  <h3 id="selected-title"></h3>
+                  <h3 id="selected-title" tabindex="-1"></h3>
                   <p class="selected-flavor" id="selected-flavor"></p>
                 </div>
               </div>
               <p class="selected-instruction" id="selected-instruction"></p>
-              <p class="selected-stats" id="selected-stats"></p>
+              <p class="selected-stats" id="selected-stats"><span id="selected-stats-base"></span><strong class="selected-totals" id="selected-totals" hidden></strong></p>
               <p class="selected-effect" id="selected-effect"></p>
               <div class="target-control">
                 <span class="target-label" id="target-label">Target priority</span>
@@ -136,6 +138,7 @@
           <div class="speed-control">
             <span class="speed-label" id="speed-label">Game speed</span>
             <div class="speed-options" role="group" aria-labelledby="speed-label">
+              <button class="speed-button" id="pause-button" type="button" aria-pressed="false">Pause <span>Resume</span></button>
               <button class="speed-button selected" type="button" data-speed="1" aria-pressed="true">Slow <span>1×</span></button>
               <button class="speed-button" type="button" data-speed="2.5" aria-pressed="false">Medium <span>2.5×</span></button>
               <button class="speed-button" type="button" data-speed="5" aria-pressed="false">Fast <span>5×</span></button>
@@ -180,6 +183,7 @@
 
         </div>
         <div class="cutscene-dialogue" aria-live="polite" aria-atomic="true">
+          <p class="escape-summary" id="cutscene-escape-feedback" hidden></p>
           <p class="cutscene-speaker" id="cutscene-speaker"></p>
           <p class="cutscene-text" id="cutscene-text"></p>
         </div>

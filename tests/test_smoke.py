@@ -21,6 +21,528 @@ CAPTURE_SIMULATION = """(() => {
 
 
 class GameSmokeTest(unittest.TestCase):
+    def test_pause_and_coalesced_escape_feedback(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 900}, has_touch=True,
+                                        reduced_motion="reduce")
+                page.on("dialog", lambda dialog: dialog.accept())
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  window.clock = 1000;
+                  performance.now = () => clock;
+                  window.requestAnimationFrame = cb => { window.nextFrame = cb; return 1; };
+                  window.advance = ms => { clock += ms; nextFrame(clock); };
+                  window.cues = [];
+                  let Audio, Graphics;
+                  Object.defineProperty(window, 'TowerDefenceAudio', {configurable:true,
+                    set(Base) { Audio = class extends Base {
+                      play(name, delay) { cues.push(name); return super.play(name, delay); }
+                    }; }, get() { return Audio; }});
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) { super(...args); const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("advance(50)")
+                page.locator('[data-speed="5"]').click()
+                page.locator("#pause-button").click()
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Paused")
+                self.assertEqual(page.locator("#pause-button").get_attribute("aria-pressed"), "true")
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {gameState:'playing', wave:1, spawnRemaining:1,
+                    spawnTimer:100, enemies:[{distance:100, hp:4, speed:100, level:1}]});
+                  window.distanceBeforePause = testSimulation.state.enemies[0].distance;
+                  advance(1000);
+                }""")
+                self.assertEqual(page.evaluate("testSimulation.state.enemies[0].distance"),
+                                 page.evaluate("distanceBeforePause"))
+                self.assertFalse(page.locator("#speed-indicator").evaluate("el => el.classList.contains('is-changed')"))
+                page.locator("#pause-button").click()
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Speed: 5×")
+                page.evaluate("advance(800)")
+                page.locator('[data-speed="5"]').click()
+                self.assertFalse(page.locator("#speed-indicator").evaluate("el => el.classList.contains('is-changed')"))
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {lives: 5, enemies: Array.from({length:3}, (_, i) =>
+                    ({distance:testSimulation.totalPathLength - i * 2, hp:4, speed:100, level:1}))});
+                  cues.length = 0;
+                  advance(50);
+                }""")
+                self.assertEqual(page.locator("#lives").inner_text(), "2")
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "−3")
+                self.assertEqual(page.evaluate("feedbackScene.escapeFeedback.lifeLoss"), 3)
+                self.assertEqual(page.evaluate("cues.filter(c => c === 'goblinEscape').length"), 1)
+                page.locator("#pause-button").click()
+                page.evaluate("advance(1100)")
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "")
+                self.assertIsNone(page.evaluate("feedbackScene.escapeFeedback"))
+                page.locator("#reset-button").click()
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Speed: 1×")
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "")
+                page.evaluate("""() => {
+                  Object.assign(testSimulation.state, {gameState:'playing', wave:1, lives:1,
+                    spawnRemaining:1, spawnTimer:100, enemies:Array.from({length:2}, () =>
+                      ({distance:testSimulation.totalPathLength, hp:4, speed:0, level:1}))});
+                  cues.length = 0; advance(50); advance(50);
+                }""")
+                self.assertEqual(page.locator("#cutscene-escape-feedback").inner_text(), "Gate breached: −1 life.",
+                                 page.evaluate("""() => ({state:testSimulation.state, cues, scene:document.querySelector('#cutscene').open,
+                                   speed:document.querySelector('#speed-indicator').textContent})"""))
+                self.assertEqual(page.evaluate("cues.filter(c => c === 'goblinEscape').length"), 1)
+                self.assertEqual(page.evaluate("testSimulation.state.kills"), 0)
+                page.locator("#cutscene-skip").click()
+                page.locator("#reset-button").click()
+                self.assertEqual(page.locator("#lives-feedback").text_content(), "")
+                self.assertTrue(page.locator("#cutscene-escape-feedback").is_hidden())
+                page.locator("#pause-button").click()
+                page.evaluate("testSimulation.state.gameState = 'over'; advance(50)")
+                self.assertEqual(page.evaluate("testSimulation.state.simulationSpeed"), 0)
+                self.assertIn("Paused for story", page.locator("#speed-indicator").text_content())
+                page.locator("#cutscene-skip").click()
+                page.evaluate("advance(50)")
+                self.assertEqual(page.locator("#speed-indicator").inner_text(), "Paused")
+                self.assertEqual(page.evaluate("testSimulation.state.simulationSpeed"), 0)
+            finally:
+                browser.close()
+
+    def test_preview_and_rejection_share_placement_rules(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) {
+                        super(...args);
+                        const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                result = page.evaluate("""async () => {
+                  const sim = testSimulation, board = document.querySelector('#board');
+                  sim.state.coins = 1000;
+                  sim.addTower(100, 200, 'small');
+                  const rect = board.getBoundingClientRect();
+                  async function check(x, y) {
+                    const clientX = rect.left + rect.width * x / 900;
+                    const clientY = rect.top + rect.height * y / 560;
+                    board.dispatchEvent(new PointerEvent('pointermove', {clientX, clientY, bubbles:true}));
+                    await new Promise(requestAnimationFrame);
+                    await new Promise(requestAnimationFrame);
+                    const preview = feedbackScene.placementPreview;
+                    const before = sim.state.coins;
+                    board.dispatchEvent(new MouseEvent('click', {clientX, clientY, bubbles:true}));
+                    return {expected:sim.placementError(x, y, 'small'), actual:preview?.reason,
+                      message:document.querySelector('#selection-note').textContent,
+                      unchanged:before === sim.state.coins && sim.state.towers.length === 1};
+                  }
+                  const results = [];
+                  for (const point of [[0, 0], [120, 80], [70, 40], [115, 200]]) {
+                    results.push(await check(...point));
+                  }
+                  sim.state.coins = 5;
+                  results.push(await check(240, 200));
+                  return results;
+                }""")
+                for entry in result:
+                    self.assertTrue(entry["unchanged"])
+                    self.assertEqual(entry["actual"], entry["expected"])
+                    self.assertEqual(entry["message"], entry["expected"])
+                self.assertIn("inside", result[0]["expected"])
+                self.assertIn("road", result[1]["expected"])
+                self.assertIn("buildings", result[2]["expected"])
+                self.assertIn("18 board units", result[3]["expected"])
+                self.assertIn("25 more coins", result[4]["expected"])
+            finally:
+                browser.close()
+
+    def test_target_feedback_uses_combat_selection_without_firing(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) {
+                        super(...args);
+                        const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                board.click(position={"x": box["width"] * 120 / 900, "y": box["height"] * 200 / 560})
+                page.evaluate("""() => {
+                  const sim = testSimulation, tower = sim.state.towers[0];
+                  const pos = sim.enemyPosition({distance: 200});
+                  tower.x = pos.x; tower.y = pos.y; tower.cooldown = 9;
+                  sim.state.enemies = [180, 220].map(distance =>
+                    ({distance, hp:10, maxHp:10, speed:0, level:1, radius:12}));
+                }""")
+                page.locator('[data-priority="last"]').click()
+                self.assertEqual(page.evaluate("feedbackScene.targetFeedback.distance"), 180)
+                self.assertEqual(page.evaluate("testSimulation.state.towers[0].cooldown"), 9)
+                self.assertEqual(page.evaluate("testSimulation.state.projectiles.length"), 0)
+                page.locator('[data-priority="first"]').click()
+                self.assertEqual(page.evaluate("feedbackScene.targetFeedback.distance"), 220)
+                page.evaluate("testSimulation.state.enemies[1].hp = 0")
+                page.wait_for_function("!feedbackScene.targetFeedback")
+                page.evaluate("testSimulation.state.enemies = []")
+                page.locator('[data-priority="last"]').click()
+                self.assertIsNone(page.evaluate("feedbackScene.targetFeedback"))
+                self.assertIn("No enemy in range", page.locator("#selection-note").text_content())
+                page.locator("#sell-button").click()
+                self.assertIsNone(page.evaluate("feedbackScene.targetFeedback"))
+            finally:
+                browser.close()
+
+    def test_upgrade_feedback_uses_real_changes_and_rejects_stale_funds(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("testSimulation.state.coins = 1000")
+                page.locator('[data-tower="fast"]').click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                board.click(position={"x": box["width"] * 120 / 900, "y": box["height"] * 200 / 560})
+                option = page.locator('[data-upgrade="overclock"]')
+                option.wait_for(state="visible")
+                page.evaluate("""() => {
+                  testSimulation.state.coins = 1;
+                  document.querySelector('[data-upgrade="overclock"]').click();
+                }""")
+                self.assertEqual(page.evaluate("testSimulation.state.coins"), 1)
+                self.assertIsNone(page.evaluate("testSimulation.state.towers[0].upgrade"))
+                self.assertIn("Need", page.locator("#selected-instruction").text_content())
+                self.assertIn("Need", option.locator(".upgrade-action").text_content())
+                page.evaluate("testSimulation.state.coins = 1000")
+                page.wait_for_function("!document.querySelector('[data-upgrade=\"overclock\"]').disabled")
+                option.focus()
+                option.press("Enter")
+                self.assertEqual(page.evaluate("testSimulation.state.towers[0].upgrade"), "overclock")
+                self.assertEqual(page.locator("#coin-feedback").text_content(),
+                                 "−" + str(1000 - page.evaluate("testSimulation.state.coins")))
+                self.assertIn("feedback-highlight", page.locator('[data-stat="speed"]').last.get_attribute("class"))
+                self.assertEqual(page.evaluate("document.activeElement.id"), "selected-title")
+            finally:
+                browser.close()
+
+    def test_placement_feedback_reports_rejection_and_real_purchase(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 900}, has_touch=True,
+                                        reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  let Graphics;
+                  Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                    set(Base) { Graphics = class extends Base {
+                      constructor(...args) {
+                        super(...args);
+                        const render = this.render;
+                        this.render = scene => { window.feedbackScene = scene; render(scene); };
+                      }
+                    }; }, get() { return Graphics; }});
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                def tap(x, y):
+                    page.touchscreen.tap(box["x"] + box["width"] * x / 900,
+                                         box["y"] + box["height"] * y / 560)
+                before = page.evaluate("testSimulation.state.coins")
+                tap(10, 10)
+                self.assertEqual(page.evaluate("testSimulation.state.coins"), before)
+                self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "true")
+                self.assertIn("inside the field", page.locator("#selection-note").inner_text())
+                self.assertIn("inside the field", page.evaluate("feedbackScene.placementPreview.reason"))
+                tap(120, 200)
+                spent = before - page.evaluate("testSimulation.state.coins")
+                self.assertEqual(spent, 30)
+                self.assertEqual(page.locator("#coin-feedback").text_content(), f"−{spent}")
+                self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 1)
+                self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
+            finally:
+                browser.close()
+
+    def test_firing_audio_uses_one_alternating_cue_per_tower_volley(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const NativeAudio = window.Audio;
+                  window.towerSounds = [];
+                  window.Audio = function(url) {
+                    if (!url.startsWith('audio/towers/')) return new NativeAudio(url);
+                    return {
+                      volume: 1, addEventListener() {},
+                      play() { towerSounds.push(url); return Promise.resolve(); },
+                      pause() {},
+                    };
+                  };
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.clock = 1000;
+                  window.advance = () => { nextFrame(clock); clock += 50; };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                result = page.evaluate("""() => {
+                  const sim = testSimulation, defs = TowerDefenceDefinitions.towers;
+                  const first = {type:'wide', x:100, y:100, upgrade:'fourfold'};
+                  const second = {type:'wide', x:100, y:100};
+                  sim.state.enemies = [20, 40, 60, 80].map(distance => ({distance, hp:50}));
+                  const fired = [
+                    sim.fireTower(first, defs.wide), sim.fireTower(second, defs.wide),
+                    sim.fireTower(first, defs.wide), sim.fireTower(first, defs.wide),
+                  ];
+                  const projectiles = sim.state.projectiles.length;
+                  sim.state.enemies = [];
+                  const noTarget = sim.fireTower(first, defs.wide);
+                  advance(); advance();
+                  return {fired, projectiles, noTarget, sounds:towerSounds};
+                }""")
+                self.assertEqual(result["fired"], [True] * 4)
+                self.assertGreater(result["projectiles"], 4)
+                self.assertFalse(result["noTarget"])
+                self.assertEqual(result["sounds"], [
+                    "audio/towers/furnace-a.ogg", "audio/towers/furnace-a.ogg",
+                    "audio/towers/furnace-b.ogg", "audio/towers/furnace-a.ogg",
+                ])
+            finally:
+                browser.close()
+
+    def test_tower_audio_stops_on_mute_sell_reset_and_map_change(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  const NativeAudio = window.Audio;
+                  window.towerClips = [];
+                  window.Audio = function(url) {
+                    if (!url.startsWith('audio/towers/')) return new NativeAudio(url);
+                    const clip = {url, paused:false, addEventListener() {},
+                      play() { return Promise.resolve(); }, pause() { this.paused = true; }};
+                    towerClips.push(clip);
+                    return clip;
+                  };
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.clock = 1000;
+                  window.advance = () => { nextFrame(clock); clock += 50; };
+                  window.fire = () => {
+                    const sim = testSimulation, tower = sim.state.towers[0];
+                    sim.state.enemies = [{distance:110, hp:50}];
+                    sim.fireTower(tower, TowerDefenceDefinitions.towers[tower.type]);
+                    advance(); advance();
+                  };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+
+                def place_tower():
+                    page.locator('[data-tower="small"]').click()
+                    board.click(position={"x": box["width"] * 160 / 900, "y": box["height"] * 200 / 560})
+
+                place_tower()
+                page.evaluate("fire()")
+                page.locator("#sound-toggle").click()
+                self.assertEqual(page.evaluate("towerClips.at(-1).volume"), .06)
+                page.locator("#sound-toggle").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+                page.evaluate("fire()")
+                self.assertEqual(page.evaluate("towerClips.length"), 1)
+                page.locator("#sound-toggle").click()
+                page.evaluate("fire()")
+                self.assertEqual(page.evaluate("towerClips.at(-1).url"), "audio/towers/warden-a.ogg")
+                page.locator("#sell-button").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+                place_tower()
+                page.evaluate("fire()")
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+                place_tower()
+                page.evaluate("fire()")
+                page.evaluate("Object.assign(testSimulation.state, {gameState:'between', wave:20}); advance()")
+                page.locator(".move-on-button").click()
+                page.locator("#cutscene-skip").click()
+                page.locator("#cutscene-next-map").click()
+                self.assertTrue(page.evaluate("towerClips.at(-1).paused"))
+            finally:
+                browser.close()
+
+    def test_captain_aura_advances_in_play_and_intermission_but_not_when_paused(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="no-preference")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  const arc = CanvasRenderingContext2D.prototype.arc;
+                  const stroke = CanvasRenderingContext2D.prototype.stroke;
+                  CanvasRenderingContext2D.prototype.arc = function(x, y, radius, ...rest) {
+                    this.testArc = {x, y, radius};
+                    return arc.call(this, x, y, radius, ...rest);
+                  };
+                  CanvasRenderingContext2D.prototype.stroke = function(...args) {
+                    if (this.canvas.id === 'board' && this.strokeStyle.includes('187, 120, 255')
+                        && this.lineWidth >= 2.5) {
+                      window.pulses.push(this.testArc.radius);
+                    }
+                    return stroke.apply(this, args);
+                  };
+                  window.clock = 1000;
+                  window.advance = frames => {
+                    for (let i = 0; i < frames; i++) {
+                      window.pulses = [];
+                      nextFrame(clock);
+                      clock += 50;
+                    }
+                    return pulses.slice();
+                  };
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.evaluate("""() => {
+                  testSimulation.state.towers = [{type:'small', upgrade:'captain',
+                    x:360, y:280, cooldown:10, spent:75, kills:0, damageDealt:0}];
+                }""")
+                scene = page.evaluate("advance(1)")
+                self.assertEqual(len(scene), 2)
+                self.assertEqual(page.evaluate("advance(10)"), scene)
+                page.locator("#cutscene-skip").click()
+                ready = page.evaluate("advance(10)")
+                self.assertNotEqual(ready, scene)
+                page.evaluate("Object.assign(testSimulation.state, {gameState:'between', wave:1})")
+                between = page.evaluate("advance(5)")
+                self.assertNotEqual(between, ready)
+                page.evaluate("""Object.assign(testSimulation.state, {gameState:'playing',
+                  spawnRemaining:1, spawnTimer:100})""")
+                playing = page.evaluate("advance(5)")
+                self.assertNotEqual(playing, between)
+                page.evaluate("testSimulation.state.simulationSpeed = 0")
+                self.assertEqual(page.evaluate("advance(10)"), playing)
+            finally:
+                browser.close()
+
+    def test_death_voices_fire_once_for_real_kills_not_hits_or_escapes(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.add_init_script("""(() => {
+                  window.deathPlays = [];
+                  const NativeAudio = window.Audio;
+                  window.Audio = function(url) {
+                    const clip = new NativeAudio(url);
+                    if (url.startsWith('audio/goblin-pain/')) {
+                      clip.play = () => { deathPlays.push(url); return Promise.resolve(); };
+                    }
+                    return clip;
+                  };
+                  window.requestAnimationFrame = callback => { window.nextFrame = callback; return 1; };
+                  window.tick = timestamp => nextFrame(timestamp);
+                })();""")
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                page.evaluate("""() => {
+                  window.clock = 1000;
+                  tick(clock);
+                  window.advance = () => { clock += 50; tick(clock); };
+                  const sim = testSimulation;
+                  Object.assign(sim.state, {gameState:'playing', wave:1, spawnRemaining:1,
+                    spawnTimer:100, towers:[], enemies:[]});
+                  window.enemy = (distance, hp) => ({distance, hp, maxHp:hp, level:1, speed:0, radius:12});
+                }""")
+                page.evaluate("""() => {
+                  const sim = testSimulation, target = enemy(150, 2);
+                  sim.state.enemies = [target];
+                  sim.hitEnemy({type:'small', x:120, y:160}, TowerDefenceDefinitions.towers.small,
+                    target, sim.enemyPosition(target), 1);
+                  advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 0)
+                page.evaluate("""() => {
+                  const sim = testSimulation, target = sim.state.enemies[0];
+                  sim.hitEnemy({type:'small', x:120, y:160}, TowerDefenceDefinitions.towers.small,
+                    target, sim.enemyPosition(target), 1);
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 1)
+                page.evaluate("""() => {
+                  const sim = testSimulation, target = enemy(150, 1);
+                  sim.state.enemies = [target];
+                  sim.applyBurn(target, 1, 2);
+                  sim.update(1);
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 2)
+                splash = page.evaluate("""() => {
+                  const sim = testSimulation;
+                  sim.state.enemies = [enemy(150, 1), enemy(165, 1)];
+                  sim.state.projectiles = [];
+                  sim.fireTower({type:'tall', x:120, y:160, upgrade:'shockwave'},
+                    TowerDefenceDefinitions.towers.tall);
+                  const splash = sim.state.projectiles.some(shot => shot.splash);
+                  advance(); advance();
+                  return splash;
+                }""")
+                self.assertTrue(splash)
+                self.assertEqual(page.evaluate("deathPlays.length"), 4)
+                page.evaluate("""() => {
+                  testSimulation.state.enemies = [enemy(testSimulation.totalPathLength + 1, 1)];
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 4)
+                page.locator("#sound-toggle").click()
+                page.locator("#sound-toggle").click()
+                page.evaluate("""() => {
+                  testSimulation.state.enemies = [enemy(150, 0)];
+                  advance(); advance();
+                }""")
+                self.assertEqual(page.evaluate("deathPlays.length"), 4)
+            finally:
+                browser.close()
+
     def test_blood_pool_follows_game_frame_speed_and_pause(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
@@ -48,6 +570,7 @@ class GameSmokeTest(unittest.TestCase):
                 page.locator("#cutscene-skip").click()
                 page.evaluate("""() => {
                   window.bloodLayer = () => testCanvases.filter(c => c.dataset.layer === 'blood').at(-1);
+                  window.poolLayer = () => testCanvases.filter(c => c.dataset.layer === 'pools').at(-1);
                   window.clock = 1000;
                   tick(clock);
                   testGraphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
@@ -55,33 +578,51 @@ class GameSmokeTest(unittest.TestCase):
                     for (let i = 0; i < count; i++) { clock += 50; tick(clock); }
                   };
                 }""")
-                blank = page.evaluate("bloodLayer().toDataURL()")
-                page.evaluate("advance(25)")
-                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                blank = page.evaluate("poolLayer().toDataURL()")
+                page.evaluate("advance(12)")
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
                 page.evaluate("testSimulation.state.simulationSpeed = 0; advance(40)")
-                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
                 page.locator('.speed-button[data-speed="2.5"]').click()
-                page.evaluate("advance(9)")
-                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                page.evaluate("advance(4)")
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
                 page.evaluate("advance(2)")
-                completed = page.evaluate("bloodLayer().toDataURL()")
+                completed = page.evaluate("poolLayer().toDataURL()")
                 self.assertNotEqual(completed, blank)
+                page.evaluate("""() => {
+                  testGraphics.observeProjectiles([{type:'small', x:200, y:150,
+                    targetX:450, targetY:200, damage:1}], 0);
+                  testGraphics.advanceAnimations(1);
+                }""")
+                blood = page.evaluate("bloodLayer().toDataURL()")
                 page.locator("#wave-button").click()
-                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), completed)
-                page.once("dialog", lambda dialog: dialog.accept())
-                page.locator("#reset-button").click()
-                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blood)
                 page.evaluate("""() => {
                   testGraphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
-                  testGraphics.advanceAnimations(2.5);
+                  testGraphics.advanceAnimations(.2);
+                  Object.assign(testSimulation.state, {gameState:'between', wave:1});
+                  advance(1);
+                }""")
+                page.locator("#wave-button").click()
+                page.evaluate("advance(12)")
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
+                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blood)
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#reset-button").click()
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
+                self.assertNotEqual(page.evaluate("bloodLayer().toDataURL()"), blood)
+                page.evaluate("""() => {
+                  testGraphics.observeDeaths([{x:300, y:200, distance:318, level:2, radius:12}]);
+                  testGraphics.advanceAnimations(1.25);
                   Object.assign(testSimulation.state, {gameState:'between', wave:20});
                   advance(1);
                 }""")
-                self.assertNotEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                self.assertNotEqual(page.evaluate("poolLayer().toDataURL()"), blank)
                 page.locator(".move-on-button").click()
                 page.locator("#cutscene-skip").click()
                 page.locator("#cutscene-next-map").click()
-                self.assertEqual(page.evaluate("bloodLayer().toDataURL()"), blank)
+                self.assertEqual(page.evaluate("poolLayer().toDataURL()"), blank)
             finally:
                 browser.close()
 
@@ -216,6 +757,7 @@ class GameSmokeTest(unittest.TestCase):
                             self.assertIn(f'Need {definition["price"]} more coins', page.locator("#selected-instruction").inner_text())
                             self.assertIn(f'Damage {definition["damage"]}', page.locator("#selected-stats").inner_text())
                             self.assertNotIn("Kills", page.locator("#selected-stats").inner_text())
+                            self.assertTrue(page.locator("#selected-totals").is_hidden())
                             self.assertEqual(page.locator("#upgrade-options [data-upgrade]").count(), 2)
                             self.assertEqual(page.locator("#upgrade-options [data-upgrade]:disabled").count(), 2)
                             self.assertEqual(page.locator(".upgrade-action").all_text_contents(), ["Preview", "Preview"])
@@ -229,6 +771,14 @@ class GameSmokeTest(unittest.TestCase):
                         board.click(position={"x": box["width"] * 100 / 900, "y": box["height"] * 200 / 560})
                         self.assertEqual(page.locator("#selected-mode").text_content(), "Placed defence")
                         self.assertIn("Kills 0 · Damage dealt 0", page.locator("#selected-stats").inner_text())
+                        totals = page.locator("#selected-totals")
+                        self.assertTrue(totals.is_visible())
+                        self.assertGreaterEqual(
+                            totals.bounding_box()["y"],
+                            page.locator("#selected-stats-base").bounding_box()["y"]
+                            + page.locator("#selected-stats-base").bounding_box()["height"],
+                        )
+                        self.assertGreaterEqual(int(totals.evaluate("el => getComputedStyle(el).fontWeight")), 700)
                         self.assertEqual(page.locator('[data-tower="small"]').get_attribute("aria-pressed"), "false")
                         self.assertTrue(page.locator('[data-upgrade="captain"]').is_enabled())
                         page.evaluate("""() => testSimulation.state.towers.push({
@@ -314,6 +864,96 @@ class GameSmokeTest(unittest.TestCase):
                 self.assertEqual(page.evaluate("testSimulation.state.towers.map(t => [t.x, t.y])"), [[118, 200]])
                 page.evaluate("clickExactBoardPoint(118, 200)")
                 self.assertEqual(page.locator("#selected-title").inner_text(), "Trail Warden")
+            finally:
+                browser.close()
+
+    def test_hover_highlights_towers_without_selecting_and_clears_after_leave_sell_reset(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                for width in (1440, 390):
+                    with self.subTest(width=width):
+                        page = browser.new_page(viewport={"width":width, "height":900}, reduced_motion="reduce")
+                        page.add_init_script(CAPTURE_SIMULATION)
+                        page.add_init_script("""(() => {
+                          let Graphics;
+                          Object.defineProperty(window, 'TowerDefenceGraphics', {configurable:true,
+                            set(Base) { Graphics = class extends Base {
+                              constructor(...args) {
+                                super(...args);
+                                const render = this.render;
+                                this.render = scene => { window.lastScene = scene; render(scene); };
+                              }
+                            }; }, get() { return Graphics; }});
+                        })();""")
+                        page.goto((ROOT / "index.html").as_uri())
+                        page.locator("#start-game").click()
+                        page.locator("#cutscene-skip").click()
+                        page.evaluate("testSimulation.state.coins = 1000")
+                        board = page.locator("#board")
+                        box = board.bounding_box()
+                        point = {"x":box["width"] * 160 / 900, "y":box["height"] * 200 / 560}
+                        board.click(position=point)
+                        page.locator('[data-tower="fast"]').click()
+                        title = page.locator("#selected-title").inner_text()
+                        board.hover(position=point)
+                        page.wait_for_function("lastScene.hoveredTower === testSimulation.state.towers[0]")
+                        self.assertEqual(page.locator("#selected-title").inner_text(), title)
+                        self.assertEqual(page.locator("#selected-mode").text_content(), "Placement preview")
+                        self.assertIsNone(page.evaluate("lastScene.selectedTower"))
+                        self.assertIsNone(page.evaluate("lastScene.placementPreview"))
+                        self.assertEqual(board.evaluate("el => el.style.cursor"), "pointer")
+                        page.mouse.move(1, 1)
+                        page.wait_for_function("!lastScene.hoveredTower")
+                        board.click(position=point)
+                        page.wait_for_function("lastScene.selectedTower === testSimulation.state.towers[0]")
+                        board.hover(position=point)
+                        page.evaluate("document.querySelector('#sell-button').click()")
+                        page.wait_for_function("!lastScene.hoveredTower")
+                        self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 0)
+                        page.locator('[data-tower="small"]').click()
+                        board.click(position=point)
+                        board.hover(position=point)
+                        page.once("dialog", lambda dialog: dialog.accept())
+                        page.evaluate("document.querySelector('#reset-button').click()")
+                        page.wait_for_function("!lastScene.hoveredTower")
+                        self.assertEqual(page.evaluate("testSimulation.state.towers.length"), 0)
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_hover_and_keyboard_focus_feedback_respect_disabled_and_pressed_upgrades(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page(viewport={"width":1440, "height":900}, reduced_motion="reduce")
+                page.add_init_script(CAPTURE_SIMULATION)
+                page.goto((ROOT / "index.html").as_uri())
+                page.locator("#start-game").click()
+                page.locator("#cutscene-skip").click()
+                sound = page.locator("#sound-toggle")
+                sound.hover()
+                self.assertIn("brightness", sound.evaluate("el => getComputedStyle(el).filter"))
+                page.keyboard.press("Tab")
+                sound.focus()
+                self.assertTrue(sound.evaluate("el => el.matches(':focus-visible')"))
+                self.assertNotEqual(sound.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+                page.evaluate("testSimulation.state.coins = 1000")
+                page.locator('[data-tower="small"]').click()
+                board = page.locator("#board")
+                box = board.bounding_box()
+                board.click(position={"x":box["width"] * 160 / 900, "y":box["height"] * 200 / 560})
+                upgrade = page.locator('[data-upgrade="captain"]')
+                upgrade.hover()
+                self.assertIn("brightness", upgrade.evaluate("el => getComputedStyle(el).filter"))
+                upgrade.click()
+                self.assertTrue(upgrade.is_disabled())
+                self.assertEqual(upgrade.get_attribute("aria-pressed"), "true")
+                page.mouse.move(1, 1)
+                before = upgrade.evaluate("el => [getComputedStyle(el).filter, getComputedStyle(el).backgroundImage]")
+                upgrade.hover()
+                after = upgrade.evaluate("el => [getComputedStyle(el).filter, getComputedStyle(el).backgroundImage]")
+                self.assertEqual(after, before)
             finally:
                 browser.close()
 

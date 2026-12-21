@@ -85,6 +85,46 @@ class CutsceneTest(unittest.TestCase):
         page.locator("#cutscene-skip").click()
         page.locator("#cutscene-next-map").click()
 
+    def test_creature_calls_play_in_opening_and_once_per_wave_when_unmuted(self):
+        page = self.browser.new_page(reduced_motion="reduce")
+        self.addCleanup(page.close)
+        page.add_init_script("""(() => {
+          window.creaturePlays = [];
+          const NativeAudio = window.Audio;
+          window.Audio = function(url) {
+            const clip = new NativeAudio(url);
+            if (url.startsWith('audio/creatures/')) {
+              clip.play = () => { creaturePlays.push(url); return Promise.resolve(); };
+            }
+            return clip;
+          };
+          let Simulation;
+          Object.defineProperty(window, 'TowerDefenceSimulation', {
+            configurable:true,
+            set(Base) { Simulation = class extends Base {
+              constructor(...args) { super(...args); window.testSimulation = this; }
+            }; }, get() { return Simulation; },
+          });
+        })();""")
+        page.goto((ROOT / "index.html").as_uri())
+        page.locator("#start-game").click()
+        page.wait_for_function("document.querySelector('#cutscene').open")
+        page.locator("#cutscene-voice-enabled").check()
+        self.assertEqual(page.evaluate("creaturePlays"), ["audio/creatures/laugh.ogg"])
+        page.locator("#cutscene-skip").click()
+        page.locator("#wave-button").click()
+        page.evaluate("testSimulation.startWave()")
+        page.wait_for_timeout(100)
+        cries = page.evaluate("creaturePlays.filter(url => url.includes('battlecry'))")
+        self.assertEqual(len(cries), 1)
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#reset-button").click()
+        page.locator("#sound-toggle").click()
+        page.locator("#sound-toggle").click()
+        page.locator("#wave-button").click()
+        page.wait_for_timeout(100)
+        self.assertEqual(page.evaluate("creaturePlays.filter(url => url.includes('battlecry')).length"), 1)
+
     def test_move_on_glows_only_during_eligible_intermissions(self):
         page = self.open_game((ROOT / "index.html").as_uri(), reduced_motion="reduce")
         page.locator("#cutscene-skip").click()
@@ -1084,6 +1124,39 @@ class CutsceneTest(unittest.TestCase):
                 self.assertEqual(page.locator("#cutscene-speaker").inner_text(), "SMITH")
                 self.assertEqual(page.locator("#cutscene-audio-status").inner_text(), "")
                 page.locator("#cutscene-skip").click()
+                page.close()
+
+    def test_creature_and_death_clips_load_over_file_and_http_and_decode(self):
+        paths = [f"audio/creatures/{name}.ogg" for name in ("laugh", "battlecry0", "battlecry1", "battlecry2")]
+        paths += [f"audio/goblin-pain/slightscream-{number:02d}.flac" for number in range(1, 16)]
+        urls = ((ROOT / "index.html").as_uri(),
+                f"http://127.0.0.1:{self.server.server_port}/index.html")
+        for url in urls:
+            with self.subTest(url=url):
+                page = self.browser.new_page()
+                self.addCleanup(page.close)
+                page.goto(url)
+                results = page.evaluate("""async paths => {
+                  return Promise.all(paths.map(path => new Promise(resolve => {
+                    const clip = new Audio(path);
+                    clip.addEventListener('canplaythrough', () => resolve(clip.duration), {once:true});
+                    clip.addEventListener('error', () => resolve(null), {once:true});
+                    clip.load();
+                  })));
+                }""", paths)
+                self.assertTrue(all(duration and duration > 0 for duration in results), results)
+                if url.startswith("http:"):
+                    decoded = page.evaluate("""async paths => {
+                      const context = new AudioContext();
+                      try {
+                        return await Promise.all(paths.map(async path => {
+                          const response = await fetch(path);
+                          if (!response.ok) throw new Error(`Could not load ${path}`);
+                          return (await context.decodeAudioData(await response.arrayBuffer())).duration;
+                        }));
+                      } finally { await context.close(); }
+                    }""", paths)
+                    self.assertTrue(all(duration > 0 for duration in decoded), decoded)
                 page.close()
 
     def test_blocked_autoplay_can_be_enabled(self):

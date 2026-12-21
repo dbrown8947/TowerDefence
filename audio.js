@@ -2,34 +2,20 @@
 
 (() => {
   const towerCues = {
-    small: "crossbow",
-    fast: "rivet",
-    tall: "hammer",
-    wide: "furnace",
-    ember: "flask",
+    small: ["audio/towers/warden-a.ogg", "audio/towers/warden-b.ogg"],
+    fast: ["audio/towers/gearshot-a.ogg", "audio/towers/gearshot-b.ogg"],
+    tall: ["audio/towers/anvil-a.ogg", "audio/towers/anvil-b.ogg"],
+    wide: ["audio/towers/furnace-a.ogg", "audio/towers/furnace-b.ogg"],
+    ember: ["audio/towers/brewer-a.ogg", "audio/towers/brewer-b.ogg"],
+  };
+  const towerClipVolumes = {
+    small: [0.12, 0.1],
+    fast: [0.12, 0.05],
+    tall: [0.12, 0.12],
+    wide: [0.04, 0.12],
+    ember: [0.065, 0.065],
   };
   const cues = {
-    crossbow: { group: "tower", notes: [
-      { noise: true, filter: "bandpass", frequency: 1900, endFrequency: 850, duration: 0.06, volume: 0.012 },
-      { type: "triangle", frequency: 480, endFrequency: 170, duration: 0.1, volume: 0.009 },
-    ] },
-    rivet: { group: "tower", notes: [
-      { noise: true, filter: "bandpass", frequency: 2800, endFrequency: 1500, duration: 0.045, volume: 0.009 },
-      { type: "square", frequency: 850, endFrequency: 520, duration: 0.055, volume: 0.004 },
-    ] },
-    hammer: { group: "tower", notes: [
-      { type: "triangle", frequency: 150, endFrequency: 65, duration: 0.18, volume: 0.013 },
-      { type: "sine", frequency: 850, endFrequency: 540, duration: 0.24, volume: 0.009 },
-      { noise: true, filter: "bandpass", frequency: 1300, duration: 0.055, volume: 0.009 },
-    ] },
-    furnace: { group: "tower", notes: [
-      { noise: true, filter: "lowpass", frequency: 700, endFrequency: 1500, duration: 0.18, volume: 0.013 },
-      { type: "sine", frequency: 115, endFrequency: 75, duration: 0.18, volume: 0.01 },
-    ] },
-    flask: { group: "tower", notes: [
-      { type: "sine", frequency: 680, endFrequency: 400, duration: 0.13, volume: 0.008 },
-      { noise: true, filter: "bandpass", frequency: 1400, endFrequency: 700, duration: 0.14, volume: 0.008 },
-    ] },
     goblinSpawn: { group: "goblin", notes: [
       { type: "triangle", frequency: 190, endFrequency: 125, duration: 0.14, volume: 0.007 },
       { noise: true, filter: "bandpass", frequency: 650, duration: 0.1, volume: 0.005 },
@@ -62,8 +48,16 @@
       { type: "sine", frequency: 784, offset: 0.39, duration: 0.3, volume: 0.016 },
     ] },
   };
-  const groupIntervals = { tower: 140, goblin: 4000 };
+  const groupIntervals = { goblin: 4000 };
   const masterGain = 32;
+  const maxTowerClips = 6;
+  const waveCries = [
+    "audio/creatures/battlecry0.ogg",
+    "audio/creatures/battlecry1.ogg",
+    "audio/creatures/battlecry2.ogg",
+  ];
+  const deathCries = Array.from({ length: 15 }, (_, index) =>
+    `audio/goblin-pain/slightscream-${String(index + 1).padStart(2, "0")}.flac`);
 
   class TowerDefenceAudio {
     constructor() {
@@ -78,6 +72,11 @@
       this.generation = 0;
       this.spinGeneration = 0;
       this.lastPlayed = new Map();
+      this.creatureClips = new Map();
+      this.towerClips = new Map();
+      this.towerVariants = new WeakMap();
+      this.creatureGeneration = 0;
+      this.creatureSeed = Math.floor(performance.now() * 1000) >>> 0;
     }
 
     _getContext() {
@@ -123,10 +122,18 @@
       this._stopSources(this.spinSources);
     }
 
+    stopCreatureClips() {
+      this.creatureGeneration += 1;
+      this.creatureClips.forEach((volume, clip) => clip.pause());
+      this.creatureClips.clear();
+    }
+
     setLevel(level) {
       if (![0, 0.5, 1].includes(level)) throw new RangeError("Invalid sound level");
       if (this.level === level) return;
       this.level = level;
+      this.creatureClips.forEach((volume, clip) => { clip.volume = volume * level; });
+      this.towerClips.forEach(({ volume }, clip) => { clip.volume = volume * level; });
       if (this.volumeOutput) {
         try {
           this.volumeOutput.gain.setValueAtTime(level, this.context.currentTime);
@@ -135,6 +142,8 @@
         }
       }
       if (level === 0) {
+        this.stopCreatureClips();
+        this.stopTowerClips();
         this.generation += 1;
         this._cancelSpin();
         this._stopSources(this.sources);
@@ -177,10 +186,95 @@
       return this.noiseBuffer;
     }
 
-    playTower(type) {
-      const cue = towerCues[type];
-      if (!cue) throw new Error(`Missing sound for tower type: ${type}`);
-      this.play(cue);
+    stopTowerClips(tower = null) {
+      this.towerClips.forEach(({ owner }, clip) => {
+        if (tower && owner !== tower) return;
+        this.towerClips.delete(clip);
+        clip.pause();
+      });
+    }
+
+    resetTowerSounds() {
+      this.stopTowerClips();
+      this.towerVariants = new WeakMap();
+    }
+
+    forgetTower(tower) {
+      this.stopTowerClips(tower);
+      this.towerVariants.delete(tower);
+    }
+
+    playTower(tower) {
+      const clips = towerCues[tower.type];
+      if (!clips) throw new Error(`Missing sound for tower type: ${tower.type}`);
+      const variant = this.towerVariants.get(tower) ?? 0;
+      this.towerVariants.set(tower, 1 - variant);
+      if (this.level === 0 || !this.context || this.unavailable) return;
+      const url = clips[variant];
+      const volume = towerClipVolumes[tower.type][variant];
+      this.stopTowerClips(tower);
+      if (this.towerClips.size >= maxTowerClips) {
+        const oldest = this.towerClips.keys().next().value;
+        this.towerClips.delete(oldest);
+        oldest.pause();
+      }
+      let clip;
+      try {
+        clip = new Audio(url);
+        clip.volume = volume * this.level;
+        this.towerClips.set(clip, { owner: tower, volume });
+        const reportFailure = (error) => {
+          if (!this.towerClips.delete(clip)) return;
+          console.warn(`Tower sound unavailable (${url}):`, error);
+        };
+        clip.addEventListener("ended", () => this.towerClips.delete(clip), { once: true });
+        clip.addEventListener("error", () => reportFailure(clip.error), { once: true });
+        Promise.resolve(clip.play()).then(() => {
+          if (!this.towerClips.has(clip)) clip.pause();
+        }, reportFailure);
+      } catch (error) {
+        if (clip) this.towerClips.delete(clip);
+        console.warn(`Tower sound unavailable (${url}):`, error);
+      }
+    }
+
+    _playCreatureClip(url, volume) {
+      if (this.level === 0 || !this.context) return;
+      const clip = new Audio(url);
+      const generation = this.creatureGeneration;
+      this.creatureClips.set(clip, volume);
+      clip.volume = volume * this.level;
+      let reported = false;
+      const reportFailure = (error) => {
+        if (reported || generation !== this.creatureGeneration) return;
+        reported = true;
+        this.creatureClips.delete(clip);
+        console.warn(`Creature sound unavailable (${url}):`, error);
+      };
+      clip.addEventListener("ended", () => this.creatureClips.delete(clip), { once: true });
+      clip.addEventListener("error", () => reportFailure(clip.error), { once: true });
+      try {
+        Promise.resolve(clip.play()).then(() => {
+          if (generation !== this.creatureGeneration) clip.pause();
+        }, reportFailure);
+      } catch (error) {
+        reportFailure(error);
+      }
+    }
+
+    _playRandomCreatureClip(clips, volume) {
+      if (this.level === 0 || !this.context) return;
+      this.creatureSeed = (this.creatureSeed * 1664525 + 1013904223) >>> 0;
+      const index = Math.floor(this.creatureSeed / 4294967296 * clips.length);
+      this._playCreatureClip(clips[index], volume);
+    }
+
+    playWaveCry() {
+      this._playRandomCreatureClip(waveCries, 1);
+    }
+
+    playGoblinDeath() {
+      this._playRandomCreatureClip(deathCries, 0.2);
     }
 
     play(name, delay = 0) {

@@ -3,7 +3,11 @@
 (() => {
   const canvas = document.querySelector("#board");
   const livesDisplay = document.querySelector("#lives");
+  const livesStat = document.querySelector("#lives-stat");
+  const livesFeedback = document.querySelector("#lives-feedback");
+  const livesAnnouncer = document.querySelector("#lives-announcer");
   const coinsDisplay = document.querySelector("#coins");
+  const coinFeedback = document.querySelector("#coin-feedback");
   const waveDisplay = document.querySelector("#wave");
   const mapName = document.querySelector("#map-name");
   const waveTitle = document.querySelector("#wave-title");
@@ -32,18 +36,29 @@
   const selectedPortrait = document.querySelector("#selected-portrait");
   const selectedFlavor = document.querySelector("#selected-flavor");
   const selectedInstruction = document.querySelector("#selected-instruction");
-  const selectedStats = document.querySelector("#selected-stats");
+  const selectedStatsBase = document.querySelector("#selected-stats-base");
+  const statFields = ["Damage", "Targets", "Speed", "Range"].map((label, index) => {
+    if (index) selectedStatsBase.append(document.createTextNode(" · "));
+    const field = document.createElement("span");
+    field.dataset.stat = label.toLowerCase();
+    selectedStatsBase.append(field);
+    return field;
+  });
+  const selectedTotals = document.querySelector("#selected-totals");
   const selectedEffect = document.querySelector("#selected-effect");
   const upgradeOptions = document.querySelector("#upgrade-options");
   const targetControl = document.querySelector(".target-control");
   const targetButtons = [...document.querySelectorAll("[data-priority]")];
   const sellButton = document.querySelector("#sell-button");
   const speedButtons = [...document.querySelectorAll(".speed-button")];
+  const pauseButton = document.querySelector("#pause-button");
+  const speedIndicator = document.querySelector("#speed-indicator");
   const cutscene = document.querySelector("#cutscene");
   const cutsceneTitle = document.querySelector("#cutscene-title");
   const cutsceneSetting = document.querySelector("#cutscene-setting");
   const cutsceneSpeaker = document.querySelector("#cutscene-speaker");
   const cutsceneText = document.querySelector("#cutscene-text");
+  const cutsceneEscapeFeedback = document.querySelector("#cutscene-escape-feedback");
   const cutsceneProgress = document.querySelector("#cutscene-progress");
   const cutsceneAudioStatus = document.querySelector("#cutscene-audio-status");
   const cutsceneAudioRetry = document.querySelector("#cutscene-audio-retry");
@@ -121,6 +136,19 @@
   let lastFrame = 0;
   let simulationAccumulator = 0;
   let pointer = null;
+  let rejectedPlacement = null;
+  let towerFeedback = null;
+  let coinFeedbackUntil = 0;
+  let upgradeFeedback = null;
+  let upgradeRejection = null;
+  let targetFeedback = null;
+  let targetNotice = null;
+  let chosenSpeed = 1;
+  let speedFeedbackUntil = 0;
+  let escapeFeedback = null;
+  let pendingEscapes = null;
+  let lastEscapeSound = -Infinity;
+  let hoverPointer = null;
   let selectedTower = "small";
   let selectedPlacedTower = null;
   let displayedUpgradeType = null;
@@ -167,6 +195,10 @@
   function showScene(name, onComplete = null) {
     if (activeScene) return;
     activeScene = window.TowerDefenceCutscenes[name];
+    updateSpeedIndicator();
+    cutsceneEscapeFeedback.hidden = name !== "defeat" || !escapeFeedback;
+    cutsceneEscapeFeedback.textContent = name === "defeat" && escapeFeedback
+      ? `Gate breached: −${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"}.` : "";
     syncMusic();
     sceneIndex = 0;
     sceneComplete = onComplete;
@@ -316,6 +348,7 @@
     simulationAccumulator = 0;
     lastFrame = 0;
     if (onComplete) onComplete();
+    updateSpeedIndicator();
     syncMusic();
     if (pendingAnnouncement) {
       const [title, subtitle] = pendingAnnouncement;
@@ -370,6 +403,8 @@
   });
 
   function resetGame({ showOpening = false } = {}) {
+    audio.stopCreatureClips();
+    audio.resetTowerSounds();
     graphics.clearAnimations();
     simulation.reset();
     game = simulation.state;
@@ -377,6 +412,25 @@
     selectedTower = "small";
     selectedPlacedTower = null;
     pointer = null;
+    rejectedPlacement = null;
+    towerFeedback = null;
+    coinFeedback.textContent = "";
+    coinFeedbackUntil = 0;
+    upgradeFeedback = null;
+    upgradeRejection = null;
+    targetFeedback = null;
+    targetNotice = null;
+    chosenSpeed = 1;
+    speedFeedbackUntil = 0;
+    escapeFeedback = null;
+    pendingEscapes = null;
+    lastEscapeSound = -Infinity;
+    livesFeedback.textContent = "";
+    livesAnnouncer.textContent = "";
+    livesStat.classList.remove("is-hit");
+    cutsceneEscapeFeedback.textContent = "";
+    cutsceneEscapeFeedback.hidden = true;
+    hoverPointer = null;
     lastAnnouncedState = null;
     lastMessage = null;
     finalVictorySeen = false;
@@ -386,24 +440,38 @@
     mapName.textContent = `Map ${mapIndex + 1} · ${currentMap.name}`;
     document.body.dataset.map = String(mapIndex);
     setSelectedTower("small");
-    setGameSpeed(1);
+    setGameSpeed(1, false);
     render();
     updateInterface();
     syncMusic();
   }
 
-  function setGameSpeed(speed) {
+  function setGameSpeed(speed, acknowledge = true) {
+    const changed = game.simulationSpeed !== speed;
+    if (speed > 0) chosenSpeed = speed;
     game.simulationSpeed = speed;
+    if (changed && acknowledge) speedFeedbackUntil = performance.now() + 700;
     speedButtons.forEach((button) => {
-      const selected = Number(button.dataset.speed) === speed;
+      const selected = button === pauseButton ? speed === 0 : Number(button.dataset.speed) === speed && speed > 0;
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     });
+    updateSpeedIndicator();
+  }
+
+  function updateSpeedIndicator() {
+    const label = activeScene || openingPending
+      ? `Paused for story · ${game.simulationSpeed === 0 ? "Paused" : `Speed: ${game.simulationSpeed}×`}`
+      : game.simulationSpeed === 0 ? "Paused" : `Speed: ${game.simulationSpeed}×`;
+    if (speedIndicator.textContent !== label) speedIndicator.textContent = label;
+    speedIndicator.classList.toggle("is-changed", performance.now() < speedFeedbackUntil);
   }
 
   function setSelectedTower(type) {
     selectedTower = type;
     selectedPlacedTower = null;
+    targetFeedback = null;
+    rejectedPlacement = null;
     towerCards.forEach((card) => {
       const selected = card.dataset.tower === type;
       card.classList.toggle("selected", selected);
@@ -416,12 +484,38 @@
   }
 
   function playSimulationEvents() {
-    graphics.observeDeaths(simulation.drainDeaths());
-    simulation.drainEvents().forEach(({ name, delay, towerType }) => {
-      if (name === "waveStart") graphics.clearCorpses();
-      if (name === "towerFire") audio.playTower(towerType);
+    const deaths = simulation.drainDeaths();
+    graphics.observeDeaths(deaths);
+    deaths.forEach(() => audio.playGoblinDeath());
+    simulation.drainEvents().forEach(({ name, delay, tower, position, count, lifeLoss }) => {
+      if (name === "goblinEscape") {
+        if (!pendingEscapes) pendingEscapes = { position, count: 0, lifeLoss: 0 };
+        pendingEscapes.position = position;
+        pendingEscapes.count += count;
+        pendingEscapes.lifeLoss += lifeLoss;
+        return;
+      }
+      if (name === "waveStart") {
+        graphics.clearCorpses();
+        audio.playWaveCry();
+      }
+      if (name === "towerFire") audio.playTower(tower);
       else audio.play(name, delay);
     });
+  }
+
+  function showEscapeFeedback(now) {
+    if (!pendingEscapes) return;
+    const previousLoss = escapeFeedback && now < escapeFeedback.until ? escapeFeedback.lifeLoss : 0;
+    escapeFeedback = { ...pendingEscapes, lifeLoss: previousLoss + pendingEscapes.lifeLoss, until: now + 1000 };
+    pendingEscapes = null;
+    livesFeedback.textContent = `−${escapeFeedback.lifeLoss}`;
+    livesAnnouncer.textContent = `${escapeFeedback.lifeLoss} ${escapeFeedback.lifeLoss === 1 ? "life" : "lives"} lost.`;
+    livesStat.classList.add("is-hit");
+    if (now - lastEscapeSound >= 250) {
+      audio.play("goblinEscape");
+      lastEscapeSound = now;
+    }
   }
 
   function updateAnnouncementTravel() {
@@ -473,23 +567,69 @@
   }
 
   function getPlacementPreview() {
-    if (!pointer || !selectedTower || gameEnded() || towerAt(pointer)) return null;
-    const { x, y } = pointer;
+    const point = pointer ?? (rejectedPlacement && performance.now() < rejectedPlacement.until ? rejectedPlacement : null);
+    if (!point || !selectedTower || gameEnded()) return null;
+    const { x, y } = point;
+    const tower = towerAt(point);
+    if (!rejectedPlacement && tower && Math.hypot(tower.x - x, tower.y - y) < 10) return null;
+    const reason = simulation.placementError(x, y, selectedTower);
     return {
       x,
       y,
       towerType: selectedTower,
-      valid: simulation.placementError(x, y, selectedTower) === null,
+      valid: reason === null,
+      reason,
+      rejected: Boolean(rejectedPlacement && performance.now() < rejectedPlacement.until),
+    };
+  }
+
+  function showPurchaseFeedback(tower, amount) {
+    const now = performance.now();
+    towerFeedback = { tower, until: now + 190 };
+    coinFeedback.textContent = `−${amount}`;
+    coinFeedbackUntil = now + 1000;
+  }
+
+  function towerStats(tower) {
+    const definition = towers[tower.type];
+    return {
+      damage: simulation.towerDamage(tower),
+      targets: simulation.targetCount(tower),
+      speed: Number((definition.speed * simulation.attackSpeedMultiplier(tower)).toFixed(2)),
+      range: definition.range,
     };
   }
 
   function render(time = performance.now()) {
+    const hoveredTower = !activeScene && !openingPending && hoverPointer ? towerAt(hoverPointer) : null;
+    const placementPreview = getPlacementPreview();
+    let feedbackObstruction = null;
+    if (placementPreview?.reason) {
+      const board = canvas.getBoundingClientRect();
+      const indicator = speedIndicator.getBoundingClientRect();
+      feedbackObstruction = {
+        x: (indicator.left - board.left) * width / board.width,
+        y: (indicator.top - board.top) * height / board.height,
+        width: indicator.width * width / board.width,
+        height: indicator.height * height / board.height,
+      };
+    }
+    canvas.style.cursor = hoveredTower ? "pointer" : selectedTower ? "crosshair" : "default";
     graphics.render({
       towers: game.towers,
       enemies: game.enemies,
       projectiles: game.projectiles,
-      placementPreview: getPlacementPreview(),
+      placementPreview,
+      feedbackObstruction,
+      towerFeedback: towerFeedback && time < towerFeedback.until && game.towers.includes(towerFeedback.tower)
+        ? towerFeedback.tower : null,
+      targetFeedback: targetFeedback && time < targetFeedback.until &&
+        selectedPlacedTower === targetFeedback.tower && game.towers.includes(targetFeedback.tower) &&
+        game.enemies.includes(targetFeedback.enemy) && targetFeedback.enemy.hp > 0 &&
+        targetFeedback.enemy.distance < simulation.totalPathLength ? targetFeedback.enemy : null,
       selectedTower: selectedPlacedTower,
+      hoveredTower,
+      escapeFeedback: escapeFeedback && time < escapeFeedback.until ? escapeFeedback : null,
       enemyPosition: (enemy) => simulation.enemyPosition(enemy),
       time,
     });
@@ -577,7 +717,8 @@
       selectedModeHint.textContent = preview ? "Before placement" : "On the field";
       selectedTitle.textContent = upgrade ? upgrade.name : definition.name;
       selectedFlavor.textContent = definition.flavor;
-      selectedInstruction.textContent = preview
+      selectedInstruction.textContent = upgradeRejection && upgradeRejection.tower === selectedPlacedTower &&
+        performance.now() < upgradeRejection.until ? upgradeRejection.reason : preview
         ? game.gameState === "over" ? "The game is over; reset to place defences."
           : game.gameState === "complete" ? "All waves are cleared; reset to place defences."
           : game.coins < definition.price
@@ -594,8 +735,17 @@
       const speed = Number((definition.speed * speedMultiplier).toFixed(2));
       const damage = preview ? definition.damage : simulation.towerDamage(selectedPlacedTower);
       const targets = preview ? definition.targets : simulation.targetCount(selectedPlacedTower);
-      selectedStats.textContent = `Damage ${damage} · Targets ${targets} · Speed ${speed} · Range ${definition.range}` +
-        (preview ? "" : ` · Kills ${selectedPlacedTower.kills} · Damage dealt ${selectedPlacedTower.damageDealt}`);
+      const values = { damage, targets, speed, range: definition.range };
+      statFields.forEach((field) => {
+        const key = field.dataset.stat;
+        field.textContent = `${key[0].toUpperCase() + key.slice(1)} ${values[key]}`;
+        field.classList.toggle("feedback-highlight", Boolean(upgradeFeedback &&
+          upgradeFeedback.tower === selectedPlacedTower && performance.now() < upgradeFeedback.until &&
+          upgradeFeedback.changed.includes(key)));
+      });
+      selectedTotals.hidden = preview;
+      selectedTotals.textContent = preview ? "" :
+        `Kills ${selectedPlacedTower.kills} · Damage dealt ${selectedPlacedTower.damageDealt}`;
       const bonus = Math.round((speedMultiplier - 1) * 100);
       selectedEffect.textContent = [
         upgrade ? null : definition.description,
@@ -603,6 +753,8 @@
         bonus ? `Attack speed bonus: +${bonus}%.` : null,
         Object.keys(options).length === 0 ? "No upgrades available yet." : null,
       ].filter(Boolean).join(" ");
+      selectedEffect.classList.toggle("feedback-highlight", Boolean(upgradeFeedback &&
+        upgradeFeedback.tower === selectedPlacedTower && performance.now() < upgradeFeedback.until));
       updateUpgradeOptions(type, options);
       upgradeOptions.hidden = Object.keys(options).length === 0;
       upgradeOptions.dataset.upgraded = String(hasUpgrade);
@@ -614,8 +766,8 @@
         const price = options[button.dataset.upgrade].price;
         button.setAttribute("aria-pressed", String(chosen));
         button.disabled = preview || hasUpgrade || gameEnded() || game.coins < price;
-        button.querySelector(".upgrade-action").textContent = preview ? "Preview" : chosen ? "Selected"
-          : hasUpgrade || gameEnded() ? "Unavailable"
+        button.querySelector(".upgrade-action").textContent = chosen ? "Selected" : gameEnded() ? "Game ended"
+          : preview ? "Preview" : hasUpgrade ? "Other path chosen"
             : game.coins < price ? `Need ${price - game.coins} coins` : "Upgrade";
       });
       targetControl.hidden = preview;
@@ -677,7 +829,7 @@
     const delta = lastFrame === 0 ? 0 : Math.max(0, Math.min((timestamp - lastFrame) / 1000, 0.05));
     lastFrame = timestamp;
     if (!activeScene && !openingPending) simulationAccumulator += delta * game.simulationSpeed;
-    while (!activeScene && !openingPending && simulationAccumulator >= simulationStep) {
+    while (!activeScene && !openingPending && game.simulationSpeed > 0 && simulationAccumulator >= simulationStep) {
       simulation.update(simulationStep);
       graphics.advanceAnimations(simulationStep);
       // Capture shots that may expire before the next rendered frame.
@@ -689,6 +841,28 @@
         break;
       }
     }
+    showEscapeFeedback(timestamp);
+    if (coinFeedbackUntil && timestamp >= coinFeedbackUntil) {
+      coinFeedback.textContent = "";
+      coinFeedbackUntil = 0;
+    }
+    if (rejectedPlacement && timestamp >= rejectedPlacement.until) rejectedPlacement = null;
+    if (towerFeedback && (timestamp >= towerFeedback.until || !game.towers.includes(towerFeedback.tower))) towerFeedback = null;
+    if (upgradeFeedback && timestamp >= upgradeFeedback.until) upgradeFeedback = null;
+    if (upgradeRejection && timestamp >= upgradeRejection.until) upgradeRejection = null;
+    if (targetFeedback && (timestamp >= targetFeedback.until || !game.towers.includes(targetFeedback.tower) ||
+        !game.enemies.includes(targetFeedback.enemy) || targetFeedback.enemy.hp <= 0 ||
+        targetFeedback.enemy.distance >= simulation.totalPathLength)) targetFeedback = null;
+    if (targetNotice && timestamp >= targetNotice.until) {
+      if (selectionNote.textContent === targetNotice.text) selectionNote.textContent = "Choose a defence to place it.";
+      targetNotice = null;
+    }
+    if (escapeFeedback && timestamp >= escapeFeedback.until) {
+      escapeFeedback = null;
+      livesFeedback.textContent = "";
+      livesStat.classList.remove("is-hit");
+    }
+    updateSpeedIndicator();
     render(timestamp);
     updateInterface();
     requestAnimationFrame(frame);
@@ -721,7 +895,8 @@
     button.addEventListener("click", (event) => {
       if (activeScene || openingPending) return;
       audio.unlock(event);
-      setGameSpeed(Number(button.dataset.speed));
+      setGameSpeed(button === pauseButton
+        ? (game.simulationSpeed === 0 ? chosenSpeed : 0) : Number(button.dataset.speed));
     });
   });
   waveButton.addEventListener("click", (event) => {
@@ -770,6 +945,7 @@
     audio.unlock(event);
     if (selectedPlacedTower && simulation.sellTower(selectedPlacedTower)) {
       graphics.forgetTower(selectedPlacedTower);
+      audio.forgetTower(selectedPlacedTower);
       selectedPlacedTower = null;
     }
     render();
@@ -780,7 +956,28 @@
     const button = event.target.closest("[data-upgrade]");
     if (!button || !upgradeOptions.contains(button)) return;
     audio.unlock(event);
-    if (selectedPlacedTower) simulation.upgradeTower(selectedPlacedTower, button.dataset.upgrade);
+    if (selectedPlacedTower) {
+      const tower = selectedPlacedTower;
+      const before = towerStats(tower);
+      const coins = game.coins;
+      const hadFocus = document.activeElement === button;
+      if (simulation.upgradeTower(tower, button.dataset.upgrade)) {
+        const after = towerStats(tower);
+        upgradeFeedback = { tower, changed: Object.keys(before).filter((key) => before[key] !== after[key]),
+          until: performance.now() + 700 };
+        upgradeRejection = null;
+        showPurchaseFeedback(tower, coins - game.coins);
+        audio.play("waveEnd");
+        if (hadFocus) selectedTitle.focus({ preventScroll: true });
+      } else {
+        const option = towerUpgrades[tower.type]?.[button.dataset.upgrade];
+        const reason = option && !tower.upgrade && !gameEnded() && game.coins < option.price
+          ? `Need ${option.price - game.coins} more coins.` : game.message;
+        upgradeRejection = { tower, reason, until: performance.now() + 1800 };
+        game.message = reason;
+        gameAnnouncer.textContent = reason;
+      }
+    }
     render();
     updateInterface();
   });
@@ -788,7 +985,18 @@
     button.addEventListener("click", (event) => {
       if (activeScene || openingPending) return;
       audio.unlock(event);
-      if (selectedPlacedTower) simulation.setTargetPriority(selectedPlacedTower, button.dataset.priority);
+      const tower = selectedPlacedTower;
+      const priority = button.dataset.priority;
+      if (tower && tower.targetPriority !== priority && simulation.setTargetPriority(tower, priority)) {
+        const target = simulation.selectTargets(tower, towers[tower.type])[0]?.enemy;
+        const label = priority === "first" ? "First" : "Last";
+        const text = `Targeting: ${label}${target ? "" : " - No enemy in range"}`;
+        targetFeedback = target ? { tower, enemy: target, until: performance.now() + 250 } : null;
+        targetNotice = { text, until: performance.now() + 1200 };
+        selectionNote.textContent = text;
+        gameAnnouncer.textContent = text;
+        render();
+      }
       updateInterface();
     });
   });
@@ -857,8 +1065,18 @@
     startGate.close();
     updateInterface();
   });
-  canvas.addEventListener("pointermove", (event) => { pointer = canvasPoint(event); });
-  canvas.addEventListener("pointerleave", () => { pointer = null; });
+  canvas.addEventListener("pointermove", (event) => {
+    pointer = canvasPoint(event);
+    rejectedPlacement = null;
+    if (selectedTower) {
+      selectionNote.textContent = `${towers[selectedTower].name} tower selected. Click the field to place it.`;
+    }
+    hoverPointer = event.pointerType === "touch" ? null : pointer;
+  });
+  canvas.addEventListener("pointerleave", () => { pointer = hoverPointer = null; });
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") hoverPointer = null;
+  });
   const gameLayout = document.querySelector(".game-layout");
   const sidebar = document.querySelector(".sidebar");
   const wavePanel = document.querySelector(".wave-panel");
@@ -904,15 +1122,27 @@
     audio.unlock(event);
     const point = canvasPoint(event);
     const tower = towerAt(point);
-    if (tower) {
+    if (tower && (!selectedTower || Math.hypot(tower.x - point.x, tower.y - point.y) < 10)) {
       setSelectedTower(null);
       selectedPlacedTower = tower;
     }
     else if (selectedTower) {
+      const previousCoins = game.coins;
       const placed = simulation.addTower(point.x, point.y, selectedTower);
       if (placed) {
+        showPurchaseFeedback(placed, previousCoins - game.coins);
+        audio.play("waveEnd");
+        rejectedPlacement = null;
         setSelectedTower(null);
         selectedPlacedTower = placed;
+      } else {
+        const reason = simulation.placementError(point.x, point.y, selectedTower);
+        if (reason) {
+          pointer = event.pointerType === "touch" ? null : point;
+          rejectedPlacement = { ...point, until: performance.now() + 1800 };
+          selectionNote.textContent = reason;
+          gameAnnouncer.textContent = reason;
+        }
       }
     } else selectedPlacedTower = null;
     render();

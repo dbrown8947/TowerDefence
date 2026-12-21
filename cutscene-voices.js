@@ -2,7 +2,7 @@
 
 // Set a line ID to a relative audio URL when an approved recording is available.
 window.TowerDefenceVoices = Object.freeze({
-  "opening.goblins": "audio/cutscenes/opening-goblins.ogg",
+  "opening.goblins": "audio/creatures/laugh.ogg",
   "opening.scout-warning": "audio/cutscenes/opening-scout-warning.ogg",
   "opening.captain-question": "audio/cutscenes/opening-captain-question.ogg",
   "opening.scout-forge": "audio/cutscenes/opening-scout-forge.ogg",

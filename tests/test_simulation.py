@@ -767,7 +767,7 @@ class SimulationTest(unittest.TestCase):
                 else:
                     self.assertEqual(result["hp"], [3, 3, 4, 4, 0, 4])
                     self.assertEqual(result["shots"], [{"x": 20, "damage": 1}, {"x": 20, "damage": 1}])
-                self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "fast"}])
+                self.assertEqual([(event["name"], event["towerType"]) for event in result["events"]], [("towerFire", "fast")])
                 self.assertEqual(result["single"], 1)
 
     def test_anvil_upgrades_cost_and_refund(self):
@@ -862,7 +862,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(results[1]["shots"], [{"x": x, "damage": 1} for x in (10, 40, 70, 100)])
         for result in results:
             self.assertEqual(result["hp"][-2:], [5, 0])
-            self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "wide"}])
+            self.assertEqual([(event["name"], event["towerType"]) for event in result["events"]], [("towerFire", "wide")])
 
     def test_fourfold_fires_once_for_single_target_and_not_without_targets(self):
         result = self.page.evaluate("""() => {
@@ -877,6 +877,24 @@ class SimulationTest(unittest.TestCase):
           return {fired, shots, hp: enemy.hp, none, after: sim.state.projectiles.length};
         }""")
         self.assertEqual(result, {"fired": True, "shots": 1, "hp": 0, "none": False, "after": 0})
+
+    def test_tower_fire_events_preserve_firing_tower_identity(self):
+        result = self.page.evaluate("""() => {
+          const sim = makeSimulation(), definition = TowerDefenceDefinitions.towers.wide;
+          const first = {type:'wide', x:80, y:160, upgrade:'fourfold'};
+          const second = {type:'wide', x:80, y:160};
+          sim.state.enemies = [20, 40, 60, 80].map(distance => ({distance, hp:50}));
+          sim.fireTower(first, definition);
+          sim.fireTower(second, definition);
+          sim.fireTower(first, definition);
+          const events = sim.drainEvents();
+          sim.state.enemies = [];
+          const noTarget = sim.fireTower(first, definition);
+          return {same:events.map(event => event.tower === first),
+            types:events.map(event => event.towerType), noTarget, extra:sim.drainEvents().length};
+        }""")
+        self.assertEqual(result, {"same": [True, False, True], "types": ["wide"] * 3,
+                                  "noTarget": False, "extra": 0})
 
     def test_explosive_volley_hits_each_goblin_once_with_overlapping_blasts(self):
         results = self.page.evaluate("""() => ["first", "last"].map(priority => {
@@ -914,7 +932,7 @@ class SimulationTest(unittest.TestCase):
             {"x": 180, "damage": 1, "splash": True, "blast": 0},
         ])
         for result in results:
-            self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "wide"}])
+            self.assertEqual([(event["name"], event["towerType"]) for event in result["events"]], [("towerFire", "wide")])
 
     def test_explosive_single_and_no_primary_targets(self):
         result = self.page.evaluate("""() => {
@@ -1005,7 +1023,7 @@ class SimulationTest(unittest.TestCase):
         ])
         for result in results:
             self.assertTrue(result["fired"])
-            self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "tall"}])
+            self.assertEqual([(event["name"], event["towerType"]) for event in result["events"]], [("towerFire", "tall")])
 
     def test_shockwave_without_nearby_or_in_range_targets(self):
         result = self.page.evaluate("""() => {
@@ -1066,7 +1084,7 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual((state["kills"], state["coins"], state["lives"]), (2, 111, 20))
         self.assertEqual(len(state["projectiles"]), 2)
         self.assertAlmostEqual(state["towers"][0]["cooldown"], 1.24 / 2)
-        self.assertEqual(result["events"], [{"name": "towerFire", "towerType": "wide"}])
+        self.assertEqual([(event["name"], event["towerType"]) for event in result["events"]], [("towerFire", "wide")])
 
     def test_tall_tower_damage_and_cooldown(self):
         result = self.page.evaluate("""() => {
@@ -1094,9 +1112,10 @@ class SimulationTest(unittest.TestCase):
           sim.update(1 / 60);
           return sim.drainEvents();
         })""")
-        self.assertEqual(events, [
-            [{"name": "towerFire", "towerType": kind}] for kind in ("small", "fast", "tall", "wide", "ember")
-        ])
+        self.assertEqual(
+            [[(event["name"], event["towerType"]) for event in volley] for volley in events],
+            [[("towerFire", kind)] for kind in ("small", "fast", "tall", "wide", "ember")],
+        )
 
     def test_fast_tower_and_capped_high_level_reward(self):
         result = self.page.evaluate("""() => {
@@ -1150,10 +1169,33 @@ class SimulationTest(unittest.TestCase):
         }""")
         self.assertEqual((result["over"]["lives"], result["over"]["gameState"], result["over"]["wave"]), (0, "over", 3))
         self.assertEqual(result["over"]["towers"], [])
-        self.assertEqual(result["events"], [{"name": "gameOver"}])
+        self.assertEqual(result["events"], [
+            {"name": "goblinEscape", "position": {"x": 200, "y": 80}, "count": 1, "lifeLoss": 1},
+            {"name": "gameOver"},
+        ])
         reset = result["reset"]
         self.assertEqual((reset["lives"], reset["coins"], reset["wave"], reset["gameState"]), (20, 100, 0, "ready"))
         self.assertEqual((reset["towers"], reset["enemies"], result["resetEvents"]), ([], [], []))
+
+    def test_simultaneous_escapes_report_clamped_life_loss_and_position(self):
+        result = self.page.evaluate("""() => {
+          const run = lives => {
+            const sim = makeSimulation();
+            Object.assign(sim.state, {gameState: "playing", wave: 1, lives, spawnRemaining: 1,
+              spawnTimer: 100, enemies: Array.from({length: 3}, () =>
+                ({level: 1, hp: 4, speed: 0, distance: 210}))});
+            sim.update(1 / 60);
+            return {lives: sim.state.lives, kills: sim.state.kills, deaths: sim.drainDeaths(),
+              events: sim.drainEvents()};
+          };
+          return [run(5), run(2)];
+        }""")
+        for state, remaining, loss in zip(result, (2, 0), (3, 2)):
+            self.assertEqual((state["lives"], state["kills"], state["deaths"]), (remaining, 0, []))
+            self.assertEqual(state["events"][0],
+                             {"name": "goblinEscape", "position": {"x": 200, "y": 80},
+                              "count": 3, "lifeLoss": loss})
+        self.assertEqual(result[1]["events"][1], {"name": "gameOver"})
 
 
 if __name__ == "__main__":
