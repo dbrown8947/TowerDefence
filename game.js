@@ -433,6 +433,7 @@
     selectedTower = type;
     selectedPlacedTower = null;
     targetFeedback = null;
+    rejectedPlacement = null;
     towerCards.forEach((card) => {
       const selected = card.dataset.tower === type;
       card.classList.toggle("selected", selected);
@@ -771,6 +772,13 @@
       coinFeedback.textContent = "";
       coinFeedbackUntil = 0;
     }
+    if (rejectedPlacement && timestamp >= rejectedPlacement.until) rejectedPlacement = null;
+    if (towerFeedback && (timestamp >= towerFeedback.until || !game.towers.includes(towerFeedback.tower))) towerFeedback = null;
+    if (upgradeFeedback && timestamp >= upgradeFeedback.until) upgradeFeedback = null;
+    if (upgradeRejection && timestamp >= upgradeRejection.until) upgradeRejection = null;
+    if (targetFeedback && (timestamp >= targetFeedback.until || !game.towers.includes(targetFeedback.tower) ||
+        !game.enemies.includes(targetFeedback.enemy) || targetFeedback.enemy.hp <= 0 ||
+        targetFeedback.enemy.distance >= simulation.totalPathLength)) targetFeedback = null;
     if (targetNotice && timestamp >= targetNotice.until) {
       if (selectionNote.textContent === targetNotice.text) selectionNote.textContent = "Choose a defence to place it.";
       targetNotice = null;
