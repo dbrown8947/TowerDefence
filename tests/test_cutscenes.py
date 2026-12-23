@@ -264,7 +264,7 @@ class CutsceneTest(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertNotEqual(transform, element.evaluate("node => getComputedStyle(node).transform"))
 
-    def test_startup_bypasses_stale_unversioned_audio_and_game_scripts(self):
+    def test_startup_bypasses_stale_unversioned_audio_game_and_controller_scripts(self):
         page = self.browser.new_page()
         self.addCleanup(page.close)
         stale = []
@@ -272,7 +272,7 @@ class CutsceneTest(unittest.TestCase):
             stale.append(route.request.url)
             route.fulfill(status=200, content_type="application/javascript",
                           body="throw new Error('stale cached script');")
-        page.route(re.compile(r"/(?:audio|game)\.js$"), serve_stale)
+        page.route(re.compile(r"/(?:audio|game|cutscene-controller)\.js$"), serve_stale)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(f"http://127.0.0.1:{self.server.server_port}/index.html")
