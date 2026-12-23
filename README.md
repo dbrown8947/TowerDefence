@@ -24,7 +24,7 @@ Explosive Furnace remains 203.
 
 ## Historical versions
 
-[First version](history/first/index.html) · [Playable prototype](history/playable-prototype/index.html) · [Snapshot notes](history/README.md)
+[First version](history/first/index.html) · [Playable prototype](history/playable-prototype/index.html) · [Improved vector graphics](history/improved-vector-graphics/index.html) · [Snapshot notes](history/README.md)
 
 ## Audio credits
 

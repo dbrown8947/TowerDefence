@@ -1,0 +1,30 @@
+"use strict";
+
+// Set a line ID to a relative audio URL when an approved recording is available.
+window.TowerDefenceVoices = Object.freeze({
+  "opening.goblins": "audio/creatures/laugh.ogg",
+  "opening.scout-warning": "audio/cutscenes/opening-scout-warning.ogg",
+  "opening.captain-question": "audio/cutscenes/opening-captain-question.ogg",
+  "opening.scout-forge": "audio/cutscenes/opening-scout-forge.ogg",
+  "opening.smith-warning": "audio/cutscenes/opening-smith-warning.ogg",
+  "opening.captain-rally": "audio/cutscenes/opening-captain-rally.ogg",
+  "stonehold.goblins": "audio/cutscenes/stonehold-goblins.ogg",
+  "stonehold.scout-road": "audio/cutscenes/stonehold-scout-road.ogg",
+  "stonehold.smith-forge": "audio/cutscenes/stonehold-smith-forge.ogg",
+  "stonehold.captain-march": "audio/cutscenes/stonehold-captain-march.ogg",
+  "forge.goblins": "audio/cutscenes/forge-goblins.ogg",
+  "forge.scout-gates": "audio/cutscenes/forge-scout-gates.ogg",
+  "forge.smith-fires": "audio/cutscenes/forge-smith-fires.ogg",
+  "forge.captain-forge": "audio/cutscenes/forge-captain-forge.ogg",
+  "victory.goblins": "audio/cutscenes/victory-goblins.ogg",
+  "victory.scout-clear": "audio/cutscenes/victory-scout-clear.ogg",
+  "victory.smith-steel": "audio/cutscenes/victory-smith-steel.ogg",
+  "victory.captain-celebrate": "audio/cutscenes/victory-captain-celebrate.ogg",
+  "victory.smith-tools": "audio/cutscenes/victory-smith-tools.ogg",
+  "victory.captain-tools": "audio/cutscenes/victory-captain-tools.ogg",
+  "defeat.goblins": "audio/cutscenes/defeat-goblins.ogg",
+  "defeat.scout-retreat": "audio/cutscenes/defeat-scout-retreat.ogg",
+  "defeat.captain-retreat": "audio/cutscenes/defeat-captain-retreat.ogg",
+  "defeat.smith-loss": "audio/cutscenes/defeat-smith-loss.ogg",
+  "defeat.captain-rebuild": "audio/cutscenes/defeat-captain-rebuild.ogg",
+});

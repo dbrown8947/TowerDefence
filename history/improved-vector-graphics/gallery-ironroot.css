@@ -1,0 +1,18 @@
+:root { background: #111a17; color: #edf0dd; }
+body { background: repeating-linear-gradient(128deg, #ffffff03 0 1px, transparent 1px 7px), #111a17; }
+h1, h2, h3 { font-family: Georgia, serif; color: #f5e6bf; }
+p, figcaption, .tower-type, .variant-kind { color: #c3cdbd; }
+a { color: #c8e7d6; }
+a:focus-visible { outline-color: #ffe09a; }
+header, .variant, .map-art {
+  border: 4px ridge #8e9176;
+  border-radius: 0;
+  background: linear-gradient(115deg, #17271dbb, #111a17dd), url("assets/ui/carved-iron.svg");
+  box-shadow: inset 0 0 0 2px #101a14, inset 0 0 0 3px #d8c78844, 0 6px 15px #0007;
+}
+header { padding: 20px; }
+.variant, .map-art { padding: 20px; }
+canvas { border: 3px ridge #8e9176; border-radius: 0; }
+@media (max-width: 650px) {
+  header, .variant, .map-art { padding: 12px; border-width: 3px; }
+}

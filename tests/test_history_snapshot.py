@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "history" / "first"
 PROTOTYPE = ROOT / "history" / "playable-prototype"
 PROTOTYPE_DIGEST = "71c4cc5f2c0954ed058508a6c29c80bd7155a27d98e62aee52d3cd2476850ae4"
+IMPROVED_VECTOR_GRAPHICS = ROOT / "history" / "improved-vector-graphics"
+IMPROVED_VECTOR_GRAPHICS_DIGEST = "6101be91c71f073d71bd63701c54d457206aa10452285645af1a431b646e497d"
 ORIGINAL_FILES = {
     "README.md": "07e4ff7795f407439f8e78f6a9f410b5f7c42ac5a95a10964fb15b811bfb4af7",
     "balance-sim.css": "b435d3eb46c5f4b58357a3c71a8d7bcba107e5f21a9d085f63b97a6f1b052866",
@@ -46,6 +48,16 @@ class HistorySnapshotTest(unittest.TestCase):
             digest.update(name.encode() + b"\0" + len(data).to_bytes(8, "big") + data)
         self.assertEqual(digest.hexdigest(), PROTOTYPE_DIGEST)
 
+    def test_improved_vector_graphics_snapshot_is_frozen(self):
+        digest = hashlib.sha256()
+        files = sorted(path for path in IMPROVED_VECTOR_GRAPHICS.rglob("*") if path.is_file())
+        self.assertEqual(len(files), 84)
+        for path in files:
+            data = path.read_bytes()
+            name = path.relative_to(IMPROVED_VECTOR_GRAPHICS).as_posix()
+            digest.update(name.encode() + b"\0" + len(data).to_bytes(8, "big") + data)
+        self.assertEqual(digest.hexdigest(), IMPROVED_VECTOR_GRAPHICS_DIGEST)
+
     def test_root_and_snapshot_play_under_pages_subpath(self):
         with tempfile.TemporaryDirectory() as temporary:
             Path(temporary, "TowerDefence").symlink_to(ROOT, target_is_directory=True)
@@ -58,7 +70,8 @@ class HistorySnapshotTest(unittest.TestCase):
                     browser = playwright.chromium.launch()
                     try:
                         base = f"http://127.0.0.1:{server.server_port}/TowerDefence/"
-                        for path in ("", "history/first/", "history/playable-prototype/"):
+                        for path in ("", "history/first/", "history/playable-prototype/",
+                                     "history/improved-vector-graphics/"):
                             with self.subTest(path=path):
                                 page = browser.new_page(viewport={"width": 1366, "height": 768})
                                 errors = []
@@ -66,7 +79,7 @@ class HistorySnapshotTest(unittest.TestCase):
                                 page.on("response", lambda response: errors.append(
                                     f"{response.status} {response.url}") if response.status >= 400 else None)
                                 page.goto(base + path)
-                                if path == "":
+                                if path in ("", "history/improved-vector-graphics/"):
                                     page.locator("#start-game").click()
                                 if path != "history/first/":
                                     page.locator("#cutscene-skip").click()
@@ -85,6 +98,16 @@ class HistorySnapshotTest(unittest.TestCase):
                                 }"""))
                                 self.assertEqual(errors, [])
                                 page.close()
+                        page = browser.new_page()
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.on("response", lambda response: errors.append(
+                            f"{response.status} {response.url}") if response.status >= 400 else None)
+                        page.goto(base + "history/improved-vector-graphics/tower-gallery.html")
+                        self.assertGreater(page.locator("#tower-gallery canvas").count(), 0)
+                        self.assertGreater(page.locator("#map-gallery canvas").count(), 0)
+                        self.assertEqual(errors, [])
+                        page.close()
                         page = browser.new_page(viewport={"width": 1366, "height": 768})
                         page.add_init_script("""(() => {
                           const NativeAudio = window.Audio;
